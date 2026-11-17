@@ -5,7 +5,7 @@ import { requireRole } from '../middleware/auth.js';
 import { KpiSnapshot } from '../models/index.js';
 import { currentPeriodValue, FORMULA_DESCRIPTION, OUTCOME_LABELS } from '../services/kpi.js';
 import { closePeriod, getKpi, getWeights, setWeights } from '../services/kpiStore.js';
-import { inScope, isPhoPhong, isTruongPhong } from '../services/permissions.js';
+import { isLeader } from '../services/permissions.js';
 import { forbidden, notFound, objectId, parse, sameId } from '../utils.js';
 
 const router = Router();
@@ -16,11 +16,9 @@ const periodSchema = z.object({
   value: z.string().optional(),
 });
 
-/** Trưởng phòng xem toàn nhóm; phó phòng xem bản thân và nhóm được uỷ quyền; chuyên viên chỉ xem mình. */
+/** Lãnh đạo xem KPI cả phòng; chuyên viên chỉ xem của mình. */
 function canSeeUserKpi(viewer, userId) {
-  if (isTruongPhong(viewer)) return true;
-  if (sameId(viewer._id, userId)) return true;
-  return isPhoPhong(viewer) && inScope(viewer, userId);
+  return isLeader(viewer) || sameId(viewer._id, userId);
 }
 
 router.get('/formula', async (_req, res) => {

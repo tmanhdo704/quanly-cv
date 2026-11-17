@@ -43,6 +43,8 @@ const taskSchema = new Schema(
     statusHistory: [statusChangeSchema],
     deadlineHistory: [deadlineChangeSchema],
     sourceFiles: [ref('StoredFile')],
+    // Văn bản đến mà công việc này được chia ra (nếu có), giống "việc cha" trong OpenProject.
+    document: { ...ref('Document'), index: true },
     // Bản sao thông tin mục danh mục lúc giao việc; nhập lại file Excel không làm đổi công việc đã giao.
     catalog: {
       type: new Schema(
@@ -68,7 +70,10 @@ const taskSchema = new Schema(
     approvedBy: ref('User'),
     returnCount: { type: Number, default: 0 },
     cancelReason: { type: String, maxlength: 2000 },
+    declineReason: { type: String, maxlength: 2000 },
     overdueNotifiedAt: Date,
+    // Đánh dấu dữ liệu sinh tự động để chạy thử (ví dụ "mo-phong"); xoá được bằng scripts/simulate-year.js --remove.
+    seedTag: { type: String, index: true },
   },
   { timestamps: true },
 );
@@ -76,5 +81,6 @@ const taskSchema = new Schema(
 taskSchema.index({ assignee: 1, status: 1 });
 taskSchema.index({ deadline: 1 });
 taskSchema.index({ createdBy: 1 });
+taskSchema.index({ updatedAt: -1 });
 
 export const Task = mongoose.model('Task', taskSchema);

@@ -12,13 +12,13 @@ export default function Extensions() {
   return (
     <div>
       <div className="page-head">
-        <h1>{isLeader ? 'Yêu cầu gia hạn' : 'Yêu cầu gia hạn của tôi'}</h1>
+        <h1>{isLeader ? 'Đề nghị gia hạn' : 'Đề nghị gia hạn của tôi'}</h1>
       </div>
       <div className="tabs">
         {[
-          ['cho_duyet', 'Chờ duyệt'],
+          ['cho_duyet', 'Chờ xem xét'],
           ['dong_y', 'Đã đồng ý'],
-          ['tu_choi', 'Từ chối'],
+          ['tu_choi', 'Không đồng ý'],
           ['', 'Tất cả'],
         ].map(([v, l]) => (
           <button key={v} className={status === v ? 'tab active' : 'tab'} onClick={() => setStatus(v)}>
@@ -36,7 +36,7 @@ export default function Extensions() {
           ))}
         </div>
       ) : (
-        <Empty>Không có yêu cầu nào.</Empty>
+        <Empty>Không có đề nghị nào.</Empty>
       )}
     </div>
   );

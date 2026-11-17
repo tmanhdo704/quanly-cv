@@ -33,20 +33,13 @@ function UserForm({ initial, staff, onClose, onSaved }) {
     role: initial?.role ?? 'chuyen_vien',
     position: initial?.position ?? '',
     active: initial?.active ?? true,
-    scopeMembers: (initial?.scopeMembers ?? []).map(String),
   });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  const toggleMember = (id) =>
-    setForm({
-      ...form,
-      scopeMembers: form.scopeMembers.includes(id) ? form.scopeMembers.filter((x) => x !== id) : [...form.scopeMembers, id],
-    });
 
   const submit = (e) => {
     e.preventDefault();
     const body = { name: form.name, username: form.username, email: form.email, role: form.role, position: form.position };
-    if (form.role === 'pho_phong') body.scopeMembers = form.scopeMembers;
     if (!isNew) body.active = form.active;
     run(async () => {
       const data = isNew ? await api.post('/users', body) : await api.patch(`/users/${initial.id}`, body);
@@ -55,11 +48,11 @@ function UserForm({ initial, staff, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={isNew ? 'Thêm người dùng' : `Sửa: ${initial.name}`} onClose={onClose}>
+    <Modal title={isNew ? 'Thêm tài khoản' : `Sửa tài khoản: ${initial.name}`} onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
         <div className="grid-2">
-          <Field label="Họ tên *">
+          <Field label="Họ và tên *">
             <input value={form.name} onChange={set('name')} required />
           </Field>
           <Field label="Tên đăng nhập *" hint="Chữ không dấu, số, dấu chấm hoặc gạch ngang. Ví dụ: nguyenminh">
@@ -76,7 +69,7 @@ function UserForm({ initial, staff, onClose, onSaved }) {
           <Field label="Email (không bắt buộc)">
             <input type="email" value={form.email} onChange={set('email')} />
           </Field>
-          <Field label="Vai trò">
+          <Field label="Vai trò trong hệ thống">
             <select value={form.role} onChange={set('role')}>
               {Object.entries(ROLE_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>
@@ -85,24 +78,10 @@ function UserForm({ initial, staff, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Chức danh, lĩnh vực">
+          <Field label="Chức danh / lĩnh vực phụ trách">
             <input value={form.position} onChange={set('position')} />
           </Field>
         </div>
-        {form.role === 'pho_phong' && (
-          <fieldset className="scope">
-            <legend>Nhóm chuyên viên được uỷ quyền giao việc và duyệt</legend>
-            {staff.length ? (
-              staff.map((u) => (
-                <label key={u.id} className="check">
-                  <input type="checkbox" checked={form.scopeMembers.includes(u.id)} onChange={() => toggleMember(u.id)} /> {u.name}
-                </label>
-              ))
-            ) : (
-              <p className="muted small">Chưa có chuyên viên nào.</p>
-            )}
-          </fieldset>
-        )}
         {!isNew && (
           <label className="check">
             <input type="checkbox" checked={form.active} onChange={set('active')} /> Đang hoạt động (bỏ chọn để khoá tài khoản)
@@ -150,54 +129,60 @@ export default function Users() {
   return (
     <div>
       <div className="page-head">
-        <h1>Người dùng</h1>
+        <h1>Quản lý tài khoản</h1>
         <button className="btn btn-primary" onClick={() => setEditing('new')}>
-          + Thêm người dùng
+          + Thêm tài khoản
         </button>
       </div>
       <ErrorBox error={list.error || error} />
       {list.loading && !list.data ? (
         <Loading />
       ) : (
-        <div className="card list">
-          <div className="list-row list-head users-row">
-            <span>Họ tên</span>
-            <span>Vai trò</span>
-            <span>Trạng thái</span>
-            <span />
-          </div>
-          {users.map((u) => (
-            <div key={u.id} className={`list-row users-row ${u.active ? '' : 'inactive'}`}>
-              <span className="cell-title">
-                <strong>{u.name}</strong>
-                <span className="muted small">
-                  {u.username}
-                  {u.email ? ` · ${u.email}` : ''}
-                  {u.position ? ` · ${u.position}` : ''}
-                </span>
-              </span>
-              <span>
-                {ROLE_LABELS[u.role]}
-                {u.role === 'pho_phong' && (
-                  <span className="muted small block">
-                    Uỷ quyền: {u.scopeMembers?.length ? u.scopeMembers.map(nameOf).join(', ') : 'chưa có'}
-                  </span>
-                )}
-              </span>
-              <span>
-                {u.active ? 'Hoạt động' : <span className="danger">Đã khoá</span>}
-                {u.mustChangePassword && u.active && <span className="muted small block">Chưa đổi mật khẩu</span>}
-              </span>
-              <span className="row-actions">
-                <button className="link" onClick={() => setEditing(u)}>
-                  Sửa
-                </button>
-                <button className="link" onClick={() => reset(u)}>
-                  Cấp lại mật khẩu
-                </button>
-              </span>
-            </div>
-          ))}
+        <div className="table-wrap">
+          <table className="data-table responsive">
+            <thead>
+              <tr>
+                <th className="stt">STT</th>
+                <th>Họ và tên</th>
+                <th>Tên đăng nhập</th>
+                <th>Chức vụ / vai trò</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u, i) => (
+                <tr key={u.id} className={u.active ? '' : 'inactive'}>
+                  <td className="stt">{i + 1}</td>
+                  <td data-label="Họ và tên">
+                    <strong>{u.name}</strong>
+                    {u.position && <div className="muted small">{u.position}</div>}
+                  </td>
+                  <td data-label="Tên đăng nhập">
+                    <code>{u.username}</code>
+                    {u.email && <div className="muted small">{u.email}</div>}
+                  </td>
+                  <td data-label="Chức vụ / vai trò">
+                    {ROLE_LABELS[u.role]}
+                  </td>
+                  <td data-label="Trạng thái">
+                    {u.active ? <span className="badge status-hoan_thanh">Đang hoạt động</span> : <span className="badge badge-danger">Đã khoá</span>}
+                    {u.mustChangePassword && u.active && <div className="muted small">Chưa đổi mật khẩu</div>}
+                  </td>
+                  <td data-label="Thao tác">
+                    <div className="row" style={{ marginTop: 0 }}>
+                      <button className="btn btn-small" onClick={() => setEditing(u)}>
+                        Sửa
+                      </button>
+                      <button className="btn btn-small" onClick={() => reset(u)}>
+                        Cấp lại mật khẩu
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       {editing && <UserForm initial={editing === 'new' ? null : editing} staff={staff} onClose={() => setEditing(null)} onSaved={saved} />}

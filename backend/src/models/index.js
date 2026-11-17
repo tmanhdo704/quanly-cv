@@ -57,8 +57,10 @@ const storedFileSchema = new Schema(
     name: { type: String, required: true },
     mime: { type: String, required: true },
     size: { type: Number, required: true },
-    kind: { type: String, enum: ['van_ban_goc', 'bai_nop'], required: true },
-    task: { ...ref('Task'), required: true, index: true },
+    kind: { type: String, enum: ['van_ban_goc', 'bai_nop', 'van_ban_den'], required: true },
+    // File thuộc một công việc, hoặc thuộc một văn bản đến.
+    task: { ...ref('Task'), index: true },
+    document: { ...ref('Document'), index: true },
     uploadedBy: { ...ref('User'), required: true },
   },
   { timestamps: true },
@@ -73,6 +75,24 @@ storedFileSchema.set('toJSON', {
   },
 });
 export const StoredFile = mongoose.model('StoredFile', storedFileSchema);
+
+// Văn bản đến (ví dụ công văn của Thành uỷ): trưởng phòng nhập rồi chia thành nhiều công việc cho từng người.
+const documentSchema = new Schema(
+  {
+    number: { type: String, trim: true, maxlength: 100, default: '' }, // Số, ký hiệu: 125-CV/TU
+    issuedDate: Date, // Ngày ban hành
+    issuer: { type: String, trim: true, maxlength: 300, default: '' }, // Cơ quan ban hành
+    summary: { type: String, required: true, trim: true, maxlength: 1000 }, // Trích yếu nội dung
+    direction: { type: String, trim: true, maxlength: 20000, default: '' }, // Ý kiến chỉ đạo của lãnh đạo
+    deadline: Date, // Hạn xử lý chung
+    files: [ref('StoredFile')],
+    createdBy: { ...ref('User'), required: true },
+  },
+  { timestamps: true },
+);
+documentSchema.index({ createdAt: -1 });
+documentSchema.index({ updatedAt: -1 });
+export const Document = mongoose.model('Document', documentSchema);
 
 const notificationSchema = new Schema(
   {
@@ -120,12 +140,18 @@ const catalogItemSchema = new Schema(
     timeRange: { type: String, default: '' }, // định lượng thời gian
     minutes: { type: Number, default: null }, // thời gian tác nghiệp trung bình (phút)
     searchText: { type: String, default: '', select: false }, // chữ thường, bỏ dấu, để tìm kiếm
+    // Nguồn gốc: nhập từ file Excel ban đầu (file/sheet/row) hoặc thêm trong ứng dụng (inApp).
     source: {
       file: String,
       sheet: String,
       row: Number,
       stt: String,
+      inApp: Boolean,
     },
+    // Thứ tự hiển thị: mục từ file giữ thứ tự dòng Excel; mục thêm mới xếp cuối lĩnh vực.
+    order: { type: Number, default: 0 },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
 );

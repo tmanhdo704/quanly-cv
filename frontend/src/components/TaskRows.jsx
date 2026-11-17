@@ -1,0 +1,93 @@
+import { DIFFICULTY_LABELS, todayInput } from '../labels.js';
+
+export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', difficulty: 'trung_binh' });
+
+/**
+ * Bảng nhập nhiều công việc một lúc (chia việc từ văn bản đến).
+ * Mỗi dòng: nội dung công việc, người thực hiện, hạn xử lý (để trống = hạn chung), độ khó.
+ */
+export function TaskRows({ rows, setRows, users, defaultDeadline }) {
+  const update = (key, field, value) => setRows(rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
+  const remove = (key) => setRows(rows.length > 1 ? rows.filter((r) => r.key !== key) : rows);
+  return (
+    <div className="task-rows">
+      <div className="table-wrap">
+        <table className="data-table responsive">
+          <thead>
+            <tr>
+              <th className="stt">STT</th>
+              <th>Nội dung công việc *</th>
+              <th>Người thực hiện *</th>
+              <th>Hạn xử lý</th>
+              <th>Độ khó</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.key}>
+                <td className="stt">{i + 1}</td>
+                <td className="col-title">
+                  <input
+                    value={r.title}
+                    onChange={(e) => update(r.key, 'title', e.target.value)}
+                    placeholder="Ví dụ: Xây dựng kế hoạch triển khai"
+                    aria-label={`Nội dung công việc dòng ${i + 1}`}
+                    required
+                  />
+                </td>
+                <td data-label="Người thực hiện">
+                  <select value={r.assignee} onChange={(e) => update(r.key, 'assignee', e.target.value)} required aria-label={`Người thực hiện dòng ${i + 1}`}>
+                    <option value="">— Chọn —</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td data-label="Hạn xử lý">
+                  <input
+                    type="date"
+                    min={todayInput()}
+                    value={r.deadline}
+                    onChange={(e) => update(r.key, 'deadline', e.target.value)}
+                    aria-label={`Hạn xử lý dòng ${i + 1}`}
+                    title={defaultDeadline ? 'Để trống thì dùng hạn chung của văn bản' : ''}
+                    required={!defaultDeadline}
+                  />
+                </td>
+                <td data-label="Độ khó">
+                  <select value={r.difficulty} onChange={(e) => update(r.key, 'difficulty', e.target.value)} aria-label={`Độ khó dòng ${i + 1}`}>
+                    {Object.entries(DIFFICULTY_LABELS).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td data-label="">
+                  <button type="button" className="btn btn-small btn-danger-outline" onClick={() => remove(r.key)} disabled={rows.length === 1} title="Xoá dòng">
+                    Xoá
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row">
+        <button type="button" className="btn" onClick={() => setRows([...rows, emptyRow()])}>
+          + Thêm dòng công việc
+        </button>
+        {defaultDeadline && <span className="muted small">Dòng nào để trống hạn xử lý sẽ dùng hạn chung của văn bản.</span>}
+      </div>
+    </div>
+  );
+}
+
+/** Chuyển các dòng đã nhập thành dữ liệu gửi API (bỏ dòng trống hoàn toàn). */
+export const rowsToPayload = (rows) =>
+  rows
+    .filter((r) => r.title.trim() || r.assignee)
+    .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, difficulty: r.difficulty }));

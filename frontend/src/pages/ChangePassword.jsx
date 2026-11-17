@@ -22,7 +22,7 @@ export default function ChangePassword({ forced = false }) {
       });
       setUser(data.user);
       setDone(true);
-      if (forced) navigate('/viec', { replace: true });
+      if (forced) navigate('/', { replace: true });
     });
   };
 

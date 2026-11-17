@@ -53,7 +53,7 @@ export async function runDailyJob(now = new Date()) {
         users: [task.assignee?._id, task.createdBy, ...truongPhong.map((u) => u._id)],
         type: 'qua_han',
         task,
-        message: `Quá hạn: "${task.title}" (${task.assignee?.name ?? 'chưa rõ người nhận'}) đã quá hạn ${formatDateVN(task.deadline)}.`,
+        message: `Quá hạn: "${task.title}" (${task.assignee?.name ?? 'chưa rõ người thực hiện'}) đã quá hạn ${formatDateVN(task.deadline)}.`,
         dedupeKey: `qua_han:${task._id}:${task.deadline.getTime()}`,
       });
       await Task.updateOne({ _id: task._id }, { overdueNotifiedAt: now });

@@ -11,9 +11,11 @@ export const ROLE_LABELS = {
 };
 
 // Vòng đời: Tạo → Giao → Nhận → Đang làm → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).
+// Khi được giao, người nhận có thể "Không nhận" (kèm lý do) → Từ chối nhận → lãnh đạo giao lại hoặc huỷ.
 export const STATUS = Object.freeze({
   TAO: 'tao',
   GIAO: 'giao',
+  TU_CHOI: 'tu_choi',
   NHAN: 'nhan',
   DANG_LAM: 'dang_lam',
   NOP: 'nop',
@@ -23,12 +25,13 @@ export const STATUS = Object.freeze({
 });
 export const STATUS_VALUES = Object.values(STATUS);
 export const STATUS_LABELS = {
-  tao: 'Mới tạo',
-  giao: 'Đã giao',
-  nhan: 'Đã nhận',
-  dang_lam: 'Đang làm',
-  nop: 'Đã nộp',
-  tra_lai: 'Bị trả lại',
+  tao: 'Dự thảo',
+  giao: 'Chờ tiếp nhận',
+  tu_choi: 'Từ chối tiếp nhận',
+  nhan: 'Đã tiếp nhận',
+  dang_lam: 'Đang thực hiện',
+  nop: 'Chờ phê duyệt',
+  tra_lai: 'Trả lại chỉnh sửa',
   hoan_thanh: 'Hoàn thành',
   huy: 'Đã huỷ',
 };
@@ -36,10 +39,15 @@ export const STATUS_LABELS = {
 // Các trạng thái mà người nhận đang chịu trách nhiệm xử lý (dùng để nhắc hạn và báo quá hạn).
 export const ACTIVE_STATUSES = [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI];
 export const TERMINAL_STATUSES = [STATUS.HOAN_THANH, STATUS.HUY];
+// Lãnh đạo còn được sửa hạn, đổi người nhận trực tiếp ở các trạng thái này (chưa ai nhận việc).
+export const UNASSIGNED_STATUSES = [STATUS.TAO, STATUS.GIAO, STATUS.TU_CHOI];
+// Không tính vào KPI: chưa giao, bị từ chối nhận (chờ giao lại), đã huỷ.
+export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.TU_CHOI, STATUS.HUY];
 
 export const TRANSITIONS = {
   tao: ['giao', 'huy'],
-  giao: ['nhan', 'huy'],
+  giao: ['nhan', 'tu_choi', 'huy'],
+  tu_choi: ['giao', 'huy'],
   nhan: ['dang_lam', 'huy'],
   dang_lam: ['nop', 'huy'],
   nop: ['hoan_thanh', 'tra_lai', 'huy'],

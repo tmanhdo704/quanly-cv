@@ -48,7 +48,7 @@ export const env = {
     return num(process.env.REMIND_DAYS_BEFORE, 2);
   },
   get storageDriver() {
-    return process.env.STORAGE_DRIVER || (this.isProduction ? 'r2' : 'local');
+    return process.env.STORAGE_DRIVER || (this.isProduction ? 'gridfs' : 'local');
   },
   get localUploadDir() {
     return process.env.LOCAL_UPLOAD_DIR || './uploads';

@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { StoredFile } from '../models/index.js';
 
 /**
- * Lưu trữ file nộp. Hai driver:
- *  - r2:    Cloudflare R2 (bucket riêng tư, dùng API tương thích S3). Dùng cho production.
- *  - local: thư mục trên máy, chỉ dùng khi chạy thử (đĩa Render không giữ file lâu dài).
+ * Lưu trữ file đính kèm. Ba driver:
+ *  - gridfs: lưu trong MongoDB Atlas (miễn phí, không cần đăng ký thêm). Mặc định khi triển khai.
+ *  - r2:     Cloudflare R2 (bucket riêng tư, API tương thích S3), khi cần dung lượng lớn.
+ *  - local:  thư mục trên máy, chỉ dùng khi chạy thử (đĩa Render không giữ file lâu dài).
  * Muốn đổi sang dịch vụ khác chỉ cần viết thêm một driver cùng 3 hàm put/get/remove.
  */
 
@@ -59,14 +61,38 @@ async function r2Driver() {
   return r2Cache;
 }
 
+// Lưu file ngay trong MongoDB (GridFS): không cần dịch vụ lưu trữ riêng, hợp với gói Atlas miễn phí
+// (giới hạn tổng 512MB cho cả dữ liệu lẫn file).
+function gridfsDriver() {
+  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'uploads' });
+  return {
+    put(key, buffer, mime) {
+      return new Promise((resolve, reject) => {
+        const up = bucket.openUploadStream(key, { metadata: { contentType: mime } });
+        up.on('error', reject);
+        up.on('finish', resolve);
+        up.end(buffer);
+      });
+    },
+    async get(key) {
+      return bucket.openDownloadStreamByName(key);
+    },
+    async remove(key) {
+      const files = await bucket.find({ filename: key }).toArray();
+      await Promise.all(files.map((f) => bucket.delete(f._id)));
+    },
+  };
+}
+
 export async function getStorage() {
+  if (env.storageDriver === 'gridfs') return gridfsDriver();
   if (env.storageDriver === 'r2') return r2Driver();
   if (env.storageDriver === 'local') return localDriver();
   throw new Error(`STORAGE_DRIVER không hợp lệ: ${env.storageDriver}`);
 }
 
 /** Lưu các file multer vào kho và tạo bản ghi StoredFile. Trả về danh sách bản ghi. */
-export async function saveUploadedFiles(files, { user, task, kind }) {
+export async function saveUploadedFiles(files, { user, task, document, kind }) {
   if (!files?.length) return [];
   const storage = await getStorage();
   const now = new Date();
@@ -82,7 +108,8 @@ export async function saveUploadedFiles(files, { user, task, kind }) {
         mime: file.mimetype || 'application/octet-stream',
         size: file.size,
         kind,
-        task: task._id,
+        ...(task ? { task: task._id } : {}),
+        ...(document ? { document: document._id } : {}),
         uploadedBy: user._id,
       });
     }

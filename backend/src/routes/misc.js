@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Notification, StoredFile } from '../models/index.js';
+import { Comment, Document, Extension, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
+import { canViewDocument } from '../services/documents.js';
 import { canViewTask } from '../services/permissions.js';
 import { getStorage } from '../services/storage.js';
 import { notFound, objectId, parse } from '../utils.js';
@@ -16,11 +17,15 @@ const INLINE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'ima
 filesRouter.get('/:id', async (req, res) => {
   const file = await StoredFile.findById(parse(objectId, req.params.id));
   if (!file) throw notFound('Không tìm thấy file.');
-  const task = await Task.findById(file.task).select('assignee createdBy');
-  if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy file.');
+  if (file.document) {
+    if (!(await canViewDocument(req.user, file.document))) throw notFound('Không tìm thấy file.');
+  } else {
+    const task = await Task.findById(file.task).select('assignee createdBy');
+    if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy file.');
+  }
 
   const inline = INLINE_TYPES.has(file.mime) && req.query.download !== '1';
-  const asciiName = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+  const asciiName = file.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
   res.setHeader('Content-Type', inline ? file.mime : 'application/octet-stream');
   res.setHeader('Content-Length', String(file.size));
   res.setHeader(
@@ -68,4 +73,35 @@ notificationsRouter.post('/:id/read', async (req, res) => {
   );
   if (!n) throw notFound('Không tìm thấy thông báo.');
   res.json({ notification: n });
+});
+
+// ───────────────────────── Tự cập nhật (gần thời gian thực) ─────────────────────────
+
+/**
+ * Giao diện hỏi định kỳ (khoảng 20 giây/lần) "có gì mới không": trả về mốc thay đổi gần nhất của dữ liệu.
+ * Mốc khác lần trước thì giao diện mới tải lại trang tổng quan, danh sách... Rất nhẹ cho máy chủ miễn phí.
+ */
+export const syncRouter = Router();
+
+const latest = (model, field) =>
+  model
+    .findOne()
+    .sort({ [field]: -1 })
+    .select(field)
+    .lean()
+    .then((d) => d?.[field]?.getTime() ?? 0);
+
+syncRouter.get('/', async (req, res) => {
+  const [tasks, comments, extensions, submissions, documents, mine, unreadCount] = await Promise.all([
+    latest(Task, 'updatedAt'),
+    latest(Comment, 'createdAt'),
+    latest(Extension, 'updatedAt'),
+    latest(Submission, 'updatedAt'),
+    latest(Document, 'updatedAt'),
+    Notification.findOne({ user: req.user._id }).sort({ createdAt: -1 }).select('createdAt').lean(),
+    Notification.countDocuments({ user: req.user._id, read: false }),
+  ]);
+  const version = Math.max(tasks, comments, extensions, submissions, documents, mine?.createdAt?.getTime() ?? 0);
+  res.set('Cache-Control', 'no-store');
+  res.json({ version, unreadCount });
 });

@@ -75,7 +75,7 @@ describe('API danh mục', () => {
       row(10, 'II', 'CÔNG TÁC GIÁO DỤC'),
       row(11, '2', 'Kế hoạch năm học', 'Xây dựng kế hoạch năm học', { complexity: 'N3', performer: 'Nguyễn Minh', frequency: '1 lần/năm' }),
     ]);
-    const docs = await CatalogItem.insertMany(items.map((i) => ({ ...i, source: { ...i.source, file: 't.xlsx' } })));
+    const docs = await CatalogItem.insertMany(items.map((i) => ({ ...i, order: i.source.row, source: { ...i.source, file: 't.xlsx' } })));
     itemId = docs[1].id;
     tp = await login(ctx.app, 'tp@x.vn');
     cv = await login(ctx.app, 'cv@x.vn');
@@ -96,6 +96,49 @@ describe('API danh mục', () => {
     const bySection = await cv.get(`/api/catalog?section=${encodeURIComponent('CÔNG TÁC GIÁO DỤC')}`);
     assert.equal(bySection.body.items[0].suggestedDifficulty, 'kho');
     assert.equal(bySection.body.items[0].searchText, undefined);
+  });
+
+  it('chỉ trưởng phòng thêm, sửa, xoá mục; số phút lấy theo mức thời gian chuẩn', async () => {
+    const body = {
+      section: 'CÔNG TÁC GIÁO DỤC',
+      task: 'Kế hoạch năm học',
+      detail: 'Tổng kết năm học',
+      output: 'Báo cáo tổng kết',
+      frequency: '1 lần/năm',
+      performerNames: ['Nguyễn Minh'],
+      complexity: 'N3',
+      timeRange: 'Từ 480ph đến dưới 960ph ( 1 - 2 ngày)',
+    };
+    assert.equal((await cv.post('/api/catalog').send(body)).status, 403);
+    const created = await tp.post('/api/catalog').send(body);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const id = created.body.item.id;
+    assert.equal(created.body.item.minutes, 720);
+    assert.equal(created.body.item.performer, 'Nguyễn Minh');
+    assert.equal(created.body.item.source.inApp, true);
+    assert.equal(created.body.item.searchText, undefined);
+    assert.equal((await cv.get('/api/catalog?q=tong ket nam hoc')).body.total, 1);
+
+    // Mục mới nằm cuối lĩnh vực của nó.
+    const list = (await cv.get(`/api/catalog?section=${encodeURIComponent('CÔNG TÁC GIÁO DỤC')}`)).body.items;
+    assert.equal(list.at(-1).id, id);
+
+    assert.equal((await cv.patch(`/api/catalog/${id}`).send(body)).status, 403);
+    const edited = await tp.patch(`/api/catalog/${id}`).send({ ...body, detail: 'Tổng kết năm học 2026', timeRange: 'Dưới 5ph' });
+    assert.equal(edited.body.item.detail, 'Tổng kết năm học 2026');
+    assert.equal(edited.body.item.minutes, 5);
+    assert.equal((await cv.get('/api/catalog?q=2026')).body.total, 1);
+
+    assert.equal((await tp.post('/api/catalog').send({ ...body, detail: '' })).status, 400);
+    assert.equal((await cv.delete(`/api/catalog/${id}`)).status, 403);
+    assert.equal((await tp.delete(`/api/catalog/${id}`)).status, 200);
+    assert.equal((await cv.get(`/api/catalog/${id}`)).status, 404);
+  });
+
+  it('meta trả về các mức thời gian chuẩn để chọn', async () => {
+    const meta = await cv.get('/api/catalog/meta');
+    assert.equal(meta.body.timeRanges.length, 14);
+    assert.equal(meta.body.timeRanges[0].label, 'Dưới 5ph');
   });
 
   it('giao việc từ danh mục lưu bản sao thông tin mục', async () => {

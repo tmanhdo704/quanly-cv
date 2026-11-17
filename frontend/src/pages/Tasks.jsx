@@ -1,25 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
+import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, StatusBadge, useApi } from '../components/ui.jsx';
 import { ACTIVE_STATUSES, daysUntil, DIFFICULTY_LABELS, formatDate, PRIORITY_LABELS } from '../labels.js';
 
 const LEADER_TABS = [
-  { key: 'dang-xu-ly', label: 'Đang xử lý', params: { status: [...ACTIVE_STATUSES, 'tao'].join(',') } },
-  { key: 'cho-duyet', label: 'Chờ duyệt', params: { status: 'nop' } },
+  { key: 'dang-xu-ly', label: 'Đang theo dõi', params: { status: [...ACTIVE_STATUSES, 'tao', 'tu_choi'].join(',') } },
+  { key: 'cho-duyet', label: 'Chờ phê duyệt', params: { status: 'nop' } },
+  { key: 'tu-choi', label: 'Từ chối tiếp nhận', params: { status: 'tu_choi' } },
   { key: 'qua-han', label: 'Quá hạn', params: { overdue: '1' } },
-  { key: 'toi-giao', label: 'Tôi giao', params: { scope: 'created' } },
-  { key: 'hoan-thanh', label: 'Hoàn thành', params: { status: 'hoan_thanh' } },
-  { key: 'tat-ca', label: 'Tất cả', params: {} },
+  { key: 'toi-giao', label: 'Do tôi giao', params: { scope: 'created', sort: '-deadline' } },
+  { key: 'hoan-thanh', label: 'Hoàn thành', params: { status: 'hoan_thanh', sort: '-deadline' } },
+  { key: 'tat-ca', label: 'Tất cả', params: { sort: '-deadline' } },
 ];
 
 const STAFF_TABS = [
-  { key: 'dang-xu-ly', label: 'Cần làm', params: { status: ACTIVE_STATUSES.join(',') } },
-  { key: 'cho-duyet', label: 'Đã nộp', params: { status: 'nop' } },
-  { key: 'hoan-thanh', label: 'Hoàn thành', params: { status: 'hoan_thanh' } },
-  { key: 'tat-ca', label: 'Tất cả', params: {} },
+  { key: 'dang-xu-ly', label: 'Cần xử lý', params: { status: ACTIVE_STATUSES.join(',') } },
+  { key: 'cho-duyet', label: 'Chờ phê duyệt', params: { status: 'nop' } },
+  { key: 'hoan-thanh', label: 'Hoàn thành', params: { status: 'hoan_thanh', sort: '-deadline' } },
+  { key: 'tat-ca', label: 'Tất cả', params: { sort: '-deadline' } },
 ];
+
+const PAGE = 100;
 
 function DeadlineCell({ task }) {
   const open = ACTIVE_STATUSES.includes(task.status);
@@ -45,10 +49,13 @@ export default function Tasks() {
   const assignee = params.get('assignee') || '';
 
   const users = useApi(() => (isLeader ? api.get('/users') : Promise.resolve({ items: [] })), [isLeader]);
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [tab.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...tab.params, q: params.get('q'), assignee: assignee || undefined })}`),
-    [tab.key, params.toString()],
+    () => api.get(`/tasks${qs({ ...tab.params, q: params.get('q'), assignee: assignee || undefined, limit })}`),
+    [tab.key, params.toString(), limit],
   );
+  useOnDataChange(list.reload);
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -61,7 +68,7 @@ export default function Tasks() {
   return (
     <div>
       <div className="page-head">
-        <h1>Công việc</h1>
+        <h1>Danh sách công việc</h1>
         {isLeader && (
           <Link to="/viec/moi" className="btn btn-primary">
             + Giao việc mới
@@ -84,10 +91,10 @@ export default function Tasks() {
           update({ q: q.trim() });
         }}
       >
-        <input type="search" placeholder="Tìm theo tiêu đề…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Tìm theo tên công việc…" value={q} onChange={(e) => setQ(e.target.value)} />
         {isLeader && (
-          <select value={assignee} onChange={(e) => update({ assignee: e.target.value })} aria-label="Lọc theo người nhận">
-            <option value="">Mọi người nhận</option>
+          <select value={assignee} onChange={(e) => update({ assignee: e.target.value })} aria-label="Lọc theo người thực hiện">
+            <option value="">Tất cả người thực hiện</option>
             {assignable.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -95,40 +102,78 @@ export default function Tasks() {
             ))}
           </select>
         )}
-        <button className="btn">Lọc</button>
+        <button className="btn">Tìm kiếm</button>
       </form>
 
       <ErrorBox error={list.error} />
       {list.loading && !list.data ? (
         <Loading />
       ) : list.data?.items.length ? (
-        <div className="card list">
-          <div className="list-row list-head">
-            <span>Công việc</span>
-            <span>Người nhận</span>
-            <span>Hạn</span>
-            <span>Trạng thái</span>
-          </div>
-          {list.data.items.map((t) => (
-            <Link key={t.id} to={`/viec/${t.id}`} className={`list-row ${t.isOverdue ? 'row-overdue' : ''}`}>
-              <span className="cell-title">
-                <strong>{t.title}</strong>
-                <span className="muted small">
-                  Ưu tiên {PRIORITY_LABELS[t.priority].toLowerCase()} · {DIFFICULTY_LABELS[t.difficulty]}
-                  {t.priority === 'khan' && <span className="badge badge-danger tiny">Khẩn</span>}
-                </span>
-              </span>
-              <span className="cell-person">{t.assignee?.name ?? <span className="muted">Chưa chọn</span>}</span>
-              <DeadlineCell task={t} />
-              <StatusBadge status={t.status} overdue={t.isOverdue} />
-            </Link>
-          ))}
+        <div className="table-wrap">
+          <table className="data-table responsive">
+            <thead>
+              <tr>
+                <th className="stt">STT</th>
+                <th>Tên công việc</th>
+                <th>Người thực hiện</th>
+                {isLeader && <th>Người giao việc</th>}
+                <th>Hạn xử lý</th>
+                <th>Mức độ</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((t, i) => (
+                <tr key={t.id} className={t.isOverdue ? 'row-overdue' : ''}>
+                  <td className="stt">{i + 1}</td>
+                  <td className="col-title">
+                    <Link to={`/viec/${t.id}`} className="task-title">
+                      {t.title}
+                    </Link>
+                    {t.document && (
+                      <div className="small">
+                        Văn bản:{' '}
+                        <Link to={`/van-ban/${t.document.id}`}>{t.document.number || t.document.summary}</Link>
+                      </div>
+                    )}
+                    {t.catalog?.section && <div className="muted small">{t.catalog.section}</div>}
+                  </td>
+                  <td data-label="Người thực hiện">{t.assignee?.name ?? <span className="muted">Chưa phân công</span>}</td>
+                  {isLeader && <td data-label="Người giao việc">{t.createdBy?.name}</td>}
+                  <td data-label="Hạn xử lý">
+                    <DeadlineCell task={t} />
+                  </td>
+                  <td data-label="Mức độ" className="col-level">
+                    {t.priority === 'khan' || t.priority === 'cao' ? (
+                      <span className={`badge ${t.priority === 'khan' ? 'badge-danger' : 'status-nop'}`}>{PRIORITY_LABELS[t.priority]}</span>
+                    ) : (
+                      <span className="small">{PRIORITY_LABELS[t.priority]}</span>
+                    )}
+                    <div className="muted small">Độ khó: {DIFFICULTY_LABELS[t.difficulty].toLowerCase()}</div>
+                  </td>
+                  <td data-label="Trạng thái" className="col-status">
+                    <StatusBadge status={t.status} overdue={t.isOverdue} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <Empty>Không có công việc nào.</Empty>
       )}
       {list.data && list.data.total > list.data.items.length && (
-        <p className="muted small">Đang hiện {list.data.items.length}/{list.data.total} việc. Dùng ô tìm kiếm để thu hẹp.</p>
+        <div className="row">
+          <span className="muted small">
+            Đang hiển thị {list.data.items.length}/{list.data.total} công việc.
+          </span>
+          {limit < 500 && (
+            <button className="btn btn-small" disabled={list.loading} onClick={() => setLimit((l) => Math.min(500, l + PAGE))}>
+              {list.loading ? 'Đang tải…' : 'Xem thêm 100 công việc'}
+            </button>
+          )}
+          {limit >= 500 && <span className="muted small">Dùng ô tìm kiếm hoặc lọc người nhận để thu hẹp.</span>}
+        </div>
       )}
     </div>
   );

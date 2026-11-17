@@ -20,8 +20,9 @@ services:
         value: "22"
       - key: TRUST_PROXY
         value: "1"
+      # Lưu file trong MongoDB Atlas (miễn phí). Muốn dùng Cloudflare R2 thì đổi thành r2 và điền R2_*.
       - key: STORAGE_DRIVER
-        value: r2
+        value: gridfs
       - key: REMIND_DAYS_BEFORE
         value: "2"
       # Giai đoạn chạy thử: mật khẩu mặc định 123, không bắt đổi. Trước khi dùng thật đổi thành
@@ -37,12 +38,4 @@ services:
       - key: CRON_SECRET
         sync: false
       - key: MONGODB_URI
-        sync: false
-      - key: R2_ACCOUNT_ID
-        sync: false
-      - key: R2_ACCESS_KEY_ID
-        sync: false
-      - key: R2_SECRET_ACCESS_KEY
-        sync: false
-      - key: R2_BUCKET
         sync: false

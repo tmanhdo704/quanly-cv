@@ -1,4 +1,4 @@
-import { ROLES, STATUS } from '../constants.js';
+import { KPI_EXCLUDED_STATUSES, ROLES } from '../constants.js';
 import { KpiSnapshot, Setting, Submission, Task, User } from '../models/index.js';
 import { conflict, badRequest } from '../utils.js';
 import { computeKpi, DEFAULT_WEIGHTS, normalizeWeights, periodRange } from './kpi.js';
@@ -24,7 +24,7 @@ export async function setWeights(weights, user) {
 export async function computeLiveKpi(period, now = new Date()) {
   const tasks = await Task.find({
     assignee: { $ne: null },
-    status: { $nin: [STATUS.TAO, STATUS.HUY] },
+    status: { $nin: KPI_EXCLUDED_STATUSES },
     deadline: { $gte: period.start, $lt: period.end },
   })
     .select('title status difficulty assignee assignedAt deadline originalDeadline completedAt')

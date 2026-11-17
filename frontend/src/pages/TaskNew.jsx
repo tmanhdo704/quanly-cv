@@ -8,12 +8,9 @@ import { ComplexityBadge } from './Catalog.jsx';
 
 /** Người mà lãnh đạo hiện tại được giao việc (khớp với kiểm tra ở backend). */
 export function useAssignableUsers() {
-  const { user, isTP } = useAuth();
+  const { user } = useAuth();
   const users = useApi(() => api.get('/users'), []);
-  const scope = new Set((user.scopeMembers ?? []).map(String));
-  const items = (users.data?.items ?? []).filter(
-    (u) => u.id !== user.id && u.role !== 'truong_phong' && u.active !== false && (isTP || scope.has(u.id)),
-  );
+  const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'truong_phong' && u.active !== false);
   return { items, loading: users.loading, error: users.error };
 }
 
@@ -22,7 +19,7 @@ function CatalogSource({ item, matched, onClear }) {
   return (
     <div className="catalog-source">
       <div className="row-between">
-        <strong>Giao từ danh mục</strong>
+        <strong>Giao việc theo danh mục sản phẩm</strong>
         <button type="button" className="link small" onClick={onClear}>
           Bỏ chọn
         </button>
@@ -49,7 +46,6 @@ function CatalogSource({ item, matched, onClear }) {
 
 export default function TaskNew() {
   const navigate = useNavigate();
-  const { isPP } = useAuth();
   const assignable = useAssignableUsers();
   const [params, setParams] = useSearchParams();
   const catalogId = params.get('catalog');
@@ -87,7 +83,7 @@ export default function TaskNew() {
 
   const submit = (e) => {
     e.preventDefault();
-    if (form.assignNow && !form.assignee) return setError(new Error('Chọn người nhận để giao ngay, hoặc bỏ chọn "Giao ngay".'));
+    if (form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
       const { task } = await api.post('/tasks', { ...form, assignee: form.assignee || null, catalogItem: item?.id ?? null });
       if (files.length) {
@@ -113,17 +109,17 @@ export default function TaskNew() {
         <CatalogSource item={item} matched={matched} onClear={() => setParams({}, { replace: true })} />
       ) : (
         <p className="muted small">
-          Việc có sẵn trong danh mục? <Link to="/danh-muc">Chọn từ danh mục</Link> để điền sẵn và gắn với sản phẩm đầu ra.
+          Công việc có trong danh mục sản phẩm? <Link to="/danh-muc">Chọn từ danh mục</Link> để điền sẵn thông tin và gắn với sản phẩm đầu ra.
         </p>
       )}
-      <Field label="Tiêu đề *">
+      <Field label="Tên công việc *">
         <input value={form.title} onChange={set('title')} maxLength={300} required autoFocus />
       </Field>
-      <Field label="Mô tả, yêu cầu">
+      <Field label="Nội dung, yêu cầu cụ thể">
         <textarea rows={5} value={form.description} onChange={set('description')} maxLength={20000} />
       </Field>
       <div className="grid-2">
-        <Field label="Người nhận" hint={isPP ? 'Chỉ hiện chuyên viên trong nhóm được uỷ quyền.' : undefined}>
+        <Field label="Người thực hiện">
           <select value={form.assignee} onChange={set('assignee')}>
             <option value="">— Chọn sau —</option>
             {assignable.items.map((u) => (
@@ -133,10 +129,10 @@ export default function TaskNew() {
             ))}
           </select>
         </Field>
-        <Field label="Hạn xử lý *" hint="Tính đến hết ngày.">
+        <Field label="Hạn xử lý *" hint="Tính đến hết ngày được chọn.">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
         </Field>
-        <Field label="Độ ưu tiên">
+        <Field label="Mức độ ưu tiên">
           <select value={form.priority} onChange={set('priority')}>
             {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
@@ -155,15 +151,15 @@ export default function TaskNew() {
           </select>
         </Field>
       </div>
-      <Field label="Văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, mỗi file 20MB.">
+      <Field label="Văn bản đến / văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, mỗi file 20MB.">
         <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       <label className="check">
-        <input type="checkbox" checked={form.assignNow} onChange={set('assignNow')} /> Giao ngay cho người nhận (bỏ chọn để lưu nháp)
+        <input type="checkbox" checked={form.assignNow} onChange={set('assignNow')} /> Giao ngay cho người thực hiện (bỏ chọn để lưu dự thảo)
       </label>
       <div className="row">
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Đang lưu…' : form.assignNow ? 'Giao việc' : 'Lưu nháp'}
+          {busy ? 'Đang lưu…' : form.assignNow ? 'Giao việc' : 'Lưu dự thảo'}
         </button>
         <button type="button" className="btn" onClick={() => navigate(-1)}>
           Huỷ

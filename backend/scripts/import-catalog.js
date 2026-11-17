@@ -1,6 +1,9 @@
-// Nhập danh mục sản phẩm/công việc từ file Excel khảo sát (mẫu "Lập danh mục SP-CV").
-//   npm run import:catalog -- "<đường dẫn file .xlsx>"            → nhập (thay toàn bộ danh mục cũ của cùng file)
+// Nhập danh mục sản phẩm/công việc từ file Excel khảo sát (mẫu "Lập danh mục SP-CV") — CHỈ DÙNG LẦN ĐẦU.
 //   npm run import:catalog -- "<đường dẫn file .xlsx>" --dry-run  → chỉ đọc và báo cáo, không ghi DB
+//   npm run import:catalog -- "<đường dẫn file .xlsx>"            → nhập khi database CHƯA có danh mục
+//
+// ĐÃ KHOÁ: khi database đã có danh mục, lệnh từ chối ghi. Danh mục được thêm/sửa/xoá trong ứng dụng
+// (trang Danh mục, tài khoản trưởng phòng); nhập lại từ file sẽ ghi đè các chỉnh sửa đó.
 //
 // Đọc sheet bắt đầu bằng "2." (Lập danh mục SP-CV), CHỈ lấy bảng của đơn vị ở cột J–S;
 // bảng tham khảo ở cột A–H bị bỏ qua. Thời gian trung bình lấy từ sheet "Tiêu chí phân tích CV(CT)".
@@ -90,7 +93,15 @@ if (dryRun) {
 
 await connectDb(env.mongoUri);
 await CatalogItem.init();
-const removed = await CatalogItem.deleteMany({ 'source.file': fileName });
-await CatalogItem.insertMany(items);
-console.log(`\nĐã xoá ${removed.deletedCount} mục cũ của file này và nhập ${items.length} mục mới.`);
+const existing = await CatalogItem.countDocuments();
+if (existing > 0) {
+  console.error(
+    `\nĐÃ KHOÁ: database đang có ${existing} mục danh mục, được quản lý trong ứng dụng.` +
+      '\nKhông nhập từ file nữa để tránh ghi đè chỉnh sửa. Thêm/sửa mục ở trang Danh mục (tài khoản trưởng phòng).',
+  );
+  await mongoose.disconnect();
+  process.exit(1);
+}
+await CatalogItem.insertMany(items.map((it) => ({ ...it, order: it.source.row })));
+console.log(`\nĐã nhập ${items.length} mục. Từ nay danh mục được quản lý trong ứng dụng.`);
 await mongoose.disconnect();

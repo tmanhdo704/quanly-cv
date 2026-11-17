@@ -99,12 +99,12 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal(res.status, 403);
   });
 
-  it('phó phòng chỉ giao được cho người trong nhóm uỷ quyền', async () => {
-    const out = await pp.post('/api/tasks').send({ title: 'Ngoài phạm vi', assignee: users.cv1.id, deadline: inDays(3), assignNow: true });
-    assert.equal(out.status, 403);
-    const ok = await pp.post('/api/tasks').send({ title: 'Trong phạm vi', assignee: users.cv2.id, deadline: inDays(3), assignNow: true });
+  it('phó phòng giao việc cho bất kỳ chuyên viên nào; không tự giao cho mình, không giao cho trưởng phòng', async () => {
+    const ok = await pp.post('/api/tasks').send({ title: 'Việc của phó phòng giao', assignee: users.cv2.id, deadline: inDays(3), assignNow: true });
     assert.equal(ok.status, 201);
     assert.equal(ok.body.task.status, 'giao');
+    assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.pp.id, deadline: inDays(3), assignNow: true })).status, 403);
+    assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.tp.id, deadline: inDays(3), assignNow: true })).status, 403);
   });
 
   it('không nhận hạn trong quá khứ', async () => {
@@ -132,7 +132,7 @@ describe('Vòng đời công việc và phân quyền', () => {
 
   it('người khác không xem được việc không liên quan', async () => {
     assert.equal((await cv2.get(`/api/tasks/${taskId}`)).status, 404);
-    assert.equal((await pp.get(`/api/tasks/${taskId}`)).status, 404);
+    assert.equal((await pp.get(`/api/tasks/${taskId}`)).status, 200); // lãnh đạo theo dõi được mọi việc
     const list = await cv2.get('/api/tasks');
     assert.ok(list.body.items.every((t) => t.assignee.id === users.cv2.id));
   });
@@ -174,11 +174,11 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal(res.status, 400);
   });
 
-  it('trả lại phải có nhận xét; người ngoài phạm vi không duyệt được', async () => {
+  it('trả lại phải có ý kiến; chuyên viên khác và chính người làm không duyệt được', async () => {
     const detail = await tp.get(`/api/tasks/${taskId}`);
     const subId = detail.body.submissions[0].id;
     assert.equal((await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai' })).status, 400);
-    assert.equal((await pp.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 404);
+    assert.equal((await cv2.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 404);
     assert.equal((await cv1.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 403);
 
     const res = await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai', comment: 'Bổ sung bảng số liệu' });
@@ -262,7 +262,7 @@ describe('KPI', () => {
 
     assert.equal((await cv1.get(`/api/kpi/users/${users.cv2.id}`)).status, 403);
     assert.equal((await pp.get(`/api/kpi/users/${users.cv2.id}`)).status, 200);
-    assert.equal((await pp.get(`/api/kpi/users/${users.cv1.id}`)).status, 403);
+    assert.equal((await pp.get(`/api/kpi/users/${users.cv1.id}`)).status, 200);
   });
 
   it('chi tiết truy vết từng công việc', async () => {

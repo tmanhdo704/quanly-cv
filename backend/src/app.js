@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -6,9 +8,11 @@ import { requireAuth, requirePasswordChanged } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import authRouter from './routes/auth.js';
 import catalogRouter from './routes/catalog.js';
+import dashboardRouter from './routes/dashboard.js';
 import cronRouter from './routes/cron.js';
 import kpiRouter from './routes/kpi.js';
-import { filesRouter, notificationsRouter } from './routes/misc.js';
+import documentsRouter from './routes/documents.js';
+import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
 import { extensionsRouter, submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
 import usersRouter from './routes/users.js';
@@ -36,7 +40,21 @@ export function createApp() {
   api.use('/notifications', notificationsRouter);
   api.use('/kpi', kpiRouter);
   api.use('/catalog', catalogRouter);
+  api.use('/dashboard', dashboardRouter);
+  api.use('/documents', documentsRouter);
+  api.use('/sync', syncRouter);
   app.use('/api', api);
+
+  // Chạy trên máy (một địa chỉ cho cả giao diện và API): đặt FRONTEND_DIST trỏ tới thư mục frontend/dist đã build.
+  // Khi triển khai thật, giao diện nằm trên Vercel nên không đặt biến này.
+  const dist = process.env.FRONTEND_DIST && path.resolve(process.env.FRONTEND_DIST);
+  if (dist && fs.existsSync(path.join(dist, 'index.html'))) {
+    app.use(express.static(dist, { index: false, maxAge: '7d', immutable: true }));
+    app.get(/^\/(?!api(\/|$)).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(dist, 'index.html'));
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

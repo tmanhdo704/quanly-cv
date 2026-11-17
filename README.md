@@ -2,14 +2,14 @@
 
 Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. KPI theo tháng, quý, năm được tính bằng code từ dữ liệu công việc. Ứng dụng dùng cho Trung tâm Dịch vụ tổng hợp, UBND xã Lộc Quang (13 người).
 
-Đây là **bản đầu**: đăng nhập và phân quyền, giao việc, nộp việc, duyệt hoặc trả lại, deadline và gia hạn, nhắc việc, dashboard KPI. Bản này chưa có phần AI.
+Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí (Vercel + Render + MongoDB Atlas).
 
 | Thành phần | Công nghệ | Triển khai |
 |---|---|---|
 | `frontend/` | React 18 + Vite | Vercel |
 | `backend/` | Node.js 22 + Express 5 + Mongoose | Render |
 | Cơ sở dữ liệu | MongoDB | MongoDB Atlas |
-| File nộp | Cloudflare R2 (bucket riêng tư) | |
+| File đính kèm | Lưu trong MongoDB (GridFS), hoặc Cloudflare R2 nếu cần dung lượng lớn | |
 | Nhắc việc, chốt KPI | GitHub Actions gọi `/api/cron/*` | |
 
 ## Cấu trúc
@@ -32,11 +32,18 @@ quanly-cv/
 │   ├── vercel.json       chuyển /api/* sang Render
 │   └── .env.example
 ├── .github/workflows/cron.yml
+├── docs/                 bản đặc tả ban đầu
+├── data/                 file Excel gốc của đơn vị (không đưa lên git)
+├── .secrets/             thông tin đăng nhập Atlas (không đưa lên git)
 ├── render.yaml
 └── docker-compose.yml    (tuỳ chọn) MongoDB local
 ```
 
 ## Chạy trên máy
+
+**Cách nhanh nhất:** bấm đúp file **`Chay-ung-dung.command`** trong thư mục `quanly-cv`. Cửa sổ Terminal mở ra, app tự dựng giao diện và mở trình duyệt tại http://localhost:4000. Giữ cửa sổ đó mở trong lúc dùng; đóng cửa sổ là tắt app. (Cần `backend/.env` có `MONGODB_URI`, và Atlas phải cho phép IP của máy, xem mục Triển khai.)
+
+Cách dành cho người phát triển (tự nạp lại khi sửa code):
 
 Cần Node.js 22 trở lên và một MongoDB. Có ba cách để có MongoDB:
 
@@ -60,6 +67,30 @@ npm run dev                   # mở http://localhost:5173
 
 Muốn tạo trưởng phòng thật thay cho dữ liệu mẫu: điền `SEED_ADMIN_*` trong `.env` rồi chạy `npm run seed`.
 
+### Dữ liệu mô phỏng một năm (để chạy thử)
+
+```sh
+cd backend
+npm run simulate -- --dry-run   # xem trước số lượng
+npm run simulate                # xoá dữ liệu mô phỏng cũ rồi sinh lại
+npm run simulate -- --remove    # xoá toàn bộ dữ liệu mô phỏng
+```
+
+Lệnh này đọc danh mục SP/CV đã nhập (tần suất, người thực hiện, định lượng thời gian) và sinh ra công việc cho 12 tháng gần nhất. Mỗi công việc có kèm bài nộp, lượt trả lại, gia hạn, việc đang làm, chờ duyệt và quá hạn.
+
+- File Excel **không có** ngày làm hay kết quả thật. Vì vậy ngày giao, hạn và chuyện đúng hạn hay trễ đều được **sinh ngẫu nhiên**. Kết quả cố định: chạy lại ra y hệt.
+- **Số KPI từ dữ liệu này chỉ để xem thử giao diện**, không phản ánh kết quả thật của ai.
+- Mọi công việc mô phỏng có `seedTag: "mo-phong"`, và phần mô tả ghi rõ là dữ liệu mô phỏng.
+
+Cách quy đổi tần suất:
+
+| Tần suất trong file | Số việc sinh ra trong năm |
+|---|---|
+| "1 lần/năm", "2 lần/tháng", "3 lần/quý"… | đúng số lần quy ra năm |
+| Từ 12 lần/năm trở lên (ví dụ "30 VB/ngày") | gộp thành 1 việc mỗi tháng |
+| "2 năm/lần", "5 năm/lần"… | năm nay có hoặc không, theo xác suất |
+| "Theo yêu cầu", "theo thực tế", "nếu có"… | 2 lần/năm |
+
 ### Tài khoản (giai đoạn chạy thử)
 
 - Đăng nhập bằng **tên đăng nhập**, không dùng email. Email chỉ là thông tin tuỳ chọn.
@@ -79,22 +110,31 @@ Các lệnh hỗ trợ, chạy trong thư mục `backend`:
 
 Chạy job thủ công: `npm run job -- daily` hoặc `npm run job -- monthly-close`.
 
-### Nhập danh mục sản phẩm/công việc từ Excel
+### Danh mục sản phẩm/công việc
+
+Danh mục được **quản lý trong ứng dụng**: trưởng phòng vào trang **Danh mục** để thêm (**+ Thêm mục**), sửa hoặc xoá (nút **Sửa**). Mọi người khác chỉ xem được.
+
+- Xoá một mục không ảnh hưởng đến công việc đã giao từ mục đó, vì mỗi công việc lưu bản sao thông tin của mục.
+- Định lượng thời gian chọn theo 14 mức chuẩn; số phút được lấy tự động theo bảng tiêu chí.
+
+File Excel gốc (`data/PT_XÃ LỘC QUANG_…SPCV….xlsx`) chỉ dùng để **nhập lần đầu** và để lưu trữ:
+
+- File được đặt chỉ đọc.
+- Lệnh nhập **đã bị khoá**: khi database đã có danh mục, `npm run import:catalog` sẽ từ chối ghi, để không ghi đè các chỉnh sửa làm trong app.
+- Lệnh chỉ còn dùng cho một database mới hoàn toàn trống:
 
 ```sh
 cd backend
-npm run import:catalog -- "/đường/dẫn/PT_XÃ LỘC QUANG_..._Lap danh muc SPCV.xlsx" --dry-run   # xem trước
-npm run import:catalog -- "/đường/dẫn/PT_XÃ LỘC QUANG_..._Lap danh muc SPCV.xlsx"             # nhập thật
+npm run import:catalog -- "../data/<file>.xlsx" --dry-run   # xem trước
+npm run import:catalog -- "../data/<file>.xlsx"             # chỉ chạy được khi chưa có danh mục
 ```
 
-Cách lệnh này đọc file:
+Khi nhập, lệnh đọc sheet `2.Lập danh mục SP-CV` như sau:
 
-- Chỉ đọc sheet `2.Lập danh mục SP-CV`, lấy bảng của đơn vị ở **cột J–S**. Bảng tham khảo của xã ở Hà Nội (cột A–H) bị bỏ qua.
+- Chỉ lấy bảng của đơn vị ở cột J–S, bỏ qua bảng tham khảo ở cột A–H.
 - Các dòng có STT là số La Mã được dùng làm tên lĩnh vực.
 - Dòng nào để trống ô "Nhiệm vụ" thì lấy nhiệm vụ của dòng phía trên.
-- Thời gian trung bình (phút) lấy từ sheet `Tiêu chí phân tích CV(CT)`.
-- Hai tên gõ sai được sửa theo bảng `PERFORMER_ALIASES` trong `src/services/catalog.js`: "Phạm Quôc Chiến" thành "Phạm Quốc Chiến", "Lăm Và" thành "Lâm Và". Chữ gốc vẫn được giữ lại.
-- Nhập lại cùng một file sẽ thay toàn bộ danh mục cũ của file đó. Công việc đã giao không bị ảnh hưởng, vì mỗi công việc lưu bản sao thông tin mục danh mục của nó.
+- Sửa 2 tên gõ sai theo bảng `PERFORMER_ALIASES` trong `src/services/catalog.js`.
 
 Khi giao việc từ danh mục, độ khó được gợi ý theo mức độ phức tạp: N1 → Dễ, N2 → Trung bình, N3 trở lên → Khó. Người giao vẫn sửa được.
 
@@ -104,7 +144,7 @@ Khi giao việc từ danh mục, độ khó được gợi ý theo mức độ p
 cd backend && npm test
 ```
 
-Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cache`. Có 47 test, bao gồm:
+Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cache`. Có 64 test, bao gồm:
 
 - công thức KPI và kỳ báo cáo theo giờ Việt Nam;
 - phân quyền theo vai trò ở backend;
@@ -124,6 +164,8 @@ Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cach
 
 ## Triển khai
 
+> Hướng dẫn từng bước bấm, dành cho người không chuyên: [docs/huong-dan-trien-khai.md](docs/huong-dan-trien-khai.md). Phần dưới đây là bản tóm tắt kỹ thuật.
+
 ### 1. MongoDB Atlas
 
 1. Tạo cluster M0 (miễn phí), vùng Singapore.
@@ -131,7 +173,9 @@ Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cach
 3. Network Access: cho phép `0.0.0.0/0`, vì IP của Render gói miễn phí thay đổi liên tục. Đặt mật khẩu DB mạnh để bù lại.
 4. Lấy chuỗi kết nối và thêm tên DB vào, ví dụ `.../quanly-cv?retryWrites=true&w=majority`.
 
-### 2. Cloudflare R2 (lưu file nộp)
+### 2. (Tuỳ chọn) Cloudflare R2
+
+Mặc định file đính kèm được lưu ngay trong MongoDB Atlas (`STORAGE_DRIVER=gridfs`), không cần đăng ký thêm; gói Atlas miễn phí có 512MB cho cả dữ liệu và file. Khi cần nhiều dung lượng hơn mới chuyển sang R2:
 
 1. R2 → Create bucket (ví dụ `quanly-cv-files`). **Không** bật public access.
 2. R2 → Manage API tokens → tạo token quyền *Object Read & Write*, giới hạn cho bucket này.
@@ -143,7 +187,7 @@ Gói miễn phí có 10GB. Khi đăng ký Cloudflare cần thêm thẻ thanh to�
 
 1. Đưa thư mục `quanly-cv` lên một repo GitHub (để riêng tư).
 2. Render → New → Blueprint → chọn repo. Render đọc `render.yaml` và tạo dịch vụ `quanly-cv-api`.
-3. Nhập các biến còn trống: `MONGODB_URI`, `CRON_SECRET` (chuỗi ngẫu nhiên), `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. `JWT_SECRET` do Render tự sinh.
+3. Nhập các biến còn trống: `MONGODB_URI`, `CRON_SECRET` (chuỗi ngẫu nhiên). `JWT_SECRET` do Render tự sinh. (Chỉ khi dùng R2: đổi `STORAGE_DRIVER=r2` và thêm `R2_*`.)
 4. Nếu database còn trống: sau khi deploy xong, mở Shell của dịch vụ và chạy `SEED_ADMIN_USERNAME=... SEED_ADMIN_NAME="..." npm run seed` để tạo tài khoản trưởng phòng đầu tiên. Nếu dùng chung database Atlas đã có dữ liệu thì bỏ qua bước này.
 
 Gói miễn phí tự ngủ sau khoảng 15 phút không có truy cập. Lần mở đầu tiên sau đó mất khoảng 1 phút; giao diện hiện thông báo "Máy chủ đang khởi động" và tự thử lại.
@@ -175,7 +219,7 @@ Mọi quyền đều được kiểm tra ở backend, không chỉ ẩn nút ở
 | Vai trò | Được làm |
 |---|---|
 | Trưởng phòng | Giao việc cho phó phòng hoặc chuyên viên; sửa, huỷ, duyệt mọi việc; duyệt gia hạn; xem KPI cả nhóm; sửa trọng số; chốt và mở lại kỳ; quản lý người dùng |
-| Phó phòng | Giao việc, duyệt bài, duyệt gia hạn cho **nhóm chuyên viên được trưởng phòng uỷ quyền** (chọn ở trang Người dùng); xem KPI của bản thân và của nhóm |
+| Phó phòng | Như trưởng phòng trong công việc: nhập văn bản, giao việc, phê duyệt, cho ý kiến gia hạn, theo dõi và xem KPI cả phòng. Không quản lý tài khoản, danh mục |
 | Chuyên viên | Chỉ thấy việc của mình; nhận việc, nộp bài, xin gia hạn, trao đổi; xem KPI của mình |
 
 Người được giao việc không tự duyệt bài hay tự duyệt gia hạn cho việc của chính mình.
@@ -212,6 +256,8 @@ Trang KPI có hiển thị đầy đủ cách tính này cho mọi người xem.
 |---|---|
 | Đăng nhập | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password` |
 | Người dùng | `GET /users`, `POST /users`, `PATCH /users/:id`, `POST /users/:id/reset-password` |
+| Văn bản đến | `GET /documents`, `POST /documents` (kèm danh sách công việc chia cho từng người), `GET /documents/:id`, `PATCH /documents/:id`, `POST /documents/:id/tasks`, `POST /documents/:id/files`, `DELETE /documents/:id/files/:fileId` |
+| Tự cập nhật | `GET /sync` (mốc thay đổi dữ liệu + số thông báo chưa đọc; giao diện hỏi khoảng 20 giây/lần) |
 | Công việc | `GET /tasks`, `POST /tasks`, `GET /tasks/:id`, `PATCH /tasks/:id`, `POST /tasks/:id/assign`, `/accept`, `/start`, `/cancel` |
 | Văn bản gốc | `POST /tasks/:id/source-files`, `DELETE /tasks/:id/source-files/:fileId` |
 | Nộp và duyệt | `POST /tasks/:id/submissions`, `POST /submissions/:id/review` |
@@ -220,7 +266,7 @@ Trang KPI có hiển thị đầy đủ cách tính này cho mọi người xem.
 | File | `GET /files/:id` (kiểm tra quyền rồi mới trả file) |
 | KPI | `GET /kpi?period=month\|quarter\|year&value=…`, `GET /kpi/users/:userId`, `GET /kpi/formula`, `PUT /kpi/weights`, `GET`, `POST /kpi/snapshots`, `DELETE /kpi/snapshots/:id` |
 | Thông báo | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all` |
-| Danh mục SP/CV | `GET /catalog?q=&section=&performer=&complexity=`, `GET /catalog/meta`, `GET /catalog/:id`; tạo công việc kèm `catalogItem` |
+| Danh mục SP/CV | `GET /catalog?q=&section=&performer=&complexity=`, `GET /catalog/meta`, `GET /catalog/:id`; trưởng phòng: `POST /catalog`, `PATCH /catalog/:id`, `DELETE /catalog/:id`; tạo công việc kèm `catalogItem` |
 | Cron | `POST /cron/daily`, `POST /cron/monthly-close` (cần header `x-cron-secret`) |
 | Khác | `GET /health` |
 

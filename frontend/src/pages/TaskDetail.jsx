@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
+import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import {
   DIFFICULTY_LABELS,
@@ -13,6 +14,7 @@ import {
   toDateInput,
   todayInput,
 } from '../labels.js';
+import { DeclineModal, RequestModal } from '../components/TaskActions.jsx';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
 
@@ -21,6 +23,10 @@ export default function TaskDetail() {
   const location = useLocation();
   const detail = useApi(() => api.get(`/tasks/${id}`), [id]);
   const comments = useApi(() => api.get(`/tasks/${id}/comments`), [id]);
+  useOnDataChange(() => {
+    detail.reload();
+    comments.reload();
+  });
 
   if (detail.loading && !detail.data) return <Loading />;
   if (detail.error) return <ErrorBox error={detail.error} />;
@@ -35,7 +41,7 @@ export default function TaskDetail() {
     <div className="detail">
       <p>
         <Link to="/viec" className="muted">
-          ← Danh sách công việc
+          ← Quay lại danh sách công việc
         </Link>
       </p>
       {location.state?.flash && <div className="alert alert-error">{location.state.flash}</div>}
@@ -45,13 +51,23 @@ export default function TaskDetail() {
           <h1>{task.title}</h1>
           <StatusBadge status={task.status} overdue={task.isOverdue} />
         </div>
+        <NextStep task={task} p={p} extensions={extensions} />
+        {task.document && (
+          <p className="doc-link">
+            Thuộc văn bản:{' '}
+            <Link to={`/van-ban/${task.document.id}`}>
+              <strong>{task.document.number || 'Văn bản'}</strong> – {task.document.summary}
+            </Link>
+            {task.document.issuer ? <span className="muted"> ({task.document.issuer})</span> : null}
+          </p>
+        )}
         <dl className="meta">
           <div>
-            <dt>Người giao</dt>
+            <dt>Người giao việc</dt>
             <dd>{task.createdBy?.name}</dd>
           </div>
           <div>
-            <dt>Người nhận</dt>
+            <dt>Người thực hiện</dt>
             <dd>{task.assignee?.name ?? '—'}</dd>
           </div>
           <div>
@@ -64,20 +80,20 @@ export default function TaskDetail() {
             </dd>
           </div>
           <div>
-            <dt>Ưu tiên · Độ khó</dt>
+            <dt>Mức độ ưu tiên · Độ khó</dt>
             <dd>
               {PRIORITY_LABELS[task.priority]} · {DIFFICULTY_LABELS[task.difficulty]}
             </dd>
           </div>
           <div>
-            <dt>Ngày giao</dt>
+            <dt>Ngày giao việc</dt>
             <dd>{formatDateTime(task.assignedAt)}</dd>
           </div>
           {task.status === 'hoan_thanh' && (
             <div>
               <dt>Hoàn thành</dt>
               <dd>
-                Nộp {formatDateTime(task.completedAt)}, duyệt bởi {task.approvedBy?.name}
+                Báo cáo lúc {formatDateTime(task.completedAt)}, phê duyệt: {task.approvedBy?.name}
               </dd>
             </div>
           )}
@@ -88,6 +104,12 @@ export default function TaskDetail() {
             </div>
           )}
         </dl>
+        {task.status === 'tu_choi' && (
+          <div className="alert alert-error">
+            <strong>{task.assignee?.name} từ chối tiếp nhận:</strong> {task.declineReason}
+            {p.canAssign && <div className="small">Bấm "Sửa thông tin" để đổi người thực hiện hoặc hạn xử lý, sau đó bấm "Giao lại"; hoặc huỷ công việc.</div>}
+          </div>
+        )}
         {task.description && <div className="prose">{task.description}</div>}
         {task.catalog && (
           <div className="catalog-source">
@@ -114,27 +136,134 @@ export default function TaskDetail() {
       {p.canSubmit && <SubmitForm task={task} onDone={reload} />}
 
       <section className="card">
-        <h2>Bài nộp</h2>
+        <h2>Kết quả thực hiện</h2>
         {submissions.length ? (
           submissions.map((s, i) => (
             <Submission key={s.id} s={s} canReview={p.canReview && i === 0 && !s.review?.result} onDone={reload} index={submissions.length - i} />
           ))
         ) : (
-          <Empty>Chưa có bài nộp.</Empty>
+          <Empty>Chưa có báo cáo kết quả.</Empty>
         )}
       </section>
 
       <ExtensionsSection task={task} extensions={extensions} p={p} onChange={reload} />
 
       <section className="card">
-        <h2>Trao đổi</h2>
+        <h2>Ý kiến trao đổi</h2>
         <Comments taskId={task.id} state={comments} />
       </section>
 
       <section className="card">
-        <h2>Lịch sử</h2>
+        <h2>Quá trình xử lý</h2>
         <History task={task} />
       </section>
+    </div>
+  );
+}
+
+/** Ô "Bước tiếp theo": nói rõ người đang xem cần làm gì với công việc này. */
+function NextStep({ task, p, extensions }) {
+  const { user } = useAuth();
+  const isAssignee = task.assignee?.id === user.id;
+  const assignee = task.assignee?.name ?? 'người thực hiện';
+  const leader = task.createdBy?.name ?? 'người giao việc';
+  const pendingExt = extensions.some((e) => e.status === 'cho_duyet');
+  const B = ({ children }) => <span className="ui-btn">{children}</span>;
+
+  let title;
+  let body;
+  if (p.canAccept) {
+    title = 'Đồng chí được giao công việc này';
+    body = (
+      <>
+        Bấm <B>✓ Tiếp nhận</B> để nhận việc. Nếu không thuộc phạm vi phụ trách, bấm <B>Từ chối tiếp nhận</B> và ghi lý do. Cần hỏi thêm hoặc xin thêm thời gian thì bấm <B>Gửi đề nghị</B>.
+      </>
+    );
+  } else if (p.canStart) {
+    title = 'Đã tiếp nhận';
+    body = (
+      <>
+        Khi bắt đầu xử lý, bấm <B>Bắt đầu thực hiện</B>.
+      </>
+    );
+  } else if (p.canSubmit && task.status === 'tra_lai') {
+    title = 'Kết quả bị trả lại để chỉnh sửa';
+    body = (
+      <>
+        Đọc ý kiến của {leader} ở mục <strong>Kết quả thực hiện</strong>, chỉnh sửa, rồi gửi lại ở mục <strong>Báo cáo lại kết quả</strong> bên dưới.
+      </>
+    );
+  } else if (p.canSubmit) {
+    title = 'Đang thực hiện';
+    body = (
+      <>
+        Khi hoàn thành, nhập nội dung và đính kèm văn bản ở mục <strong>Báo cáo kết quả thực hiện</strong> bên dưới rồi bấm <B>Gửi báo cáo kết quả</B>.
+        {p.canRequestExtension && (
+          <>
+            {' '}
+            Nếu không kịp hạn, bấm <B>Đề nghị gia hạn</B> ở cuối trang.
+          </>
+        )}
+      </>
+    );
+  } else if (isAssignee && task.status === 'nop') {
+    title = 'Đã gửi báo cáo kết quả';
+    body = <>Đang chờ {leader} phê duyệt. Đồng chí sẽ nhận được thông báo khi có kết quả.</>;
+  } else if (p.canReview) {
+    title = `${assignee} đã báo cáo kết quả`;
+    body = (
+      <>
+        Xem nội dung và văn bản ở mục <strong>Kết quả thực hiện</strong>, rồi bấm <B>✓ Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B> (ghi rõ ý kiến).
+      </>
+    );
+  } else if (p.canAssign && task.status === 'tu_choi') {
+    title = `${assignee} từ chối tiếp nhận`;
+    body = (
+      <>
+        Xem lý do bên dưới. Có thể bấm <B>Sửa thông tin</B> để đổi người thực hiện hoặc hạn xử lý rồi bấm <B>Giao lại</B>, hoặc <B>Huỷ công việc</B>.
+      </>
+    );
+  } else if (p.canAssign) {
+    title = 'Công việc đang ở dạng dự thảo';
+    body = (
+      <>
+        Bấm <B>Sửa thông tin</B> để chọn người thực hiện (nếu chưa có), rồi bấm <B>Giao việc</B>.
+      </>
+    );
+  } else if (p.canDecideExtension && pendingExt) {
+    title = 'Có đề nghị gia hạn chờ ý kiến';
+    body = (
+      <>
+        Xem lý do ở mục <strong>Đề nghị gia hạn</strong> cuối trang, rồi bấm <B>✓ Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B>
+      </>
+    );
+  } else if (task.status === 'giao') {
+    title = `Chờ ${assignee} tiếp nhận`;
+    body = <>Công việc đã được giao, đang chờ người thực hiện tiếp nhận.</>;
+  } else if (['nhan', 'dang_lam', 'tra_lai'].includes(task.status)) {
+    title = `${assignee} đang thực hiện`;
+    body = <>Hạn xử lý: {formatDate(task.deadline)}. Có thể trao đổi ở mục <strong>Ý kiến trao đổi</strong>.</>;
+  } else if (task.status === 'nop') {
+    title = 'Chờ phê duyệt';
+    body = <>{assignee} đã báo cáo kết quả, đang chờ phê duyệt.</>;
+  } else if (task.status === 'hoan_thanh') {
+    title = 'Công việc đã hoàn thành';
+    body = <>Kết quả đã được phê duyệt. Không cần thao tác thêm.</>;
+  } else if (task.status === 'huy') {
+    title = 'Công việc đã huỷ';
+    body = <>Không tính vào đánh giá KPI.</>;
+  } else {
+    return null;
+  }
+  return (
+    <div className="next-step" role="note">
+      <span className="step-icon" aria-hidden="true">
+        →
+      </span>
+      <div>
+        <strong>{title}</strong>
+        <span>{body}</span>
+      </div>
     </div>
   );
 }
@@ -167,7 +296,7 @@ function SourceFiles({ task, canAttach, onChange }) {
       <FileList files={task.sourceFiles} onRemove={canAttach ? remove : undefined} />
       {canAttach && (
         <label className="btn btn-small">
-          {busy ? 'Đang tải lên…' : '+ Đính kèm văn bản'}
+          {busy ? 'Đang tải lên…' : '+ Đính kèm văn bản gốc'}
           <input type="file" multiple hidden onChange={upload} disabled={busy} />
         </label>
       )}
@@ -184,7 +313,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel;
+  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -192,38 +321,52 @@ function Actions({ task, p, onChange }) {
       <div className="row">
         {p.canAccept && (
           <button className="btn btn-primary" disabled={busy} onClick={() => act('accept')}>
-            Nhận việc
+            ✓ Tiếp nhận
+          </button>
+        )}
+        {p.canDecline && (
+          <button className="btn btn-danger-outline" disabled={busy} onClick={() => setModal('decline')}>
+            Từ chối tiếp nhận
+          </button>
+        )}
+        {p.canDecline && (
+          <button className="btn" disabled={busy} onClick={() => setModal('request')}>
+            Gửi đề nghị
           </button>
         )}
         {p.canStart && (
           <button className="btn btn-primary" disabled={busy} onClick={() => act('start')}>
-            Bắt đầu làm
+            Bắt đầu thực hiện
           </button>
         )}
         {p.canAssign && (
-          <button className="btn btn-primary" disabled={busy || !task.assignee} onClick={() => act('assign')} title={task.assignee ? '' : 'Chọn người nhận trước (bấm Sửa)'}>
-            Giao việc
+          <button className="btn btn-primary" disabled={busy || !task.assignee} onClick={() => act('assign')} title={task.assignee ? '' : 'Chọn người thực hiện trước (bấm Sửa thông tin)'}>
+            {task.status === 'tu_choi' ? `Giao lại cho ${task.assignee?.name ?? '…'}` : 'Giao việc'}
           </button>
         )}
         {p.canEdit && (
           <button className="btn" onClick={() => setModal('edit')}>
-            Sửa
+            Sửa thông tin
           </button>
         )}
         {p.canCancel && (
           <button className="btn btn-danger-outline" onClick={() => setModal('cancel')}>
-            Huỷ việc
+            Huỷ công việc
           </button>
         )}
       </div>
       {modal === 'edit' && <EditModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
+      {modal === 'decline' && <DeclineModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
+      {modal === 'request' && (
+        <RequestModal task={task} canExtend={p.canRequestExtension} onClose={() => setModal(null)} onDone={onChange} />
+      )}
     </div>
   );
 }
 
 function EditModal({ task, onClose, onSaved }) {
-  const early = ['tao', 'giao'].includes(task.status);
+  const early = ['tao', 'giao', 'tu_choi'].includes(task.status);
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({
     title: task.title,
@@ -255,7 +398,7 @@ function EditModal({ task, onClose, onSaved }) {
   if (task.assignee && !options.some((u) => u.id === task.assignee.id)) options.unshift(task.assignee);
 
   return (
-    <Modal title="Sửa công việc" onClose={onClose}>
+    <Modal title="Sửa thông tin công việc" onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
         <Field label="Tiêu đề">
@@ -288,9 +431,9 @@ function EditModal({ task, onClose, onSaved }) {
               <Field label="Hạn xử lý">
                 <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
               </Field>
-              <Field label="Người nhận">
+              <Field label="Người thực hiện">
                 <select value={form.assignee} onChange={set('assignee')}>
-                  {task.status === 'tao' && <option value="">— Chọn sau —</option>}
+                  {task.status !== 'giao' && <option value="">— Chọn sau —</option>}
                   {options.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name}
@@ -300,7 +443,7 @@ function EditModal({ task, onClose, onSaved }) {
               </Field>
             </>
           ) : (
-            <p className="muted small span-2">Chuyên viên đã nhận việc: muốn đổi hạn phải qua yêu cầu gia hạn; không đổi người nhận được nữa.</p>
+            <p className="muted small span-2">Người thực hiện đã tiếp nhận: muốn đổi hạn phải qua đề nghị gia hạn; không đổi người thực hiện được nữa.</p>
           )}
         </div>
         <div className="row">
@@ -331,7 +474,7 @@ function CancelModal({ task, onClose, onSaved }) {
           });
         }}
       >
-        <p className="muted">Việc đã huỷ không được tính vào KPI của người nhận.</p>
+        <p className="muted">Công việc đã huỷ không được tính vào KPI của người thực hiện.</p>
         <ErrorBox error={error} />
         <Field label="Lý do huỷ *">
           <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
@@ -369,16 +512,16 @@ function SubmitForm({ task, onDone }) {
   };
   return (
     <form className="card highlight" onSubmit={submit}>
-      <h2>{task.status === 'tra_lai' ? 'Nộp lại bài' : 'Nộp bài'}</h2>
+      <h2>{task.status === 'tra_lai' ? 'Báo cáo lại kết quả (sau khi chỉnh sửa)' : 'Báo cáo kết quả thực hiện'}</h2>
       <ErrorBox error={error} />
-      <Field label="Nội dung, ghi chú">
-        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tóm tắt kết quả, những điểm cần lưu ý…" />
+      <Field label="Nội dung báo cáo">
+        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tóm tắt kết quả đã thực hiện, những điểm cần lưu ý…" />
       </Field>
-      <Field label="File kết quả" hint="Tối đa 10 file, mỗi file 20MB.">
+      <Field label="Văn bản, tài liệu kết quả" hint="Tối đa 10 file, mỗi file 20MB (PDF, Word, Excel, ảnh…).">
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       <button className="btn btn-primary" disabled={busy || (!content.trim() && !files.length)}>
-        {busy ? 'Đang nộp…' : 'Nộp bài'}
+        {busy ? 'Đang gửi…' : 'Gửi báo cáo kết quả'}
       </button>
     </form>
   );
@@ -396,11 +539,11 @@ function Submission({ s, canReview, onDone, index }) {
   return (
     <div className="submission">
       <div className="submission-head">
-        <strong>Lần nộp {index}</strong>
+        <strong>Lần báo cáo {index}</strong>
         <span className="muted small">
           {s.submittedBy?.name} · {formatDateTime(s.submittedAt)}
         </span>
-        {r?.result && <span className={`badge ${r.result === 'dat' ? 'status-hoan_thanh' : 'status-tra_lai'}`}>{r.result === 'dat' ? 'Đạt' : 'Trả lại'}</span>}
+        {r?.result && <span className={`badge ${r.result === 'dat' ? 'status-hoan_thanh' : 'status-tra_lai'}`}>{r.result === 'dat' ? 'Đã phê duyệt' : 'Trả lại chỉnh sửa'}</span>}
       </div>
       {s.content && <div className="prose">{s.content}</div>}
       <FileList files={s.files} />
@@ -415,15 +558,15 @@ function Submission({ s, canReview, onDone, index }) {
       {canReview && (
         <div className="review-box">
           <ErrorBox error={error} />
-          <Field label="Nhận xét" hint="Bắt buộc khi trả lại.">
+          <Field label="Ý kiến của người duyệt" hint="Bắt buộc khi trả lại để chỉnh sửa.">
             <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
           <div className="row">
             <button className="btn btn-primary" disabled={busy} onClick={() => review('dat')}>
-              Duyệt đạt
+              ✓ Phê duyệt
             </button>
             <button className="btn btn-danger-outline" disabled={busy || !comment.trim()} onClick={() => review('tra_lai')}>
-              Trả lại
+              Trả lại để chỉnh sửa
             </button>
           </div>
         </div>
@@ -441,7 +584,7 @@ function ExtensionsSection({ task, extensions, p, onChange }) {
   if (!extensions.length && !p.canRequestExtension) return null;
   return (
     <section className="card">
-      <h2>Gia hạn</h2>
+      <h2>Đề nghị gia hạn</h2>
       <ErrorBox error={error} />
       {extensions.map((e) => (
         <ExtensionItem key={e.id} e={e} canDecide={p.canDecideExtension} onChange={onChange} />
@@ -461,16 +604,16 @@ function ExtensionsSection({ task, extensions, p, onChange }) {
             }}
           >
             <div className="grid-2">
-              <Field label="Hạn mới đề nghị *">
+              <Field label="Hạn xử lý mới đề nghị *">
                 <input type="date" min={minDate} value={form.newDeadline} onChange={(e) => setForm({ ...form, newDeadline: e.target.value })} required />
               </Field>
             </div>
-            <Field label="Lý do *" hint="Lãnh đạo duyệt thì hạn được dời và không bị tính trễ.">
+            <Field label="Lý do *" hint="Nếu được đồng ý, hạn xử lý được dời và không bị tính trễ hạn.">
               <textarea rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required minLength={5} />
             </Field>
             <div className="row">
               <button className="btn btn-primary" disabled={busy}>
-                Gửi yêu cầu
+                Gửi đề nghị
               </button>
               <button type="button" className="btn" onClick={() => setOpen(false)}>
                 Đóng
@@ -479,7 +622,7 @@ function ExtensionsSection({ task, extensions, p, onChange }) {
           </form>
         ) : (
           <button className="btn" onClick={() => setOpen(true)}>
-            Xin gia hạn
+            Đề nghị gia hạn
           </button>
         ))}
     </section>
@@ -488,6 +631,7 @@ function ExtensionsSection({ task, extensions, p, onChange }) {
 
 export function ExtensionItem({ e, canDecide, onChange, showTask }) {
   const [note, setNote] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const { busy, error, run } = useAction();
   const decide = (approve) =>
     run(async () => {
@@ -515,24 +659,46 @@ export function ExtensionItem({ e, canDecide, onChange, showTask }) {
       </p>
       {e.decidedAt && (
         <p className="muted small">
-          {e.decidedBy?.name} xử lý lúc {formatDateTime(e.decidedAt)}
+          {e.decidedBy?.name} cho ý kiến lúc {formatDateTime(e.decidedAt)}
           {e.note ? `: ${e.note}` : ''}
         </p>
       )}
       {canDecide && e.status === 'cho_duyet' && (
-        <div className="review-box">
+        <div className="decide">
           <ErrorBox error={error} />
-          <Field label="Ghi chú" hint="Bắt buộc khi từ chối.">
-            <input value={note} onChange={(ev) => setNote(ev.target.value)} />
-          </Field>
-          <div className="row">
-            <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}>
-              Đồng ý
-            </button>
-            <button className="btn btn-danger-outline" disabled={busy || !note.trim()} onClick={() => decide(false)}>
-              Từ chối
-            </button>
-          </div>
+          {rejecting ? (
+            <form
+              className="row"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                decide(false);
+              }}
+            >
+              <input
+                className="grow"
+                value={note}
+                onChange={(ev) => setNote(ev.target.value)}
+                placeholder="Lý do không đồng ý (bắt buộc)"
+                required
+                autoFocus
+              />
+              <button className="btn btn-danger btn-small" disabled={busy || !note.trim()}>
+                Gửi ý kiến
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => setRejecting(false)}>
+                Huỷ
+              </button>
+            </form>
+          ) : (
+            <div className="row">
+              <button className="btn btn-primary btn-small" disabled={busy} onClick={() => decide(true)}>
+                ✓ Đồng ý gia hạn
+              </button>
+              <button className="btn btn-danger-outline btn-small" disabled={busy} onClick={() => setRejecting(true)}>
+                Không đồng ý…
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -559,7 +725,7 @@ function Comments({ taskId, state }) {
           ))}
         </ul>
       ) : (
-        <Empty>Chưa có trao đổi.</Empty>
+        <Empty>Chưa có ý kiến trao đổi.</Empty>
       )}
       <ErrorBox error={error || state.error} />
       <form
@@ -573,9 +739,9 @@ function Comments({ taskId, state }) {
           });
         }}
       >
-        <textarea rows={2} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Viết trao đổi…" required maxLength={5000} />
+        <textarea rows={2} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Nhập ý kiến trao đổi…" required maxLength={5000} />
         <button className="btn" disabled={busy || !content.trim()}>
-          Gửi
+          Gửi ý kiến
         </button>
       </form>
     </div>
@@ -591,13 +757,13 @@ function History({ task }) {
           ? h.note
           : h.from
             ? `${STATUS_LABELS[h.from]} → ${STATUS_LABELS[h.to]}`
-            : `Tạo công việc`,
+            : `Tạo công việc (dự thảo)`,
       note: h.from === h.to ? null : h.note,
       by: h.by?.name,
     })),
     ...task.deadlineHistory.map((d) => ({
       at: d.at,
-      text: `Đổi hạn ${formatDate(d.from)} → ${formatDate(d.to)}`,
+      text: `Điều chỉnh hạn xử lý ${formatDate(d.from)} → ${formatDate(d.to)}`,
       note: d.reason,
       by: d.by?.name,
     })),

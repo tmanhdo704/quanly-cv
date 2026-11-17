@@ -7,3 +7,8 @@ dist/
 .vercel/
 .DS_Store
 *.log
+
+# Dữ liệu gốc của đơn vị (có tên nhân sự) và thông tin đăng nhập: không đưa lên git
+data/
+.secrets/
+*.env

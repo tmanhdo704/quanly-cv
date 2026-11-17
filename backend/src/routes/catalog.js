@@ -1,22 +1,32 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { ROLES } from '../constants.js';
+import { requireRole } from '../middleware/auth.js';
 import { CatalogItem } from '../models/index.js';
-import { foldVietnamese, SUGGESTED_DIFFICULTY } from '../services/catalog.js';
+import {
+  buildSearchText,
+  foldVietnamese,
+  SUGGESTED_DIFFICULTY,
+  TIME_RANGE_MINUTES,
+  TIME_RANGES,
+} from '../services/catalog.js';
 import { escapeRegex, notFound, objectId, parse } from '../utils.js';
 
-// Danh mục sản phẩm/công việc: mọi người đã đăng nhập đều xem được (chỉ đọc).
+// Danh mục sản phẩm/công việc. Mọi người đã đăng nhập đều xem được; chỉ trưởng phòng thêm/sửa/xoá.
+// Danh mục được quản lý trong ứng dụng; file Excel ban đầu chỉ dùng để nhập lần đầu và lưu trữ.
 const router = Router();
+const onlyTP = requireRole(ROLES.TRUONG_PHONG);
 
 const withSuggestion = (item) => {
-  const json = item.toJSON();
+  const { searchText, ...json } = item.toJSON();
   return { ...json, suggestedDifficulty: SUGGESTED_DIFFICULTY[json.complexity] ?? null };
 };
 
 router.get('/meta', async (_req, res) => {
-  const [sections, performers, complexities, last] = await Promise.all([
+  const [sections, performers, complexities, total, lastChange] = await Promise.all([
     CatalogItem.aggregate([
-      { $group: { _id: '$section', count: { $sum: 1 }, firstRow: { $min: '$source.row' } } },
-      { $sort: { firstRow: 1 } },
+      { $group: { _id: '$section', count: { $sum: 1 }, first: { $min: '$order' }, firstRow: { $min: '$source.row' } } },
+      { $sort: { first: 1, firstRow: 1 } },
     ]),
     CatalogItem.aggregate([
       { $unwind: '$performerNames' },
@@ -24,15 +34,16 @@ router.get('/meta', async (_req, res) => {
       { $sort: { count: -1 } },
     ]),
     CatalogItem.aggregate([{ $group: { _id: '$complexity', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
-    CatalogItem.findOne().sort({ createdAt: -1 }).select('source.file createdAt'),
+    CatalogItem.countDocuments(),
+    CatalogItem.findOne().sort({ updatedAt: -1 }).select('updatedAt').populate('updatedBy', 'name'),
   ]);
   res.json({
-    total: sections.reduce((s, x) => s + x.count, 0),
+    total,
     sections: sections.map((s) => ({ name: s._id, count: s.count })),
     performers: performers.map((p) => ({ name: p._id, count: p.count })),
     complexities: complexities.map((c) => ({ level: c._id, count: c.count })),
-    sourceFile: last?.source?.file ?? null,
-    importedAt: last?.createdAt ?? null,
+    timeRanges: TIME_RANGES.map(([label, minutes]) => ({ label, minutes })),
+    updatedAt: lastChange?.updatedAt ?? null,
   });
 });
 
@@ -41,7 +52,7 @@ const listSchema = z.object({
   section: z.string().max(300).optional(),
   performer: z.string().max(200).optional(),
   complexity: z.enum(['N1', 'N2', 'N3', 'N4', 'N5', 'none']).optional(),
-  limit: z.coerce.number().int().min(1).max(600).optional(),
+  limit: z.coerce.number().int().min(1).max(1000).optional(),
   skip: z.coerce.number().int().min(0).optional(),
 });
 
@@ -58,9 +69,9 @@ router.get('/', async (req, res) => {
   }
   const [items, total] = await Promise.all([
     CatalogItem.find(filter)
-      .sort({ 'source.row': 1 })
+      .sort({ order: 1, _id: 1 })
       .skip(q.skip ?? 0)
-      .limit(q.limit ?? 600),
+      .limit(q.limit ?? 1000),
     CatalogItem.countDocuments(filter),
   ]);
   res.json({ items: items.map(withSuggestion), total });
@@ -70,6 +81,67 @@ router.get('/:id', async (req, res) => {
   const item = await CatalogItem.findById(parse(objectId, req.params.id));
   if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
   res.json({ item: withSuggestion(item) });
+});
+
+// ───────────────────────── Thêm / sửa / xoá (trưởng phòng) ─────────────────────────
+
+const text = (max, msg) => z.string().trim().max(max, msg);
+const itemSchema = z.object({
+  section: text(300).min(1, 'Chọn hoặc nhập lĩnh vực'),
+  task: text(500).optional().default(''),
+  detail: text(1000).min(1, 'Nhập công việc chi tiết'),
+  output: text(1000).optional().default(''),
+  frequency: text(300).optional().default(''),
+  performerNames: z.array(text(120).min(1)).max(20).optional().default([]),
+  complexity: z.enum(['N1', 'N2', 'N3', 'N4', 'N5']).nullable().optional().default(null),
+  timeRange: text(200).optional().default(''),
+});
+
+function applyFields(item, data) {
+  const names = [...new Set(data.performerNames)];
+  Object.assign(item, {
+    section: data.section,
+    task: data.task,
+    detail: data.detail,
+    output: data.output,
+    frequency: data.frequency,
+    performerNames: names,
+    performer: names.join(', '),
+    complexity: data.complexity,
+    timeRange: data.timeRange,
+  });
+  // Mức thời gian chuẩn thì lấy số phút theo bảng; nhãn khác (từ file cũ) giữ số phút đang có.
+  if (TIME_RANGE_MINUTES.has(data.timeRange)) item.minutes = TIME_RANGE_MINUTES.get(data.timeRange);
+  else if (!data.timeRange) item.minutes = null;
+  item.searchText = buildSearchText(item);
+}
+
+router.post('/', onlyTP, async (req, res) => {
+  const data = parse(itemSchema, req.body);
+  // Mục mới xếp cuối lĩnh vực của nó.
+  const last = await CatalogItem.findOne({ section: data.section }).sort({ order: -1 }).select('order');
+  const max = last ? last.order : ((await CatalogItem.findOne().sort({ order: -1 }).select('order'))?.order ?? 0);
+  const item = new CatalogItem({ order: max + 0.01, source: { inApp: true }, createdBy: req.user._id, updatedBy: req.user._id });
+  applyFields(item, data);
+  await item.save();
+  res.status(201).json({ item: withSuggestion(item) });
+});
+
+router.patch('/:id', onlyTP, async (req, res) => {
+  const item = await CatalogItem.findById(parse(objectId, req.params.id)).select('+searchText');
+  if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
+  const data = parse(itemSchema, req.body);
+  applyFields(item, data);
+  item.updatedBy = req.user._id;
+  await item.save();
+  res.json({ item: withSuggestion(item) });
+});
+
+// Xoá mục khỏi danh mục. Công việc đã giao từ mục này vẫn giữ bản sao thông tin nên không bị ảnh hưởng.
+router.delete('/:id', onlyTP, async (req, res) => {
+  const item = await CatalogItem.findByIdAndDelete(parse(objectId, req.params.id));
+  if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
+  res.json({ ok: true });
 });
 
 export default router;

@@ -1,0 +1,188 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { DIFFICULTY_VALUES, PRIORITY_VALUES } from '../constants.js';
+import { uploadFiles } from '../middleware/upload.js';
+import { Document, StoredFile } from '../models/index.js';
+import { Task } from '../models/Task.js';
+import { canViewDocument, documentProgress, withProgress } from '../services/documents.js';
+import { isLeader } from '../services/permissions.js';
+import { getStorage, saveUploadedFiles } from '../services/storage.js';
+import { badRequest, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
+import { commitTask, prepareTask, serializeTask } from './tasks.js';
+
+/**
+ * Văn bản đến: trưởng phòng/phó phòng nhập văn bản (ví dụ của Thành uỷ) rồi chia thành nhiều công việc
+ * cho từng người trong cùng một lần. Mỗi công việc vẫn đi đủ vòng: tiếp nhận → thực hiện → báo cáo → phê duyệt.
+ */
+const router = Router();
+
+const requireLeader = (req, _res, next) => {
+  if (!isLeader(req.user)) throw forbidden('Chỉ trưởng phòng hoặc phó phòng được thực hiện.');
+  next();
+};
+
+// "YYYY-MM-DD" → 0h ngày đó theo giờ Việt Nam (ngày ban hành văn bản).
+const dayStart = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ')
+  .transform((v) => new Date(`${v}T00:00:00+07:00`));
+const dayEnd = z.string().transform((v, ctx) => {
+  const d = parseDeadline(v);
+  if (!d) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Ngày không hợp lệ' });
+    return z.NEVER;
+  }
+  return d;
+});
+const emptyToUndef = (schema) => z.preprocess((v) => (v === '' || v === null ? undefined : v), schema.optional());
+
+const docFields = {
+  number: z.string().trim().max(100).optional(),
+  issuedDate: emptyToUndef(dayStart),
+  issuer: z.string().trim().max(300).optional(),
+  summary: z.string().trim().min(1, 'Nhập trích yếu nội dung văn bản').max(1000),
+  direction: z.string().trim().max(20000).optional(),
+  deadline: emptyToUndef(dayEnd),
+};
+
+const taskItem = z.object({
+  title: z.string().trim().min(1, 'Nhập nội dung công việc').max(300),
+  description: z.string().trim().max(20000).optional(),
+  assignee: objectId,
+  deadline: emptyToUndef(dayEnd),
+  priority: z.enum(PRIORITY_VALUES).optional(),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+});
+
+/** Dựng và kiểm tra cả loạt công việc trước, chỉ lưu khi tất cả hợp lệ. */
+async function createTasksForDocument(user, doc, items, now) {
+  const prepared = [];
+  for (const [i, item] of items.entries()) {
+    const deadline = item.deadline ?? doc.deadline;
+    if (!deadline) throw badRequest(`Dòng ${i + 1}: chọn hạn xử lý (hoặc nhập hạn chung của văn bản).`);
+    prepared.push(await prepareTask(user, { ...item, deadline, assignNow: true }, { document: doc, now }));
+  }
+  for (const t of prepared) await commitTask(t, user, true, now);
+  return prepared;
+}
+
+// ───────────────────────── Danh sách ─────────────────────────
+
+router.get('/', async (req, res) => {
+  const q = parse(
+    z.object({
+      q: z.string().trim().max(200).optional(),
+      status: z.enum(['chua_giao', 'dang_xu_ly', 'qua_han', 'hoan_thanh']).optional(),
+    }),
+    req.query,
+  );
+  const filter = {};
+  if (!isLeader(req.user)) {
+    filter._id = { $in: await Task.distinct('document', { assignee: req.user._id, document: { $ne: null } }) };
+  }
+  if (q.q) {
+    const re = { $regex: escapeRegex(q.q), $options: 'i' };
+    filter.$or = [{ summary: re }, { number: re }, { issuer: re }];
+  }
+  const docs = await Document.find(filter).sort({ createdAt: -1 }).limit(300).populate('createdBy', 'name');
+  const now = new Date();
+  const progress = await documentProgress(docs.map((d) => d._id), now);
+  let items = docs.map((d) => withProgress(d, progress, now));
+  if (q.status) items = items.filter((d) => d.docStatus === q.status);
+  res.json({ items, total: items.length });
+});
+
+// ───────────────────────── Tạo văn bản + chia việc ─────────────────────────
+
+router.post('/', requireLeader, async (req, res) => {
+  const data = parse(z.object({ ...docFields, tasks: z.array(taskItem).max(50).optional().default([]) }), req.body);
+  const now = new Date();
+  if (data.deadline && data.deadline <= now) throw badRequest('Hạn xử lý chung phải sau thời điểm hiện tại.');
+  const { tasks: items, ...fields } = data;
+  const doc = new Document({ ...fields, createdBy: req.user._id });
+  // Kiểm tra mọi dòng công việc trước khi lưu văn bản, để không để lại văn bản "mồ côi" khi có dòng sai.
+  for (const [i, item] of items.entries()) {
+    if (!item.deadline && !doc.deadline) throw badRequest(`Dòng ${i + 1}: chọn hạn xử lý (hoặc nhập hạn chung của văn bản).`);
+  }
+  await doc.validate();
+  const probe = [];
+  for (const item of items) {
+    probe.push(await prepareTask(req.user, { ...item, deadline: item.deadline ?? doc.deadline, assignNow: true }, { document: doc, now }));
+  }
+  await doc.save();
+  for (const t of probe) await commitTask(t, req.user, true, now);
+  const progress = await documentProgress([doc._id], now);
+  res.status(201).json({ document: withProgress(doc, progress, now), tasks: probe.map((t) => serializeTask(t, now)) });
+});
+
+// ───────────────────────── Chi tiết ─────────────────────────
+
+async function loadDocument(req) {
+  const id = parse(objectId, req.params.id);
+  const doc = await Document.findById(id);
+  if (!doc || !(await canViewDocument(req.user, doc._id))) throw notFound('Không tìm thấy văn bản.');
+  return doc;
+}
+
+router.get('/:id', async (req, res) => {
+  const doc = await loadDocument(req);
+  await doc.populate([{ path: 'files' }, { path: 'createdBy', select: 'name' }]);
+  const now = new Date();
+  const tasks = await Task.find({ document: doc._id })
+    .select('title status priority difficulty deadline assignee createdBy declineReason completedAt')
+    .populate('assignee', 'name')
+    .sort({ deadline: 1, createdAt: 1 });
+  const progress = await documentProgress([doc._id], now);
+  res.json({
+    document: withProgress(doc, progress, now),
+    tasks: tasks.map((t) => ({ ...serializeTask(t, now), mine: sameId(t.assignee, req.user._id) })),
+    permissions: { canManage: isLeader(req.user) },
+  });
+});
+
+router.patch('/:id', requireLeader, async (req, res) => {
+  const doc = await loadDocument(req);
+  const data = parse(z.object(docFields).partial(), req.body);
+  for (const [k, v] of Object.entries(data)) if (v !== undefined) doc[k] = v;
+  await doc.save();
+  const progress = await documentProgress([doc._id]);
+  res.json({ document: withProgress(doc, progress) });
+});
+
+// Giao thêm việc cho văn bản đã có.
+router.post('/:id/tasks', requireLeader, async (req, res) => {
+  const doc = await loadDocument(req);
+  const { tasks: items } = parse(z.object({ tasks: z.array(taskItem).min(1, 'Thêm ít nhất một công việc').max(50) }), req.body);
+  const now = new Date();
+  const created = await createTasksForDocument(req.user, doc, items, now);
+  res.status(201).json({ tasks: created.map((t) => serializeTask(t, now)) });
+});
+
+// ───────────────────────── File văn bản ─────────────────────────
+
+const loadForUpload = async (req, _res, next) => {
+  if (!isLeader(req.user)) throw forbidden('Chỉ trưởng phòng hoặc phó phòng được thực hiện.');
+  req.doc = await loadDocument(req);
+  next();
+};
+
+router.post('/:id/files', loadForUpload, uploadFiles('files'), async (req, res) => {
+  if (!req.files?.length) throw badRequest('Chọn ít nhất một file.');
+  const files = await saveUploadedFiles(req.files, { user: req.user, document: req.doc, kind: 'van_ban_den' });
+  req.doc.files.push(...files.map((f) => f._id));
+  await req.doc.save();
+  res.status(201).json({ files });
+});
+
+router.delete('/:id/files/:fileId', requireLeader, async (req, res) => {
+  const doc = await loadDocument(req);
+  const file = await StoredFile.findOne({ _id: parse(objectId, req.params.fileId), document: doc._id });
+  if (!file) throw notFound('Không tìm thấy file.');
+  doc.files.pull(file._id);
+  await doc.save();
+  await file.deleteOne();
+  await (await getStorage()).remove(file.key).catch((err) => console.error('Không xoá được file trên kho:', err));
+  res.json({ ok: true });
+});
+
+export default router;

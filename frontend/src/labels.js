@@ -5,19 +5,20 @@ export const ROLE_LABELS = {
 };
 
 export const STATUS_LABELS = {
-  tao: 'Mới tạo',
-  giao: 'Đã giao',
-  nhan: 'Đã nhận',
-  dang_lam: 'Đang làm',
-  nop: 'Chờ duyệt',
-  tra_lai: 'Bị trả lại',
+  tao: 'Dự thảo',
+  giao: 'Chờ tiếp nhận',
+  tu_choi: 'Từ chối tiếp nhận',
+  nhan: 'Đã tiếp nhận',
+  dang_lam: 'Đang thực hiện',
+  nop: 'Chờ phê duyệt',
+  tra_lai: 'Trả lại chỉnh sửa',
   hoan_thanh: 'Hoàn thành',
   huy: 'Đã huỷ',
 };
 
 export const PRIORITY_LABELS = { thap: 'Thấp', trung_binh: 'Trung bình', cao: 'Cao', khan: 'Khẩn' };
 export const DIFFICULTY_LABELS = { de: 'Dễ', trung_binh: 'Trung bình', kho: 'Khó' };
-export const EXTENSION_LABELS = { cho_duyet: 'Chờ duyệt', dong_y: 'Đã đồng ý', tu_choi: 'Từ chối' };
+export const EXTENSION_LABELS = { cho_duyet: 'Chờ xem xét', dong_y: 'Đã đồng ý', tu_choi: 'Không đồng ý' };
 export const OUTCOME_LABELS = {
   dung_han: 'Đúng hạn',
   tre_han: 'Trễ hạn',
@@ -39,7 +40,7 @@ export const COMPLEXITY_LABELS = {
 export function foldVietnamese(s) {
   return String(s ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()

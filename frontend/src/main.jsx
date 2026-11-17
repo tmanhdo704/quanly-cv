@@ -5,7 +5,11 @@ import { AuthProvider, useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Catalog from './pages/Catalog.jsx';
 import ChangePassword from './pages/ChangePassword.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import DocumentDetail from './pages/DocumentDetail.jsx';
+import Documents, { DocumentNew } from './pages/Documents.jsx';
 import Extensions from './pages/Extensions.jsx';
+import Guide from './pages/Guide.jsx';
 import Kpi from './pages/Kpi.jsx';
 import Login from './pages/Login.jsx';
 import Notifications from './pages/Notifications.jsx';
@@ -37,7 +41,7 @@ function RequireAuth({ children }) {
 
 function LeaderOnly({ children, tpOnly }) {
   const { isLeader, isTP } = useAuth();
-  if (tpOnly ? !isTP : !isLeader) return <Navigate to="/viec" replace />;
+  if (tpOnly ? !isTP : !isLeader) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -52,7 +56,17 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/viec" replace />} />
+        <Route index element={<Dashboard />} />
+        <Route path="van-ban" element={<Documents />} />
+        <Route
+          path="van-ban/moi"
+          element={
+            <LeaderOnly>
+              <DocumentNew />
+            </LeaderOnly>
+          }
+        />
+        <Route path="van-ban/:id" element={<DocumentDetail />} />
         <Route path="viec" element={<Tasks />} />
         <Route
           path="viec/moi"
@@ -75,8 +89,9 @@ function App() {
           }
         />
         <Route path="thong-bao" element={<Notifications />} />
+        <Route path="huong-dan" element={<Guide />} />
         <Route path="doi-mat-khau" element={<ChangePassword />} />
-        <Route path="*" element={<Navigate to="/viec" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

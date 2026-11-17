@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
+import { Empty, ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
 import { COMPLEXITY_LABELS, formatDateTime } from '../labels.js';
 
 export function ComplexityBadge({ level }) {
@@ -14,10 +14,156 @@ export function ComplexityBadge({ level }) {
   );
 }
 
+const FREQUENCY_SUGGESTIONS = ['1 lần/năm', '2 lần/năm', '4 lần/năm', '1 lần/tháng', '2 lần/tháng', '1 lần/tuần', 'Theo yêu cầu', 'Theo tình hình thực tế'];
+
+/** Form thêm/sửa một mục danh mục (trưởng phòng). */
+function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
+  const isNew = !initial?.id;
+  const users = useApi(() => api.get('/users'), []);
+  const [form, setForm] = useState({
+    section: initial?.section ?? '',
+    task: initial?.task ?? '',
+    detail: initial?.detail ?? '',
+    output: initial?.output ?? '',
+    frequency: initial?.frequency ?? '',
+    performerNames: initial?.performerNames ?? [],
+    complexity: initial?.complexity ?? '',
+    timeRange: initial?.timeRange ?? '',
+  });
+  const { busy, error, run } = useAction();
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  // Gợi ý nhiệm vụ theo lĩnh vực đang chọn.
+  const taskOptions = useMemo(
+    () => [...new Set(allItems.filter((i) => i.section === form.section && i.task).map((i) => i.task))],
+    [allItems, form.section],
+  );
+  // Người thực hiện: tài khoản đang hoạt động (trừ trưởng phòng) + tên đang có trong mục nhưng chưa có tài khoản.
+  const staffNames = (users.data?.items ?? []).filter((u) => u.role !== 'truong_phong' && u.active !== false).map((u) => u.name);
+  const performerOptions = [...new Set([...staffNames, ...form.performerNames])].sort((a, b) => a.localeCompare(b, 'vi'));
+  const togglePerformer = (name) =>
+    setForm({
+      ...form,
+      performerNames: form.performerNames.includes(name) ? form.performerNames.filter((n) => n !== name) : [...form.performerNames, name],
+    });
+  const timeOptions = meta.timeRanges.map((t) => t.label);
+  const legacyTime = form.timeRange && !timeOptions.includes(form.timeRange) ? form.timeRange : null;
+
+  const submit = (e) => {
+    e.preventDefault();
+    const body = { ...form, complexity: form.complexity || null };
+    run(async () => {
+      if (isNew) await api.post('/catalog', body);
+      else await api.patch(`/catalog/${initial.id}`, body);
+      onSaved();
+      onClose();
+    });
+  };
+  const remove = () =>
+    window.confirm(`Xoá mục "${initial.detail}" khỏi danh mục?\nCông việc đã giao từ mục này không bị ảnh hưởng.`) &&
+    run(async () => {
+      await api.del(`/catalog/${initial.id}`);
+      onSaved();
+      onClose();
+    });
+
+  return (
+    <Modal title={isNew ? 'Thêm mục danh mục' : 'Sửa mục danh mục'} onClose={onClose}>
+      <form onSubmit={submit}>
+        <ErrorBox error={error} />
+        <Field label="Lĩnh vực *" hint="Chọn lĩnh vực có sẵn hoặc gõ tên lĩnh vực mới.">
+          <input list="dm-sections" value={form.section} onChange={set('section')} required />
+          <datalist id="dm-sections">
+            {meta.sections.map((s) => (
+              <option key={s.name} value={s.name} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Nhiệm vụ" hint="Nhóm các công việc cùng một nhiệm vụ.">
+          <input list="dm-tasks" value={form.task} onChange={set('task')} />
+          <datalist id="dm-tasks">
+            {taskOptions.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Công việc chi tiết *">
+          <textarea rows={2} value={form.detail} onChange={set('detail')} required />
+        </Field>
+        <Field label="Sản phẩm đầu ra">
+          <input value={form.output} onChange={set('output')} />
+        </Field>
+        <div className="grid-2">
+          <Field label="Tần suất">
+            <input list="dm-freq" value={form.frequency} onChange={set('frequency')} placeholder="Ví dụ: 2 lần/tháng" />
+            <datalist id="dm-freq">
+              {FREQUENCY_SUGGESTIONS.map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Mức độ phức tạp">
+            <select value={form.complexity} onChange={set('complexity')}>
+              <option value="">Chưa phân nhóm</option>
+              {Object.entries(COMPLEXITY_LABELS).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {k} – {l}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Định lượng thời gian (thời gian tác nghiệp bình quân)">
+          <select value={form.timeRange} onChange={set('timeRange')}>
+            <option value="">— Chưa xác định —</option>
+            {legacyTime && <option value={legacyTime}>{legacyTime} (ghi theo file cũ)</option>}
+            {timeOptions.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <fieldset className="scope">
+          <legend>Người thực hiện</legend>
+          {users.loading && !users.data ? (
+            <span className="muted small">Đang tải…</span>
+          ) : (
+            <div className="check-grid">
+              {performerOptions.map((name) => (
+                <label key={name} className="check">
+                  <input type="checkbox" checked={form.performerNames.includes(name)} onChange={() => togglePerformer(name)} /> {name}
+                  {!staffNames.includes(name) && <span className="muted small"> (chưa có tài khoản)</span>}
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <div className="row-between">
+          <div className="row" style={{ marginTop: 0 }}>
+            <button className="btn btn-primary" disabled={busy}>
+              {busy ? 'Đang lưu…' : 'Lưu'}
+            </button>
+            <button type="button" className="btn" onClick={onClose}>
+              Đóng
+            </button>
+          </div>
+          {!isNew && (
+            <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={remove}>
+              Xoá mục
+            </button>
+          )}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function Catalog() {
-  const { isLeader } = useAuth();
+  const { isLeader, isTP } = useAuth();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
+  const [editing, setEditing] = useState(null); // null | {} (thêm mới) | item
   const section = params.get('section') || '';
   const performer = params.get('performer') || '';
   const complexity = params.get('complexity') || '';
@@ -27,6 +173,10 @@ export default function Catalog() {
     () => api.get(`/catalog${qs({ q: params.get('q'), section, performer, complexity })}`),
     [params.toString()],
   );
+  const reload = () => {
+    meta.reload();
+    list.reload();
+  };
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -35,12 +185,17 @@ export default function Catalog() {
   };
   const filtered = Boolean(params.get('q') || section || performer || complexity);
 
-  // Gom theo lĩnh vực, giữ đúng thứ tự trong file Excel.
+  // Gom theo lĩnh vực (theo thứ tự xuất hiện), mục thêm sau vẫn nằm đúng lĩnh vực của nó.
   const groups = [];
+  const byName = new Map();
   for (const item of list.data?.items ?? []) {
-    const last = groups.at(-1);
-    if (last && last.name === item.section) last.items.push(item);
-    else groups.push({ name: item.section, items: [item] });
+    let g = byName.get(item.section);
+    if (!g) {
+      g = { name: item.section, items: [] };
+      byName.set(item.section, g);
+      groups.push(g);
+    }
+    g.items.push(item);
   }
 
   return (
@@ -48,12 +203,18 @@ export default function Catalog() {
       <div className="page-head">
         <div>
           <h1>Danh mục sản phẩm/công việc</h1>
-          {meta.data?.sourceFile && (
+          {meta.data && (
             <p className="muted small">
-              {meta.data.total} mục · nguồn: {meta.data.sourceFile} · nhập lúc {formatDateTime(meta.data.importedAt)}
+              {meta.data.total} mục · {meta.data.sections.length} lĩnh vực
+              {meta.data.updatedAt ? ` · cập nhật ${formatDateTime(meta.data.updatedAt)}` : ''}
             </p>
           )}
         </div>
+        {isTP && meta.data && (
+          <button className="btn btn-primary" onClick={() => setEditing({ section: section || '' })}>
+            + Thêm mục
+          </button>
+        )}
       </div>
 
       <form
@@ -107,9 +268,7 @@ export default function Catalog() {
       {list.loading && !list.data ? (
         <Loading />
       ) : meta.data?.total === 0 ? (
-        <Empty>
-          Chưa có danh mục. Quản trị viên chạy lệnh <code>npm run import:catalog -- "file.xlsx"</code> trong thư mục backend để nhập.
-        </Empty>
+        <Empty>{isTP ? 'Danh mục đang trống. Bấm "+ Thêm mục" để thêm.' : 'Danh mục đang trống.'}</Empty>
       ) : groups.length ? (
         <>
           {filtered && <p className="muted small">Tìm thấy {list.data.total} mục.</p>}
@@ -124,14 +283,17 @@ export default function Catalog() {
                     {(i === 0 || g.items[i - 1].task !== it.task) && it.task && <div className="catalog-task">{it.task}</div>}
                     <div className="catalog-item">
                       <div className="catalog-main">
-                        <strong>{it.detail}</strong>
+                        <strong>{it.detail || it.output}</strong>
                         {it.output && <span className="small">Sản phẩm: {it.output}</span>}
-                        <span className="muted small">
-                          {[it.frequency, it.timeRange, it.performer].filter(Boolean).join(' · ')}
-                        </span>
+                        <span className="muted small">{[it.frequency, it.timeRange, it.performer].filter(Boolean).join(' · ')}</span>
                       </div>
                       <div className="catalog-side">
                         <ComplexityBadge level={it.complexity} />
+                        {isTP && (
+                          <button className="btn btn-small" onClick={() => setEditing(it)}>
+                            Sửa
+                          </button>
+                        )}
                         {isLeader && (
                           <Link className="btn btn-small" to={`/viec/moi?catalog=${it.id}`}>
                             Giao việc
@@ -147,6 +309,10 @@ export default function Catalog() {
         </>
       ) : (
         <Empty>Không có mục nào khớp bộ lọc.</Empty>
+      )}
+
+      {editing && meta.data && (
+        <CatalogForm initial={editing} meta={meta.data} allItems={list.data?.items ?? []} onClose={() => setEditing(null)} onSaved={reload} />
       )}
     </div>
   );

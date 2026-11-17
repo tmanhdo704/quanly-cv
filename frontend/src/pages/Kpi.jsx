@@ -118,7 +118,7 @@ export default function Kpi() {
   return (
     <div>
       <div className="page-head">
-        <h1>KPI</h1>
+        <h1>Đánh giá kết quả thực hiện nhiệm vụ (KPI)</h1>
         <PeriodPicker type={type} value={value} onChange={change} />
       </div>
 
@@ -148,14 +148,14 @@ export default function Kpi() {
                   <thead>
                     <tr>
                       <th>Họ tên</th>
-                      <th title="Số việc / tổng trọng số">Khối lượng</th>
+                      <th title="Số công việc / tổng trọng số">Khối lượng</th>
                       <th>Đúng hạn</th>
                       <th>Trễ hạn</th>
                       <th>Quá hạn</th>
                       <th>Chưa đến hạn</th>
-                      <th>Tỷ lệ đúng hạn</th>
+                      <th>Tỷ lệ hoàn thành đúng hạn</th>
                       <th>Lần trả lại</th>
-                      <th title="Từ lúc giao đến lúc nộp bản đạt">Xử lý TB (ngày)</th>
+                      <th title="Từ lúc giao việc đến lúc báo cáo kết quả được phê duyệt">Thời gian xử lý TB (ngày)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -198,12 +198,12 @@ export default function Kpi() {
               )}
               {isTP && !kpi.data.closed && periodEnded && (
                 <button className="btn btn-primary" disabled={busy} onClick={close}>
-                  Chốt kỳ
+                  Chốt số liệu kỳ
                 </button>
               )}
               {isTP && kpi.data.closed && (
                 <button className="btn btn-danger-outline" disabled={busy} onClick={reopen}>
-                  Mở lại kỳ
+                  Mở lại kỳ đã chốt
                 </button>
               )}
             </div>
@@ -234,13 +234,13 @@ function UserDetail({ userId, type, value }) {
           <table className="kpi-table">
             <thead>
               <tr>
-                <th>Công việc</th>
+                <th>Tên công việc</th>
                 <th>Độ khó (trọng số)</th>
-                <th>Hạn</th>
-                <th>Nộp bản đạt</th>
+                <th>Hạn xử lý</th>
+                <th>Ngày báo cáo (bản được duyệt)</th>
                 <th>Kết quả</th>
                 <th>Lần trả lại</th>
-                <th>Xử lý (ngày)</th>
+                <th>Thời gian xử lý (ngày)</th>
               </tr>
             </thead>
             <tbody>

@@ -23,18 +23,18 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     req.body,
   );
   if (data.result === REVIEW_RESULT.TRA_LAI && !data.comment) {
-    throw badRequest('Khi trả lại cần ghi nhận xét để chuyên viên biết cần sửa gì.');
+    throw badRequest('Khi trả lại cần ghi ý kiến để người thực hiện biết cần chỉnh sửa gì.');
   }
 
   const submission = await Submission.findById(id);
-  if (!submission) throw notFound('Không tìm thấy bài nộp.');
+  if (!submission) throw notFound('Không tìm thấy báo cáo kết quả.');
   const task = await Task.findById(submission.task);
-  if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy bài nộp.');
+  if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy báo cáo kết quả.');
   if (!canManageTask(req.user, task)) throw forbidden('Bạn không có quyền duyệt công việc này.');
   if (task.status !== STATUS.NOP) throw conflict('Công việc không ở trạng thái chờ duyệt.');
-  if (submission.review?.result) throw conflict('Bài nộp này đã được duyệt.');
+  if (submission.review?.result) throw conflict('Báo cáo kết quả này đã được xem xét.');
   const latest = await Submission.findOne({ task: task._id }).sort({ submittedAt: -1 }).select('_id');
-  if (!sameId(latest, submission)) throw conflict('Chỉ duyệt được bản nộp mới nhất.');
+  if (!sameId(latest, submission)) throw conflict('Chỉ phê duyệt được báo cáo kết quả mới nhất.');
 
   const now = new Date();
   submission.review = { result: data.result, comment: data.comment, by: req.user._id, at: now };
@@ -58,8 +58,8 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     task,
     message:
       data.result === REVIEW_RESULT.DAT
-        ? `Bài nộp "${task.title}" đã được duyệt đạt.`
-        : `Bài nộp "${task.title}" bị trả lại: ${data.comment}`,
+        ? `Kết quả công việc "${task.title}" đã được phê duyệt.`
+        : `Kết quả công việc "${task.title}" bị trả lại để chỉnh sửa: ${data.comment}`,
   });
   res.json({ submission, task: serializeTask(task, now) });
 });
