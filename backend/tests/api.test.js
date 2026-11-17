@@ -1,0 +1,336 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import request from 'supertest';
+import { createUser, inDays, login, PASSWORD, setup } from './helpers.js';
+
+let ctx;
+let users;
+let tp;
+let pp;
+let cv1;
+let cv2;
+
+before(async () => {
+  ctx = await setup();
+  users = {
+    tp: await createUser({ name: 'Trưởng phòng', email: 'tp@x.vn', role: 'truong_phong' }),
+    cv1: await createUser({ name: 'Chuyên viên Một', email: 'cv1@x.vn', role: 'chuyen_vien' }),
+    cv2: await createUser({ name: 'Chuyên viên Hai', email: 'cv2@x.vn', role: 'chuyen_vien' }),
+  };
+  users.pp = await createUser({ name: 'Phó phòng', email: 'pp@x.vn', role: 'pho_phong', scopeMembers: [users.cv2._id] });
+  tp = await login(ctx.app, 'tp@x.vn');
+  pp = await login(ctx.app, 'pp@x.vn');
+  cv1 = await login(ctx.app, 'cv1@x.vn');
+  cv2 = await login(ctx.app, 'cv2@x.vn');
+});
+
+after(async () => ctx?.teardown());
+
+describe('Đăng nhập và tài khoản', () => {
+  it('sai mật khẩu bị từ chối, chưa đăng nhập bị 401', async () => {
+    const res = await request(ctx.app).post('/api/auth/login').send({ username: 'tp', password: 'sai-mat-khau' });
+    assert.equal(res.status, 401);
+    assert.equal((await request(ctx.app).get('/api/tasks')).status, 401);
+  });
+
+  it('không trả mật khẩu băm ra ngoài', async () => {
+    const res = await tp.get('/api/users');
+    assert.equal(res.status, 200);
+    assert.ok(res.body.items.length >= 4);
+    assert.ok(res.body.items.every((u) => u.passwordHash === undefined && u.id));
+  });
+
+  it('tài khoản mới đăng nhập bằng tên đăng nhập với mật khẩu mặc định 123', async () => {
+    const created = await tp.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.user.username, 'nguoimoi');
+    assert.equal(created.body.temporaryPassword, '123');
+    const agent = await login(ctx.app, 'nguoimoi', '123');
+    assert.equal((await agent.get('/api/tasks')).status, 200);
+    assert.equal((await tp.post('/api/users').send({ name: 'Trùng', username: 'nguoimoi', role: 'chuyen_vien' })).status, 409);
+    assert.equal((await tp.post('/api/users').send({ name: 'Sai', username: 'có dấu', role: 'chuyen_vien' })).status, 400);
+    const reset = await tp.post(`/api/users/${created.body.user.id}/reset-password`);
+    assert.equal(reset.body.temporaryPassword, '123');
+  });
+
+  it('khi bật FORCE_PASSWORD_CHANGE: tài khoản mới phải đổi mật khẩu trước khi dùng', async () => {
+    process.env.FORCE_PASSWORD_CHANGE = 'true';
+    process.env.PASSWORD_MIN_LENGTH = '8';
+    try {
+      const created = await tp.post('/api/users').send({ name: 'Bảo mật', username: 'baomat', role: 'chuyen_vien' });
+      const agent = await login(ctx.app, 'baomat', created.body.temporaryPassword);
+      assert.equal((await agent.get('/api/tasks')).status, 428);
+      const tooShort = await agent.post('/api/auth/change-password').send({ currentPassword: '123', newPassword: '1234' });
+      assert.equal(tooShort.status, 400);
+      const changed = await agent.post('/api/auth/change-password').send({ currentPassword: '123', newPassword: 'matkhaumoi1' });
+      assert.equal(changed.status, 200);
+      assert.equal((await agent.get('/api/tasks')).status, 200);
+    } finally {
+      delete process.env.FORCE_PASSWORD_CHANGE;
+      delete process.env.PASSWORD_MIN_LENGTH;
+    }
+  });
+
+  it('chỉ trưởng phòng quản lý người dùng', async () => {
+    assert.equal((await pp.post('/api/users').send({ name: 'X', username: 'xxx', role: 'chuyen_vien' })).status, 403);
+    assert.equal((await cv1.patch(`/api/users/${users.cv2.id}`).send({ active: false })).status, 403);
+  });
+
+  it('khoá tài khoản làm mất hiệu lực phiên đăng nhập', async () => {
+    const u = await createUser({ name: 'Sắp khoá', email: 'khoa@x.vn', role: 'chuyen_vien' });
+    const agent = await login(ctx.app, 'khoa@x.vn');
+    assert.equal((await tp.patch(`/api/users/${u.id}`).send({ active: false })).status, 200);
+    assert.equal((await agent.get('/api/tasks')).status, 401);
+    const res = await request(ctx.app).post('/api/auth/login').send({ username: 'khoa', password: PASSWORD });
+    assert.equal(res.status, 403);
+  });
+
+  it('không được khoá trưởng phòng cuối cùng', async () => {
+    const res = await tp.patch(`/api/users/${users.tp.id}`).send({ active: false });
+    assert.equal(res.status, 409);
+  });
+});
+
+describe('Vòng đời công việc và phân quyền', () => {
+  let taskId;
+
+  it('chuyên viên không được tạo việc', async () => {
+    const res = await cv1.post('/api/tasks').send({ title: 'X', deadline: inDays(3) });
+    assert.equal(res.status, 403);
+  });
+
+  it('phó phòng chỉ giao được cho người trong nhóm uỷ quyền', async () => {
+    const out = await pp.post('/api/tasks').send({ title: 'Ngoài phạm vi', assignee: users.cv1.id, deadline: inDays(3), assignNow: true });
+    assert.equal(out.status, 403);
+    const ok = await pp.post('/api/tasks').send({ title: 'Trong phạm vi', assignee: users.cv2.id, deadline: inDays(3), assignNow: true });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.task.status, 'giao');
+  });
+
+  it('không nhận hạn trong quá khứ', async () => {
+    const res = await tp.post('/api/tasks').send({ title: 'Cũ', assignee: users.cv1.id, deadline: inDays(-1) });
+    assert.equal(res.status, 400);
+  });
+
+  it('trưởng phòng tạo rồi giao việc; chuyên viên nhận thông báo', async () => {
+    const created = await tp.post('/api/tasks').send({
+      title: 'Báo cáo quý', description: 'Tổng hợp số liệu', assignee: users.cv1.id,
+      deadline: inDays(5), priority: 'cao', difficulty: 'kho',
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.task.status, 'tao');
+    taskId = created.body.task.id;
+
+    const assigned = await tp.post(`/api/tasks/${taskId}/assign`).send({});
+    assert.equal(assigned.status, 200);
+    assert.equal(assigned.body.task.status, 'giao');
+
+    const notes = await cv1.get('/api/notifications');
+    assert.ok(notes.body.items.some((n) => n.type === 'giao_viec'));
+    assert.ok(notes.body.unreadCount >= 1);
+  });
+
+  it('người khác không xem được việc không liên quan', async () => {
+    assert.equal((await cv2.get(`/api/tasks/${taskId}`)).status, 404);
+    assert.equal((await pp.get(`/api/tasks/${taskId}`)).status, 404);
+    const list = await cv2.get('/api/tasks');
+    assert.ok(list.body.items.every((t) => t.assignee.id === users.cv2.id));
+  });
+
+  it('chỉ người được giao mới nhận việc; không nhảy cóc trạng thái', async () => {
+    assert.equal((await cv2.post(`/api/tasks/${taskId}/accept`)).status, 404);
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 409);
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 200);
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 200);
+  });
+
+  it('sau khi nhận, lãnh đạo không tự đổi hạn được (phải qua gia hạn)', async () => {
+    const res = await tp.patch(`/api/tasks/${taskId}`).send({ deadline: inDays(30) });
+    assert.equal(res.status, 409);
+  });
+
+  it('chuyên viên nộp bài kèm file tiếng Việt', async () => {
+    const res = await cv1
+      .post(`/api/tasks/${taskId}/submissions`)
+      .field('content', 'Đã xong bản nháp')
+      .attach('files', Buffer.from('%PDF-1.4 test'), { filename: 'Báo cáo quý.pdf', contentType: 'application/pdf' });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.task.status, 'nop');
+    assert.equal(res.body.submission.files[0].name, 'Báo cáo quý.pdf');
+    assert.equal(res.body.submission.files[0].key, undefined);
+
+    const fileId = res.body.submission.files[0].id;
+    const dl = await tp.get(`/api/files/${fileId}`);
+    assert.equal(dl.status, 200);
+    assert.equal(dl.headers['content-type'], 'application/pdf');
+    assert.equal((await cv2.get(`/api/files/${fileId}`)).status, 404);
+  });
+
+  it('từ chối loại file không cho phép', async () => {
+    const t = await tp.post('/api/tasks').send({ title: 'File lạ', assignee: users.cv1.id, deadline: inDays(5), assignNow: true });
+    const res = await tp
+      .post(`/api/tasks/${t.body.task.id}/source-files`)
+      .attach('files', Buffer.from('MZ'), { filename: 'virus.exe' });
+    assert.equal(res.status, 400);
+  });
+
+  it('trả lại phải có nhận xét; người ngoài phạm vi không duyệt được', async () => {
+    const detail = await tp.get(`/api/tasks/${taskId}`);
+    const subId = detail.body.submissions[0].id;
+    assert.equal((await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai' })).status, 400);
+    assert.equal((await pp.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 404);
+    assert.equal((await cv1.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 403);
+
+    const res = await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai', comment: 'Bổ sung bảng số liệu' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.task.status, 'tra_lai');
+    assert.equal(res.body.task.returnCount, 1);
+  });
+
+  it('nộp lại và được duyệt đạt → hoàn thành, completedAt = lúc nộp', async () => {
+    const sub = await cv1.post(`/api/tasks/${taskId}/submissions`).field('content', 'Đã bổ sung');
+    assert.equal(sub.status, 201);
+    const res = await tp.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', comment: 'Tốt' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.task.status, 'hoan_thanh');
+    assert.equal(res.body.task.completedAt, sub.body.submission.submittedAt);
+
+    const detail = await cv1.get(`/api/tasks/${taskId}`);
+    const steps = detail.body.task.statusHistory.map((h) => h.to);
+    assert.deepEqual(steps, ['tao', 'giao', 'nhan', 'dang_lam', 'nop', 'tra_lai', 'nop', 'hoan_thanh']);
+    assert.ok(detail.body.task.statusHistory.every((h) => h.at && h.by?.name));
+    assert.equal(detail.body.permissions.canSubmit, false);
+  });
+
+  it('trao đổi trong công việc', async () => {
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/comments`).send({ content: 'Em cảm ơn anh' })).status, 201);
+    assert.equal((await cv2.post(`/api/tasks/${taskId}/comments`).send({ content: 'Chen ngang' })).status, 404);
+    const list = await tp.get(`/api/tasks/${taskId}/comments`);
+    assert.equal(list.body.items.length, 1);
+    assert.equal(list.body.items[0].author.name, 'Chuyên viên Một');
+  });
+
+  it('huỷ việc cần lý do', async () => {
+    const t = await tp.post('/api/tasks').send({ title: 'Sẽ huỷ', assignee: users.cv1.id, deadline: inDays(2), assignNow: true });
+    assert.equal((await tp.post(`/api/tasks/${t.body.task.id}/cancel`).send({})).status, 400);
+    const res = await tp.post(`/api/tasks/${t.body.task.id}/cancel`).send({ reason: 'Không còn cần' });
+    assert.equal(res.body.task.status, 'huy');
+  });
+});
+
+describe('Gia hạn', () => {
+  let taskId;
+  let extId;
+
+  before(async () => {
+    const t = await pp.post('/api/tasks').send({ title: 'Cần gia hạn', assignee: users.cv2.id, deadline: inDays(2), assignNow: true, difficulty: 'de' });
+    taskId = t.body.task.id;
+  });
+
+  it('chuyên viên xin gia hạn có lý do; chỉ một yêu cầu chờ duyệt', async () => {
+    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'ngắn', newDeadline: inDays(5) })).status, 400);
+    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Chờ số liệu từ thôn', newDeadline: inDays(1) })).status, 400);
+    const res = await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Chờ số liệu từ thôn', newDeadline: inDays(6) });
+    assert.equal(res.status, 201);
+    extId = res.body.extension.id;
+    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Lần nữa nhé', newDeadline: inDays(7) })).status, 409);
+  });
+
+  it('phó phòng thấy và duyệt được yêu cầu trong phạm vi; chuyên viên khác thì không', async () => {
+    const list = await pp.get('/api/extensions?status=cho_duyet');
+    assert.ok(list.body.items.some((e) => e.id === extId));
+    assert.equal((await cv1.post(`/api/extensions/${extId}/decide`).send({ approve: true })).status, 404);
+    const res = await pp.post(`/api/extensions/${extId}/decide`).send({ approve: true, note: 'Đồng ý' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.extension.status, 'dong_y');
+    const detail = await cv2.get(`/api/tasks/${taskId}`);
+    assert.equal(detail.body.task.deadlineHistory.length, 1);
+    assert.notEqual(detail.body.task.deadline, detail.body.task.originalDeadline);
+  });
+});
+
+describe('KPI', () => {
+  it('chuyên viên chỉ thấy KPI của mình; trưởng phòng thấy cả nhóm', async () => {
+    const mine = await cv1.get('/api/kpi?period=month');
+    assert.equal(mine.status, 200);
+    assert.deepEqual(mine.body.rows.map((r) => r.userId), [users.cv1.id]);
+    assert.equal(mine.body.details, undefined);
+
+    const all = await tp.get('/api/kpi?period=month');
+    assert.ok(all.body.rows.length >= 3);
+    assert.equal(all.body.closed, false);
+
+    assert.equal((await cv1.get(`/api/kpi/users/${users.cv2.id}`)).status, 403);
+    assert.equal((await pp.get(`/api/kpi/users/${users.cv2.id}`)).status, 200);
+    assert.equal((await pp.get(`/api/kpi/users/${users.cv1.id}`)).status, 403);
+  });
+
+  it('chi tiết truy vết từng công việc', async () => {
+    // Việc "Báo cáo quý" có hạn sau 5 ngày nên có thể rơi sang tháng sau: tìm đúng kỳ của nó.
+    const t = (await cv1.get('/api/tasks?status=hoan_thanh')).body.items[0];
+    const vn = new Date(new Date(t.deadline).getTime() + 7 * 3600000);
+    const value = vn.toISOString().slice(0, 7);
+    const res = await cv1.get(`/api/kpi/users/${users.cv1.id}?period=month&value=${value}`);
+    assert.equal(res.status, 200);
+    const item = res.body.tasks.find((x) => x.taskId === t.id);
+    assert.equal(item.outcome, 'dung_han');
+    assert.equal(item.returns, 1);
+    assert.equal(item.weight, 3);
+    assert.equal(res.body.row.returns, 1);
+  });
+
+  it('chỉ trưởng phòng sửa trọng số và chốt kỳ; không chốt kỳ chưa kết thúc', async () => {
+    assert.equal((await cv1.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 4 })).status, 403);
+    assert.equal((await tp.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 4 })).status, 200);
+    assert.equal((await tp.get('/api/kpi/formula')).body.weights.kho, 4);
+    await tp.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 3 });
+
+    const future = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 7);
+    assert.equal((await tp.post('/api/kpi/snapshots').send({ period: 'month', value: future })).status, 400);
+    const past = await tp.post('/api/kpi/snapshots').send({ period: 'month', value: '2025-01' });
+    assert.equal(past.status, 201);
+    assert.equal((await tp.post('/api/kpi/snapshots').send({ period: 'month', value: '2025-01' })).status, 409);
+    const closed = await tp.get('/api/kpi?period=month&value=2025-01');
+    assert.equal(closed.body.closed, true);
+  });
+});
+
+describe('Cron', () => {
+  it('bắt buộc mã bí mật', async () => {
+    assert.equal((await request(ctx.app).post('/api/cron/daily')).status, 401);
+    assert.equal((await request(ctx.app).post('/api/cron/daily').set('x-cron-secret', 'sai')).status, 401);
+  });
+
+  it('nhắc hạn và báo quá hạn, chạy lại không gửi trùng', async () => {
+    const { Task } = await import('../src/models/Task.js');
+    const t = await tp.post('/api/tasks').send({ title: 'Sắp quá hạn', assignee: users.cv1.id, deadline: inDays(1), assignNow: true });
+    await Task.updateOne({ _id: t.body.task.id }, { deadline: new Date(Date.now() - 3600000) });
+    await tp.post('/api/tasks').send({ title: 'Sắp đến hạn', assignee: users.cv1.id, deadline: inDays(1), assignNow: true });
+    await tp.post('/api/tasks').send({ title: 'Còn xa', assignee: users.cv1.id, deadline: inDays(10), assignNow: true });
+
+    const run = () => request(ctx.app).post('/api/cron/daily').set('x-cron-secret', 'cron-test-secret');
+    const first = await run();
+    assert.equal(first.status, 200);
+    assert.equal(first.body.reminders, 1, JSON.stringify(first.body));
+    const reminder = (await cv1.get('/api/notifications')).body.items.find((n) => n.type === 'nhac_han');
+    assert.match(reminder.message, /Sắp đến hạn/);
+    assert.ok(first.body.overdueAlerts >= 2); // cv1 + trưởng phòng
+    const second = await run();
+    assert.equal(second.body.reminders, 0);
+    assert.equal(second.body.overdue, 0);
+
+    const notes = await tp.get('/api/notifications?unread=1');
+    assert.ok(notes.body.items.some((n) => n.type === 'qua_han'));
+    assert.equal((await tp.post('/api/notifications/read-all')).status, 200);
+    assert.equal((await tp.get('/api/notifications')).body.unreadCount, 0);
+  });
+
+  it('chốt kỳ tự động bỏ qua kỳ đã chốt', async () => {
+    const run = () => request(ctx.app).post('/api/cron/monthly-close').set('x-cron-secret', 'cron-test-secret');
+    const first = await run();
+    assert.equal(first.status, 200);
+    assert.equal(first.body.closed.length, 1);
+    const second = await run();
+    assert.equal(second.body.closed.length, 0);
+  });
+});

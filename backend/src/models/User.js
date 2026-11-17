@@ -1,0 +1,44 @@
+import mongoose from 'mongoose';
+import { ROLE_VALUES } from '../constants.js';
+
+const { Schema } = mongoose;
+
+const userSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    // Tên đăng nhập: chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang.
+    username: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: /^[a-z0-9._-]{2,50}$/,
+    },
+    email: { type: String, lowercase: true, trim: true, maxlength: 200 },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ROLE_VALUES, required: true },
+    position: { type: String, trim: true, maxlength: 200 },
+    active: { type: Boolean, default: true },
+    // Tài khoản mới hoặc vừa được cấp lại mật khẩu phải đổi mật khẩu trước khi dùng.
+    mustChangePassword: { type: Boolean, default: true },
+    // Tăng lên mỗi khi đổi mật khẩu/khoá tài khoản để vô hiệu các phiên đăng nhập cũ.
+    tokenVersion: { type: Number, default: 0 },
+    // Chỉ dùng cho phó phòng: nhóm chuyên viên được uỷ quyền giao việc và duyệt.
+    scopeMembers: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+  },
+  { timestamps: true },
+);
+
+userSchema.set('toJSON', {
+  virtuals: true,
+  versionKey: false,
+  transform(_doc, ret) {
+    delete ret._id;
+    delete ret.passwordHash;
+    delete ret.tokenVersion;
+    return ret;
+  },
+});
+
+export const User = mongoose.model('User', userSchema);

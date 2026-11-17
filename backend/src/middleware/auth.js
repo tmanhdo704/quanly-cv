@@ -1,0 +1,59 @@
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { User } from '../models/User.js';
+import { forbidden, HttpError } from '../utils.js';
+
+export const COOKIE_NAME = 'qlcv_token';
+
+export function issueToken(res, user) {
+  const token = jwt.sign({ sub: String(user._id), v: user.tokenVersion }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
+  res.cookie(COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: env.cookieSecure,
+    // Frontend gọi API qua rewrite của Vercel nên cùng tên miền: dùng Lax là đủ và chặn được CSRF cơ bản.
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+export function clearToken(res) {
+  res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax', path: '/' });
+}
+
+export async function requireAuth(req, _res, next) {
+  const header = req.get('authorization');
+  const token = req.cookies?.[COOKIE_NAME] || (header?.startsWith('Bearer ') ? header.slice(7) : null);
+  if (!token) throw new HttpError(401, 'Bạn chưa đăng nhập.');
+
+  let payload;
+  try {
+    payload = jwt.verify(token, env.jwtSecret);
+  } catch {
+    throw new HttpError(401, 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+  }
+
+  const user = await User.findById(payload.sub);
+  if (!user || !user.active || user.tokenVersion !== payload.v) {
+    throw new HttpError(401, 'Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại.');
+  }
+  req.user = user;
+  next();
+}
+
+/** Chặn mọi API (trừ đổi mật khẩu) khi tài khoản còn dùng mật khẩu tạm. */
+export function requirePasswordChanged(req, _res, next) {
+  if (req.user.mustChangePassword) {
+    throw new HttpError(428, 'Bạn cần đổi mật khẩu tạm trước khi tiếp tục.');
+  }
+  next();
+}
+
+export const requireRole =
+  (...roles) =>
+  (req, _res, next) => {
+    if (!roles.includes(req.user.role)) throw forbidden();
+    next();
+  };

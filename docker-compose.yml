@@ -1,0 +1,14 @@
+# Tuỳ chọn: chạy MongoDB local bằng Docker (khoảng 200MB RAM).
+#   docker compose up -d     # bật
+#   docker compose down      # tắt (dữ liệu vẫn giữ trong volume)
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

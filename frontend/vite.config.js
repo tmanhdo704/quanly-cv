@@ -1,0 +1,13 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+// Khi chạy local, Vite chuyển /api sang backend để giao diện và API cùng tên miền (giống rewrite trên Vercel).
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': process.env.VITE_API_PROXY || 'http://localhost:4000',
+    },
+  },
+});
