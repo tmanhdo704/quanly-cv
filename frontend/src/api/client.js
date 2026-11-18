@@ -28,6 +28,9 @@ async function once(method, url, body) {
   const isJson = res.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await res.json().catch(() => null) : null;
   if (!res.ok) {
+    if (res.status === 413 && !data?.error) {
+      throw new ApiError(413, 'File đính kèm quá lớn. Bản chạy trên mạng nhận tổng cộng tối đa 4MB mỗi lần gửi; hãy nén hoặc chia nhỏ file.');
+    }
     throw new ApiError(res.status, data?.error || `Máy chủ báo lỗi ${res.status}.`, data?.details);
   }
   return data;

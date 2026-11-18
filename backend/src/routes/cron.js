@@ -5,16 +5,17 @@ import { runDailyJob, runMonthlyCloseJob } from '../jobs/index.js';
 import { HttpError } from '../utils.js';
 
 /**
- * Gói miễn phí của Render tự ngủ nên không hẹn giờ trong tiến trình được.
- * Thay vào đó một dịch vụ bên ngoài (GitHub Actions, xem .github/workflows/cron.yml) gọi các API này,
- * đồng thời đánh thức server. Bảo vệ bằng header `x-cron-secret`.
+ * API chạy theo lịch (không có tiến trình chạy liên tục để tự hẹn giờ).
+ * Trên Vercel: mục "crons" trong vercel.json gọi GET kèm header `Authorization: Bearer <CRON_SECRET>`.
+ * Gọi tay hoặc từ dịch vụ khác: POST kèm header `x-cron-secret: <CRON_SECRET>`.
  */
 const router = Router();
 
 function requireCronSecret(req, _res, next) {
   const secret = env.cronSecret;
   if (!secret) throw new HttpError(503, 'Chưa cấu hình CRON_SECRET.');
-  const given = Buffer.from(String(req.get('x-cron-secret') ?? ''));
+  const bearer = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '')?.[1];
+  const given = Buffer.from(String(req.get('x-cron-secret') ?? bearer ?? ''));
   const expected = Buffer.from(secret);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new HttpError(401, 'Sai mã cron.');
@@ -24,12 +25,11 @@ function requireCronSecret(req, _res, next) {
 
 router.use(requireCronSecret);
 
-router.post('/daily', async (_req, res) => {
-  res.json(await runDailyJob());
-});
-
-router.post('/monthly-close', async (_req, res) => {
-  res.json(await runMonthlyCloseJob());
-});
+const daily = async (_req, res) => res.json(await runDailyJob());
+const monthlyClose = async (_req, res) => res.json(await runMonthlyCloseJob());
+router.get('/daily', daily);
+router.post('/daily', daily);
+router.get('/monthly-close', monthlyClose);
+router.post('/monthly-close', monthlyClose);
 
 export default router;

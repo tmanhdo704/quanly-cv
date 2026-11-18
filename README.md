@@ -2,15 +2,15 @@
 
 Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. KPI theo tháng, quý, năm được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
 
-Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí (Vercel + Render + MongoDB Atlas).
+Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí: **một project Vercel** (giao diện + API) và **MongoDB Atlas**.
 
 | Thành phần | Công nghệ | Triển khai |
 |---|---|---|
 | `frontend/` | React 18 + Vite | Vercel |
-| `backend/` | Node.js 22 + Express 5 + Mongoose | Render |
+| `backend/` | Node.js 22 + Express 5 + Mongoose | Vercel Functions (`api/index.js`) |
 | Cơ sở dữ liệu | MongoDB | MongoDB Atlas |
 | File đính kèm | Lưu trong MongoDB (GridFS), hoặc Cloudflare R2 nếu cần dung lượng lớn | |
-| Nhắc việc, chốt KPI | GitHub Actions gọi `/api/cron/*` | |
+| Nhắc việc, chốt KPI | Vercel Cron gọi `/api/cron/*` (khai báo trong `vercel.json`) | |
 
 ## Cấu trúc
 
@@ -29,13 +29,13 @@ quanly-cv/
 │   └── .env.example
 ├── frontend/
 │   ├── src/pages/        các màn hình
-│   ├── vercel.json       chuyển /api/* sang Render
 │   └── .env.example
-├── .github/workflows/cron.yml
-├── docs/                 bản đặc tả ban đầu
+├── api/index.js          điểm vào API trên Vercel (gọi backend/src/serverless.js)
+├── vercel.json           build, chuyển /api/* về hàm API, lịch chạy (crons)
+├── .github/workflows/ci.yml  chạy test + build mỗi lần đẩy code
+├── docs/                 đặc tả, hướng dẫn triển khai, kết quả kiểm thử
 ├── data/                 file Excel gốc của đơn vị (không đưa lên git)
-├── .secrets/             thông tin đăng nhập Atlas (không đưa lên git)
-├── render.yaml
+├── .secrets/             thông tin đăng nhập Atlas, biến môi trường Vercel (không đưa lên git)
 └── docker-compose.yml    (tuỳ chọn) MongoDB local
 ```
 
@@ -157,10 +157,7 @@ Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cach
 ## Tự động deploy
 
 - **Chạy trên máy:** backend (`npm run dev`, chạy với `node --watch`) và frontend (Vite) tự nạp lại khi sửa code, không cần khởi động lại.
-- **Trên mạng:** sau khi làm xong các bước triển khai bên dưới, mỗi lần `git push` lên nhánh `main` sẽ:
-  1. GitHub Actions (`.github/workflows/ci.yml`) chạy test backend và build frontend;
-  2. Vercel tự build và deploy frontend;
-  3. Render tự deploy backend, **nhưng chỉ khi bước 1 qua** (`autoDeployTrigger: checksPass` trong `render.yaml`). Nhờ vậy code làm hỏng test sẽ không lên máy chủ.
+- **Trên mạng:** sau khi làm xong các bước triển khai bên dưới, mỗi lần `git push` lên nhánh `main`, Vercel tự build và triển khai cả giao diện lẫn API. Đồng thời GitHub Actions (`.github/workflows/ci.yml`) chạy test backend và build frontend; nếu bước này báo lỗi thì vào Vercel → Deployments để quay về bản trước (Instant Rollback).
 
 ## Triển khai
 
@@ -170,47 +167,46 @@ Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cach
 
 1. Tạo cluster M0 (miễn phí), vùng Singapore.
 2. Database Access: tạo user có quyền `readWrite`.
-3. Network Access: cho phép `0.0.0.0/0`, vì IP của Render gói miễn phí thay đổi liên tục. Đặt mật khẩu DB mạnh để bù lại.
+3. Network Access: cho phép `0.0.0.0/0`, vì địa chỉ IP của Vercel Functions thay đổi liên tục. Đặt mật khẩu DB mạnh để bù lại.
 4. Lấy chuỗi kết nối và thêm tên DB vào, ví dụ `.../quanly-cv?retryWrites=true&w=majority`.
 
-### 2. (Tuỳ chọn) Cloudflare R2
+### 2. Vercel (một project cho cả giao diện và API)
 
-Mặc định file đính kèm được lưu ngay trong MongoDB Atlas (`STORAGE_DRIVER=gridfs`), không cần đăng ký thêm; gói Atlas miễn phí có 512MB cho cả dữ liệu và file. Khi cần nhiều dung lượng hơn mới chuyển sang R2:
+1. Vercel → Add New → Project → chọn repo GitHub `quanly-cv`. **Root Directory để nguyên** (thư mục gốc của repo); Vercel đọc `vercel.json`:
+   - cài thư viện của `backend/` và `frontend/`, build giao diện ra `frontend/dist`;
+   - `api/index.js` chạy toàn bộ API Express như một hàm (Vercel Function), mọi đường dẫn `/api/*` được chuyển về đây;
+   - `crons` gọi `/api/cron/daily` lúc 7h00 sáng mỗi ngày và `/api/cron/monthly-close` lúc 7h30 ngày 1 hằng tháng (giờ Việt Nam).
+2. Environment Variables (dán cả khối vào ô đầu tiên, Vercel tự tách):
 
-1. R2 → Create bucket (ví dụ `quanly-cv-files`). **Không** bật public access.
-2. R2 → Manage API tokens → tạo token quyền *Object Read & Write*, giới hạn cho bucket này.
-3. Ghi lại Account ID, Access Key ID và Secret Access Key.
+   | Biến | Giá trị |
+   |---|---|
+   | `MONGODB_URI` | chuỗi kết nối Atlas |
+   | `JWT_SECRET` | chuỗi ngẫu nhiên dài |
+   | `CRON_SECRET` | chuỗi ngẫu nhiên; Vercel Cron tự gửi kèm khi gọi |
+   | `STORAGE_DRIVER` | `gridfs` |
+   | `MAX_UPLOAD_MB` | `4` (Vercel nhận yêu cầu tối đa 4,5MB) |
+   | `COOKIE_SECURE` | `true` |
+   | `TRUST_PROXY` | `1` |
+   | `DEFAULT_PASSWORD`, `PASSWORD_MIN_LENGTH`, `FORCE_PASSWORD_CHANGE` | chạy thử: `123`, `3`, `false`; dùng thật: để trống, `8`, `true` |
+   | `REMIND_DAYS_BEFORE` | `2` |
 
-Gói miễn phí có 10GB. Khi đăng ký Cloudflare cần thêm thẻ thanh toán.
+   **Không** đặt `NODE_ENV` (Vercel tự đặt khi chạy; đặt tay sẽ làm bước build bỏ qua công cụ build giao diện).
+3. Bấm Deploy. Nếu database còn trống, tạo tài khoản quản trị đầu tiên từ máy: đặt `MONGODB_URI` trong `backend/.env` rồi chạy `npm run seed` trong `backend/`.
 
-### 3. Backend trên Render
+Vercel Functions không "ngủ" như máy chủ miễn phí kiểu cũ; lần gọi đầu sau một lúc không dùng chỉ chậm thêm khoảng 1–2 giây để kết nối lại cơ sở dữ liệu.
 
-1. Đưa thư mục `quanly-cv` lên một repo GitHub (để riêng tư).
-2. Render → New → Blueprint → chọn repo. Render đọc `render.yaml` và tạo dịch vụ `quanly-cv-api`.
-3. Nhập các biến còn trống: `MONGODB_URI`, `CRON_SECRET` (chuỗi ngẫu nhiên). `JWT_SECRET` do Render tự sinh. (Chỉ khi dùng R2: đổi `STORAGE_DRIVER=r2` và thêm `R2_*`.)
-4. Nếu database còn trống: sau khi deploy xong, mở Shell của dịch vụ và chạy `SEED_ADMIN_USERNAME=... SEED_ADMIN_NAME="..." npm run seed` để tạo tài khoản quản trị hệ thống đầu tiên. Nếu dùng chung database Atlas đã có dữ liệu thì bỏ qua bước này.
+### 3. (Tuỳ chọn) Cloudflare R2
 
-Gói miễn phí tự ngủ sau khoảng 15 phút không có truy cập. Lần mở đầu tiên sau đó mất khoảng 1 phút; giao diện hiện thông báo "Máy chủ đang khởi động" và tự thử lại.
+Mặc định file đính kèm được lưu ngay trong MongoDB Atlas (`STORAGE_DRIVER=gridfs`), không cần đăng ký thêm; gói Atlas miễn phí có 512MB cho cả dữ liệu và file. Khi cần nhiều dung lượng hơn mới chuyển sang R2 (đổi `STORAGE_DRIVER=r2`, thêm `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`). Gói miễn phí có 10GB; đăng ký Cloudflare cần thẻ thanh toán.
 
-### 4. Frontend trên Vercel
+### 4. Nhắc việc tự động
 
-1. Sửa địa chỉ Render trong `frontend/vercel.json` (dòng `destination`) cho đúng URL dịch vụ của bạn.
-2. Vercel → Add New Project → chọn repo, đặt **Root Directory** là `frontend`. Framework là Vite (Vercel tự nhận ra).
-3. Không cần biến môi trường nào. Giao diện gọi `/api/...`, Vercel chuyển tiếp sang Render, nên cookie đăng nhập vẫn ở cùng tên miền với giao diện.
-
-### 5. Nhắc việc tự động (GitHub Actions)
-
-Trong repo GitHub, vào Settings → Secrets and variables → Actions và tạo:
-
-- `API_URL`: ví dụ `https://quanly-cv-api.onrender.com`
-- `CRON_SECRET`: giống với giá trị đã đặt trên Render
-
-Workflow `cron.yml` chạy theo lịch:
+Không cần cấu hình thêm: Vercel Cron chạy theo lịch trong `vercel.json`:
 
 - **7h00 mỗi sáng:** nhắc các việc sắp đến hạn (trong 2 ngày tới, chỉnh bằng `REMIND_DAYS_BEFORE`). Việc nào quá hạn thì báo cho người nhận, người giao và trưởng phòng.
 - **7h30 ngày 1 hằng tháng:** chốt KPI tháng trước. Đầu quý thì chốt thêm quý trước, tháng 1 thì chốt thêm năm trước.
 
-Có thể bấm chạy tay trong tab Actions. GitHub có thể chạy trễ vài phút so với lịch.
+Gói Hobby (miễn phí) chạy mỗi lịch một lần trong ngày và có thể lệch trong vòng một giờ. Muốn chạy tay: gửi `POST /api/cron/daily` kèm header `x-cron-secret: <CRON_SECRET>`, hoặc bấm Run trong Vercel → Settings → Cron Jobs.
 
 ## Phân quyền
 
@@ -301,6 +297,6 @@ npm run extract:positions -- "<thư mục 02_Khoi_UBND_48_vi_tri_Word>" "<thư m
 
 ## Điểm cần lưu ý khi triển khai
 
-- **Dung lượng file qua Vercel:** file nộp đi qua rewrite của Vercel trước khi tới Render. Tôi chưa kiểm chứng giới hạn kích thước request của rewrite ngoài trên Vercel. Sau khi deploy, hãy thử nộp một file khoảng 10–20MB. Nếu lỗi thì giảm `MAX_UPLOAD_MB`, hoặc cho frontend tải file thẳng lên Render.
+- **Dung lượng file:** Vercel Functions nhận mỗi yêu cầu tối đa 4,5MB, nên mỗi lần nộp tổng dung lượng file không quá 4MB (`MAX_UPLOAD_MB=4`). File lớn hơn thì nén lại, hoặc chuyển sang tải thẳng lên R2 (cần làm thêm).
 - **Múi giờ:** toàn bộ ngày và giờ tính theo giờ Việt Nam (UTC+7). Hạn nhập dạng ngày được hiểu là hết ngày đó.
 - **Thông báo** hiện chỉ có trong ứng dụng. Muốn gửi thêm qua email hoặc Zalo thì viết vào hàm `deliverExternal` trong `backend/src/services/notify.js`.

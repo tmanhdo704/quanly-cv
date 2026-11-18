@@ -243,7 +243,7 @@ export default function TaskNew() {
           )}
         </fieldset>
       )}
-      <Field label="Văn bản đến / văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, mỗi file 20MB.">
+      <Field label="Văn bản đến / văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, tổng dung lượng không quá 4MB mỗi lần gửi.">
         <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       {!selfMode && (

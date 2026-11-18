@@ -657,7 +657,7 @@ function SubmitForm({ task, onDone }) {
       <Field label="Nội dung báo cáo">
         <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tóm tắt kết quả đã thực hiện, những điểm cần lưu ý…" />
       </Field>
-      <Field label="Văn bản, tài liệu kết quả" hint="Tối đa 10 file, mỗi file 20MB (PDF, Word, Excel, ảnh…).">
+      <Field label="Văn bản, tài liệu kết quả" hint="PDF, Word, Excel, ảnh… tối đa 10 file, tổng dung lượng không quá 4MB mỗi lần gửi.">
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       <button className="btn btn-primary" disabled={busy || (!content.trim() && !files.length)}>

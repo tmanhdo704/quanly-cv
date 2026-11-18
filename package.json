@@ -1,0 +1,9 @@
+{
+  "name": "quanly-cv",
+  "private": true,
+  "description": "Quản lý công việc – Phòng Văn hóa – Xã hội. Triển khai: một project Vercel (giao diện + API) và MongoDB Atlas.",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  }
+}
