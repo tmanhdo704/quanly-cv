@@ -6,11 +6,12 @@ import { requireRole } from '../middleware/auth.js';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { BCRYPT_ROUNDS, initialPassword, passwordSchema, usernameSchema } from '../services/accounts.js';
-import { isTruongPhong } from '../services/permissions.js';
+import { isAdmin } from '../services/permissions.js';
 import { badRequest, conflict, notFound, objectId, parse, sameId } from '../utils.js';
 
 const router = Router();
-const onlyTP = requireRole(ROLES.TRUONG_PHONG);
+// Quản lý tài khoản: chỉ admin.
+const onlyAdmin = requireRole(ROLES.ADMIN);
 
 // Email không bắt buộc; chuỗi rỗng coi như không có.
 const emailSchema = z
@@ -18,21 +19,22 @@ const emailSchema = z
   .optional()
   .transform((v) => v || undefined);
 
-async function assertNotLastTruongPhong(user, changes) {
-  const losesRole = changes.role && changes.role !== ROLES.TRUONG_PHONG;
+async function assertNotLastAdmin(user, changes) {
+  const losesRole = changes.role && changes.role !== ROLES.ADMIN;
   const deactivated = changes.active === false;
-  if (user.role !== ROLES.TRUONG_PHONG || !(losesRole || deactivated)) return;
-  const others = await User.countDocuments({ _id: { $ne: user._id }, role: ROLES.TRUONG_PHONG, active: true });
-  if (others === 0) throw conflict('Phải luôn còn ít nhất một trưởng phòng đang hoạt động.');
+  if (user.role !== ROLES.ADMIN || !(losesRole || deactivated)) return;
+  const others = await User.countDocuments({ _id: { $ne: user._id }, role: ROLES.ADMIN, active: true });
+  if (others === 0) throw conflict('Phải luôn còn ít nhất một tài khoản quản trị hệ thống đang hoạt động.');
 }
 
-// Mọi người đều xem được danh sách tên (để hiển thị, chọn người nhận). Chỉ trưởng phòng thấy đầy đủ thông tin.
+// Admin thấy đầy đủ thông tin tài khoản; người dùng khác chỉ thấy danh sách tên.
 router.get('/', async (req, res) => {
-  if (isTruongPhong(req.user)) {
+  if (isAdmin(req.user)) {
     const users = await User.find().sort({ active: -1, role: 1, name: 1 });
     return res.json({ items: users });
   }
-  const users = await User.find({ active: true }).select('name role position').sort({ role: 1, name: 1 });
+  // Người dùng thường: danh sách tên để hiển thị, chọn người thực hiện (không gồm tài khoản quản trị).
+  const users = await User.find({ active: true, role: { $ne: ROLES.ADMIN } }).select('name role position').sort({ role: 1, name: 1 });
   res.json({ items: users });
 });
 
@@ -45,7 +47,7 @@ const createSchema = z.object({
   password: z.string().optional(),
 });
 
-router.post('/', onlyTP, async (req, res) => {
+router.post('/', onlyAdmin, async (req, res) => {
   const data = parse(createSchema, req.body);
   if (data.password) parse(passwordSchema(), data.password);
   if (await User.exists({ username: data.username })) throw conflict('Tên đăng nhập này đã được dùng.');
@@ -72,12 +74,12 @@ const updateSchema = z.object({
   active: z.boolean().optional(),
 });
 
-router.patch('/:id', onlyTP, async (req, res) => {
+router.patch('/:id', onlyAdmin, async (req, res) => {
   const id = parse(objectId, req.params.id);
   const data = parse(updateSchema, req.body);
   const user = await User.findById(id);
   if (!user) throw notFound('Không tìm thấy người dùng.');
-  await assertNotLastTruongPhong(user, data);
+  await assertNotLastAdmin(user, data);
 
   if (data.username && data.username !== user.username && (await User.exists({ username: data.username }))) {
     throw conflict('Tên đăng nhập này đã được dùng.');
@@ -97,7 +99,7 @@ router.patch('/:id', onlyTP, async (req, res) => {
   res.json({ user });
 });
 
-router.post('/:id/reset-password', onlyTP, async (req, res) => {
+router.post('/:id/reset-password', onlyAdmin, async (req, res) => {
   const id = parse(objectId, req.params.id);
   const user = await User.findById(id);
   if (!user) throw notFound('Không tìm thấy người dùng.');

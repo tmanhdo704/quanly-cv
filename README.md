@@ -1,6 +1,6 @@
 # Quản lý công việc hành chính
 
-Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. KPI theo tháng, quý, năm được tính bằng code từ dữ liệu công việc. Ứng dụng dùng cho Trung tâm Dịch vụ tổng hợp, UBND xã Lộc Quang (13 người).
+Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. KPI theo tháng, quý, năm được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
 
 Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí (Vercel + Render + MongoDB Atlas).
 
@@ -65,7 +65,7 @@ npm install
 npm run dev                   # mở http://localhost:5173
 ```
 
-Muốn tạo trưởng phòng thật thay cho dữ liệu mẫu: điền `SEED_ADMIN_*` trong `.env` rồi chạy `npm run seed`.
+Muốn tạo tài khoản quản trị hệ thống đầu tiên: điền `SEED_ADMIN_*` trong `.env` rồi chạy `npm run seed`; sau đó đăng nhập admin để tạo tài khoản lãnh đạo, chuyên viên.
 
 ### Dữ liệu mô phỏng một năm (để chạy thử)
 
@@ -188,7 +188,7 @@ Gói miễn phí có 10GB. Khi đăng ký Cloudflare cần thêm thẻ thanh to�
 1. Đưa thư mục `quanly-cv` lên một repo GitHub (để riêng tư).
 2. Render → New → Blueprint → chọn repo. Render đọc `render.yaml` và tạo dịch vụ `quanly-cv-api`.
 3. Nhập các biến còn trống: `MONGODB_URI`, `CRON_SECRET` (chuỗi ngẫu nhiên). `JWT_SECRET` do Render tự sinh. (Chỉ khi dùng R2: đổi `STORAGE_DRIVER=r2` và thêm `R2_*`.)
-4. Nếu database còn trống: sau khi deploy xong, mở Shell của dịch vụ và chạy `SEED_ADMIN_USERNAME=... SEED_ADMIN_NAME="..." npm run seed` để tạo tài khoản trưởng phòng đầu tiên. Nếu dùng chung database Atlas đã có dữ liệu thì bỏ qua bước này.
+4. Nếu database còn trống: sau khi deploy xong, mở Shell của dịch vụ và chạy `SEED_ADMIN_USERNAME=... SEED_ADMIN_NAME="..." npm run seed` để tạo tài khoản quản trị hệ thống đầu tiên. Nếu dùng chung database Atlas đã có dữ liệu thì bỏ qua bước này.
 
 Gói miễn phí tự ngủ sau khoảng 15 phút không có truy cập. Lần mở đầu tiên sau đó mất khoảng 1 phút; giao diện hiện thông báo "Máy chủ đang khởi động" và tự thử lại.
 
@@ -214,15 +214,28 @@ Có thể bấm chạy tay trong tab Actions. GitHub có thể chạy trễ vài
 
 ## Phân quyền
 
-Mọi quyền đều được kiểm tra ở backend, không chỉ ẩn nút ở giao diện.
+Mỗi tài khoản thuộc một trong ba vai trò. Chức vụ cụ thể (Trưởng phòng, Phó phòng…) chỉ để hiển thị.
 
-| Vai trò | Được làm |
+| Vai trò | Ghi chú |
 |---|---|
-| Trưởng phòng | Giao việc cho phó phòng hoặc chuyên viên; sửa, huỷ, duyệt mọi việc; duyệt gia hạn; xem KPI cả nhóm; sửa trọng số; chốt và mở lại kỳ; quản lý người dùng |
-| Phó phòng | Như trưởng phòng trong công việc: nhập văn bản, giao việc, phê duyệt, cho ý kiến gia hạn, theo dõi và xem KPI cả phòng. Không quản lý tài khoản, danh mục |
-| Chuyên viên | Chỉ thấy việc của mình; nhận việc, nộp bài, xin gia hạn, trao đổi; xem KPI của mình |
+| **Quản trị hệ thống** (admin) | Chuyên viên CNTT: có **mọi quyền của lãnh đạo** để hỗ trợ, sửa giúp trưởng phòng; thêm quản lý tài khoản, **phân quyền**. Không nhận việc, không có trong bảng KPI |
+| **Lãnh đạo** | Nhóm quyền, admin bật/tắt từng chức năng |
+| **Chuyên viên** | Nhóm quyền, admin bật/tắt từng chức năng |
 
-Người được giao việc không tự duyệt bài hay tự duyệt gia hạn cho việc của chính mình.
+Các chức năng bật/tắt theo nhóm (trang **Phân quyền**, có hiệu lực ngay; mặc định ghi trong `backend/src/constants.js` → `PERMISSIONS`):
+
+| Chức năng | Mặc định Lãnh đạo | Mặc định Chuyên viên |
+|---|---|---|
+| Giao việc cho người khác | ✓ | |
+| Tự ghi nhận việc của mình (việc được chuyển qua phần mềm văn bản của tỉnh); lãnh đạo phê duyệt kết quả mới tính KPI | | ✓ |
+| Nhập văn bản đến và chia việc | ✓ | |
+| Phê duyệt kết quả, cho ý kiến gia hạn, sửa/giao lại/huỷ việc | ✓ | |
+| Xem công việc của cả phòng | ✓ | |
+| Xem KPI của cả phòng | ✓ | |
+| Chốt kỳ KPI, sửa hệ số mức độ | ✓ | |
+| Quản lý danh mục sản phẩm | ✓ | |
+
+Người được giao việc không tự phê duyệt việc của mình. Chuyển dữ liệu cũ (trưởng/phó phòng) sang mô hình này: `npm run accounts -- migrate-roles`.
 
 ## Vòng đời công việc
 
@@ -237,16 +250,23 @@ Mỗi lần đổi trạng thái hay đổi hạn đều được lưu lại: ai
 
 Sau khi chuyên viên đã nhận việc, lãnh đạo không sửa hạn trực tiếp được nữa, mà phải qua yêu cầu gia hạn để lý do được lưu lại.
 
-## Cách tính KPI (phiên bản 1)
+## Cách tính KPI (phiên bản 4 – một bảng A, B, C, D)
 
-Trang KPI có hiển thị đầy đủ cách tính này cho mọi người xem.
+Lấy ý tưởng A/B/C/D của Bộ tiêu chí đánh giá theo vị trí việc làm nhưng **chấm chung một bảng**: không dùng mã công việc, không chia 6 trục, không có chỉ số E. Công thức nằm ở `backend/src/services/kpi.js`, có kiểm thử trong `backend/tests/kpi.test.js`.
 
-1. Một việc thuộc kỳ nếu **hạn hiện hành** của nó rơi vào kỳ đó. Hạn hiện hành là hạn đã cộng phần gia hạn được duyệt. Việc chưa giao hoặc đã huỷ không tính.
-2. **Đúng hạn**: lúc chuyên viên nộp bản được duyệt đạt không muộn hơn hạn. Mốc so sánh là lúc nộp, không phải lúc lãnh đạo duyệt.
-3. **Tỷ lệ đúng hạn** = tổng trọng số việc đúng hạn ÷ tổng trọng số việc đúng hạn, trễ hạn và quá hạn. Trọng số mặc định: Dễ 1, Trung bình 2, Khó 3; trưởng phòng sửa được.
-4. **Số lần trả lại**, **thời gian xử lý trung bình** (tính từ lúc giao đến lúc nộp bản đạt) và **khối lượng** (số việc, tổng trọng số) hiển thị thành cột riêng.
-5. Bản đầu **chưa gộp thành một điểm tổng**, chờ đơn vị chốt công thức.
-6. Bấm vào tên một người để xem từng việc tạo nên con số của người đó. Kỳ đã chốt được lưu cố định, không thay đổi về sau.
+1. **Khối lượng** của một việc = số lượng × hệ số mức độ (N1 0,8; N2 1,0; N3 1,2; N4 1,5; N5 1,8) × tỷ trọng (chủ trì/phối hợp, tổng ≤ 100%).
+2. Mỗi việc: **B** chất lượng (tự tính theo số lần trả lại), **C** tiến độ (tự tính theo số ngày chậm, xét lúc báo cáo), **D** trách nhiệm (lãnh đạo chấm khi duyệt). Thang 100/95/85/70/50; lãnh đạo điều chỉnh B, C phải ghi lý do. Việc quá hạn chưa xong chỉ có C.
+3. Mỗi người: **A** = KL hoàn thành ÷ KL giao (tối đa 100); B, C, D trung bình có trọng số theo KL giao.
+4. **KPI** = trung bình A, B, C, D; **điểm** = KPI × 70 ÷ 100.
+5. Chỉ tiêu cũ (tỷ lệ đúng hạn, số lần trả lại, số việc theo mức) vẫn hiện để tham khảo.
+6. Chưa có: 30 điểm tiêu chí chung (tự đánh giá, Mẫu 04) và thẩm định (Mẫu 05).
+
+Trang **Danh mục › Khung vị trí việc làm** chỉ để tham khảo; dữ liệu sinh từ bộ tài liệu gốc:
+
+```sh
+cd backend
+npm run extract:positions -- "<thư mục 02_Khoi_UBND_48_vi_tri_Word>" "<thư mục 04_Khoi_UBND_48_vi_tri_Excel>"  # sinh src/data/positions.json
+```
 
 ## Danh sách API
 
@@ -265,6 +285,7 @@ Trang KPI có hiển thị đầy đủ cách tính này cho mọi người xem.
 | Gia hạn | `POST /tasks/:id/extensions`, `GET /extensions`, `POST /extensions/:id/decide` |
 | File | `GET /files/:id` (kiểm tra quyền rồi mới trả file) |
 | KPI | `GET /kpi?period=month\|quarter\|year&value=…`, `GET /kpi/users/:userId`, `GET /kpi/formula`, `PUT /kpi/weights`, `GET`, `POST /kpi/snapshots`, `DELETE /kpi/snapshots/:id` |
+| Thống kê (quyền `xem_thong_ke`) | `GET /stats?period=year\|quarter&value=…` – số liệu cho trang biểu đồ |
 | Thông báo | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all` |
 | Danh mục SP/CV | `GET /catalog?q=&section=&performer=&complexity=`, `GET /catalog/meta`, `GET /catalog/:id`; trưởng phòng: `POST /catalog`, `PATCH /catalog/:id`, `DELETE /catalog/:id`; tạo công việc kèm `catalogItem` |
 | Cron | `POST /cron/daily`, `POST /cron/monthly-close` (cần header `x-cron-secret`) |

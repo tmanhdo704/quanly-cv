@@ -1,6 +1,7 @@
-import { DIFFICULTY_LABELS, todayInput } from '../labels.js';
+import { LEVELS, todayInput } from '../labels.js';
+import { IconPlus } from './icons.jsx';
 
-export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', difficulty: 'trung_binh' });
+export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', level: 'N2' });
 
 /**
  * Bảng nhập nhiều công việc một lúc (chia việc từ văn bản đến).
@@ -19,7 +20,7 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
               <th>Nội dung công việc *</th>
               <th>Người thực hiện *</th>
               <th>Hạn xử lý</th>
-              <th>Độ khó</th>
+              <th>Mức độ</th>
               <th />
             </tr>
           </thead>
@@ -57,11 +58,11 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
                     required={!defaultDeadline}
                   />
                 </td>
-                <td data-label="Độ khó">
-                  <select value={r.difficulty} onChange={(e) => update(r.key, 'difficulty', e.target.value)} aria-label={`Độ khó dòng ${i + 1}`}>
-                    {Object.entries(DIFFICULTY_LABELS).map(([v, l]) => (
+                <td data-label="Mức độ">
+                  <select value={r.level} onChange={(e) => update(r.key, 'level', e.target.value)} aria-label={`Mức độ dòng ${i + 1}`} title="N1 đơn giản … N5 hoạch định chiến lược">
+                    {LEVELS.map((v) => (
                       <option key={v} value={v}>
-                        {l}
+                        {v}
                       </option>
                     ))}
                   </select>
@@ -78,7 +79,8 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
       </div>
       <div className="row">
         <button type="button" className="btn" onClick={() => setRows([...rows, emptyRow()])}>
-          + Thêm dòng công việc
+          <IconPlus size={16} />
+          Thêm dòng công việc
         </button>
         {defaultDeadline && <span className="muted small">Dòng nào để trống hạn xử lý sẽ dùng hạn chung của văn bản.</span>}
       </div>
@@ -90,4 +92,4 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
 export const rowsToPayload = (rows) =>
   rows
     .filter((r) => r.title.trim() || r.assignee)
-    .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, difficulty: r.difficulty }));
+    .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, level: r.level }));

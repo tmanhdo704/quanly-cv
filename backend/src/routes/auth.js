@@ -5,6 +5,12 @@ import { z } from 'zod';
 import { clearToken, issueToken, requireAuth } from '../middleware/auth.js';
 import { User } from '../models/User.js';
 import { BCRYPT_ROUNDS, passwordSchema } from '../services/accounts.js';
+import { getPermissionMatrix, permsFor } from '../services/permissions.js';
+
+/** Thông tin người dùng kèm quyền chức năng của nhóm (để giao diện hiện đúng menu, nút). */
+async function withPerms(user) {
+  return { ...user.toJSON(), perms: permsFor(user.role, await getPermissionMatrix()) };
+}
 import { HttpError, parse } from '../utils.js';
 
 
@@ -32,9 +38,9 @@ router.post('/login', loginLimiter, async (req, res) => {
   const user = await User.findOne({ username }).select('+passwordHash');
   const ok = user ? await bcrypt.compare(password, user.passwordHash) : false;
   if (!ok) throw new HttpError(401, 'Tên đăng nhập hoặc mật khẩu không đúng.');
-  if (!user.active) throw new HttpError(403, 'Tài khoản đã bị khoá. Liên hệ trưởng phòng.');
+  if (!user.active) throw new HttpError(403, 'Tài khoản đã bị khoá. Liên hệ quản trị hệ thống (cán bộ CNTT của phòng).');
   issueToken(res, user);
-  res.json({ user });
+  res.json({ user: await withPerms(user) });
 });
 
 router.post('/logout', (_req, res) => {
@@ -42,8 +48,8 @@ router.post('/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+router.get('/me', requireAuth, async (req, res) => {
+  res.json({ user: await withPerms(req.user) });
 });
 
 router.post('/change-password', requireAuth, async (req, res) => {
@@ -61,7 +67,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.tokenVersion += 1; // đăng xuất các phiên khác
   await user.save();
   issueToken(res, user);
-  res.json({ user });
+  res.json({ user: await withPerms(user) });
 });
 
 export default router;

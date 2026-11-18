@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { DIFFICULTY_VALUES, PRIORITY_VALUES, STATUS, STATUS_VALUES } from '../constants.js';
+import { DIFFICULTY_VALUES, LEVELS, PRIORITY_VALUES, STATUS, STATUS_VALUES } from '../constants.js';
 
 const { Schema } = mongoose;
 const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model });
@@ -38,7 +38,10 @@ const taskSchema = new Schema(
     // Hạn lúc giao việc, giữ lại để đối chiếu.
     originalDeadline: Date,
     priority: { type: String, enum: PRIORITY_VALUES, default: 'trung_binh' },
-    difficulty: { type: String, enum: DIFFICULTY_VALUES, default: 'trung_binh' },
+    // Mức độ phức tạp N1–N5 theo danh mục của phòng: căn cứ chấm KPI.
+    level: { type: String, enum: LEVELS, default: 'N2' },
+    // Thang cũ, chỉ giữ để đọc dữ liệu cũ.
+    difficulty: { type: String, enum: DIFFICULTY_VALUES },
     status: { type: String, enum: STATUS_VALUES, default: STATUS.TAO },
     statusHistory: [statusChangeSchema],
     deadlineHistory: [deadlineChangeSchema],
@@ -74,6 +77,31 @@ const taskSchema = new Schema(
     overdueNotifiedAt: Date,
     // Đánh dấu dữ liệu sinh tự động để chạy thử (ví dụ "mo-phong"); xoá được bằng scripts/simulate-year.js --remove.
     seedTag: { type: String, index: true },
+    // Chuyên viên tự ghi nhận (việc được chuyển qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI.
+    selfReported: { type: Boolean, default: false },
+
+    // ── Chấm KPI theo vị trí việc làm (Mẫu số 02) ──
+    // Mã công việc trong danh mục của vị trí (NV01, TM03…; DX01 là nhiệm vụ đột xuất) và trục 1–6 tương ứng.
+    quantity: { type: Number, min: 0.1, max: 1000, default: 1 }, // số lượng giao (hồ sơ/văn bản/sản phẩm)
+    quantityDone: { type: Number, min: 0, max: 1000 }, // số lượng hoàn thành được chấp nhận (ghi khi phê duyệt)
+    share: { type: Number, min: 1, max: 100, default: 100 }, // tỷ trọng trách nhiệm (%)
+    role: { type: String, enum: ['chu_tri', 'phoi_hop'], default: 'chu_tri' },
+    coordinationOf: { ...ref('Task'), index: true }, // việc chủ trì mà việc phối hợp này thuộc về
+    // Điểm do lãnh đạo chấm khi phê duyệt: D (trách nhiệm); B, C tự tính, chỉ ghi khi lãnh đạo điều chỉnh (kèm lý do).
+    scores: {
+      type: new Schema(
+        {
+          d: { type: Number, enum: [100, 95, 85, 70, 50] },
+          b: { type: Number, enum: [100, 95, 85, 70, 50] },
+          c: { type: Number, enum: [100, 95, 85, 70, 50] },
+          note: { type: String, maxlength: 2000 },
+          by: ref('User'),
+          at: Date,
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true },
 );

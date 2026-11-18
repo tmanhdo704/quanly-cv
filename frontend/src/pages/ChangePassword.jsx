@@ -54,5 +54,5 @@ export default function ChangePassword({ forced = false }) {
     </form>
   );
 
-  return forced ? <div className="auth-page">{body}</div> : body;
+  return forced ? <div className="auth-page single">{body}</div> : body;
 }

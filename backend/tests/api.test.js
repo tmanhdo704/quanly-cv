@@ -5,6 +5,7 @@ import { createUser, inDays, login, PASSWORD, setup } from './helpers.js';
 
 let ctx;
 let users;
+let admin;
 let tp;
 let pp;
 let cv1;
@@ -13,11 +14,13 @@ let cv2;
 before(async () => {
   ctx = await setup();
   users = {
-    tp: await createUser({ name: 'Trưởng phòng', email: 'tp@x.vn', role: 'truong_phong' }),
+    admin: await createUser({ name: 'Quản trị', email: 'admin@x.vn', role: 'admin' }),
+    tp: await createUser({ name: 'Trưởng phòng', email: 'tp@x.vn', role: 'lanh_dao', position: 'Trưởng phòng' }),
     cv1: await createUser({ name: 'Chuyên viên Một', email: 'cv1@x.vn', role: 'chuyen_vien' }),
     cv2: await createUser({ name: 'Chuyên viên Hai', email: 'cv2@x.vn', role: 'chuyen_vien' }),
   };
-  users.pp = await createUser({ name: 'Phó phòng', email: 'pp@x.vn', role: 'pho_phong', scopeMembers: [users.cv2._id] });
+  users.pp = await createUser({ name: 'Phó phòng', email: 'pp@x.vn', role: 'lanh_dao', position: 'Phó phòng' });
+  admin = await login(ctx.app, 'admin@x.vn');
   tp = await login(ctx.app, 'tp@x.vn');
   pp = await login(ctx.app, 'pp@x.vn');
   cv1 = await login(ctx.app, 'cv1@x.vn');
@@ -41,15 +44,15 @@ describe('Đăng nhập và tài khoản', () => {
   });
 
   it('tài khoản mới đăng nhập bằng tên đăng nhập với mật khẩu mặc định 123', async () => {
-    const created = await tp.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien' });
+    const created = await admin.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien' });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(created.body.user.username, 'nguoimoi');
     assert.equal(created.body.temporaryPassword, '123');
     const agent = await login(ctx.app, 'nguoimoi', '123');
     assert.equal((await agent.get('/api/tasks')).status, 200);
-    assert.equal((await tp.post('/api/users').send({ name: 'Trùng', username: 'nguoimoi', role: 'chuyen_vien' })).status, 409);
-    assert.equal((await tp.post('/api/users').send({ name: 'Sai', username: 'có dấu', role: 'chuyen_vien' })).status, 400);
-    const reset = await tp.post(`/api/users/${created.body.user.id}/reset-password`);
+    assert.equal((await admin.post('/api/users').send({ name: 'Trùng', username: 'nguoimoi', role: 'chuyen_vien' })).status, 409);
+    assert.equal((await admin.post('/api/users').send({ name: 'Sai', username: 'có dấu', role: 'chuyen_vien' })).status, 400);
+    const reset = await admin.post(`/api/users/${created.body.user.id}/reset-password`);
     assert.equal(reset.body.temporaryPassword, '123');
   });
 
@@ -57,7 +60,7 @@ describe('Đăng nhập và tài khoản', () => {
     process.env.FORCE_PASSWORD_CHANGE = 'true';
     process.env.PASSWORD_MIN_LENGTH = '8';
     try {
-      const created = await tp.post('/api/users').send({ name: 'Bảo mật', username: 'baomat', role: 'chuyen_vien' });
+      const created = await admin.post('/api/users').send({ name: 'Bảo mật', username: 'baomat', role: 'chuyen_vien' });
       const agent = await login(ctx.app, 'baomat', created.body.temporaryPassword);
       assert.equal((await agent.get('/api/tasks')).status, 428);
       const tooShort = await agent.post('/api/auth/change-password').send({ currentPassword: '123', newPassword: '1234' });
@@ -71,7 +74,8 @@ describe('Đăng nhập và tài khoản', () => {
     }
   });
 
-  it('chỉ trưởng phòng quản lý người dùng', async () => {
+  it('chỉ quản trị hệ thống (admin) quản lý tài khoản; lãnh đạo cũng không', async () => {
+    assert.equal((await tp.post('/api/users').send({ name: 'X', username: 'xxx', role: 'chuyen_vien' })).status, 403);
     assert.equal((await pp.post('/api/users').send({ name: 'X', username: 'xxx', role: 'chuyen_vien' })).status, 403);
     assert.equal((await cv1.patch(`/api/users/${users.cv2.id}`).send({ active: false })).status, 403);
   });
@@ -79,14 +83,14 @@ describe('Đăng nhập và tài khoản', () => {
   it('khoá tài khoản làm mất hiệu lực phiên đăng nhập', async () => {
     const u = await createUser({ name: 'Sắp khoá', email: 'khoa@x.vn', role: 'chuyen_vien' });
     const agent = await login(ctx.app, 'khoa@x.vn');
-    assert.equal((await tp.patch(`/api/users/${u.id}`).send({ active: false })).status, 200);
+    assert.equal((await admin.patch(`/api/users/${u.id}`).send({ active: false })).status, 200);
     assert.equal((await agent.get('/api/tasks')).status, 401);
     const res = await request(ctx.app).post('/api/auth/login').send({ username: 'khoa', password: PASSWORD });
     assert.equal(res.status, 403);
   });
 
-  it('không được khoá trưởng phòng cuối cùng', async () => {
-    const res = await tp.patch(`/api/users/${users.tp.id}`).send({ active: false });
+  it('không được khoá quản trị hệ thống cuối cùng', async () => {
+    const res = await admin.patch(`/api/users/${users.admin.id}`).send({ active: false });
     assert.equal(res.status, 409);
   });
 });
@@ -99,12 +103,12 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal(res.status, 403);
   });
 
-  it('phó phòng giao việc cho bất kỳ chuyên viên nào; không tự giao cho mình, không giao cho trưởng phòng', async () => {
+  it('lãnh đạo giao việc cho chuyên viên; không giao cho tài khoản quản trị; tự giao cho mình phải có quyền tự ghi nhận', async () => {
     const ok = await pp.post('/api/tasks').send({ title: 'Việc của phó phòng giao', assignee: users.cv2.id, deadline: inDays(3), assignNow: true });
     assert.equal(ok.status, 201);
     assert.equal(ok.body.task.status, 'giao');
     assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.pp.id, deadline: inDays(3), assignNow: true })).status, 403);
-    assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.tp.id, deadline: inDays(3), assignNow: true })).status, 403);
+    assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.admin.id, deadline: inDays(3), assignNow: true })).status, 403);
   });
 
   it('không nhận hạn trong quá khứ', async () => {
@@ -250,7 +254,7 @@ describe('Gia hạn', () => {
 });
 
 describe('KPI', () => {
-  it('chuyên viên chỉ thấy KPI của mình; trưởng phòng thấy cả nhóm', async () => {
+  it('chuyên viên chỉ thấy KPI của mình; lãnh đạo thấy cả phòng', async () => {
     const mine = await cv1.get('/api/kpi?period=month');
     assert.equal(mine.status, 200);
     assert.deepEqual(mine.body.rows.map((r) => r.userId), [users.cv1.id]);
@@ -275,15 +279,17 @@ describe('KPI', () => {
     const item = res.body.tasks.find((x) => x.taskId === t.id);
     assert.equal(item.outcome, 'dung_han');
     assert.equal(item.returns, 1);
-    assert.equal(item.weight, 3);
+    assert.equal(item.weight, 1.2); // việc mức N3 (trước là "khó")
+    assert.equal(item.level, 'N3');
     assert.equal(res.body.row.returns, 1);
   });
 
-  it('chỉ trưởng phòng sửa trọng số và chốt kỳ; không chốt kỳ chưa kết thúc', async () => {
-    assert.equal((await cv1.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 4 })).status, 403);
-    assert.equal((await tp.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 4 })).status, 200);
-    assert.equal((await tp.get('/api/kpi/formula')).body.weights.kho, 4);
-    await tp.put('/api/kpi/weights').send({ de: 1, trung_binh: 2, kho: 3 });
+  it('chỉ người có quyền chốt KPI sửa hệ số và chốt kỳ; không chốt kỳ chưa kết thúc', async () => {
+    const w = { N1: 1, N2: 1, N3: 1.1, N4: 1.2, N5: 2 };
+    assert.equal((await cv1.put('/api/kpi/weights').send(w)).status, 403);
+    assert.equal((await tp.put('/api/kpi/weights').send(w)).status, 200);
+    assert.equal((await tp.get('/api/kpi/formula')).body.weights.N5, 2);
+    await tp.put('/api/kpi/weights').send({ ...w, N5: 1.3 });
 
     const future = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 7);
     assert.equal((await tp.post('/api/kpi/snapshots').send({ period: 'month', value: future })).status, 400);

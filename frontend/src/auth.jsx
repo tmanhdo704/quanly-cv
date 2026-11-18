@@ -49,9 +49,11 @@ export function AuthProvider({ children }) {
         await api.post('/auth/logout').catch(() => {});
         setUser(null);
       },
-      isTP: user?.role === 'truong_phong',
-      isPP: user?.role === 'pho_phong',
-      isLeader: user?.role === 'truong_phong' || user?.role === 'pho_phong',
+      // Quyền chức năng do admin bật/tắt theo nhóm (máy chủ gửi kèm thông tin đăng nhập).
+      can: (key) => Boolean(user?.perms?.[key]),
+      isAdmin: user?.role === 'admin',
+      // Giao diện "lãnh đạo" (theo dõi, phê duyệt) khi nhóm có quyền tương ứng.
+      isLeader: Boolean(user?.perms?.phe_duyet || user?.perms?.xem_toan_phong),
     }),
     [user, waking, refresh],
   );

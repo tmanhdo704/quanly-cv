@@ -3,13 +3,14 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
 import { ROLE_LABELS } from '../labels.js';
+import { IconPlus } from '../components/icons.jsx';
 
 function TempPassword({ result, onClose }) {
   return (
     <Modal title="Thông tin đăng nhập" onClose={onClose}>
       <p>
         Báo cho <strong>{result.name}</strong> đăng nhập bằng tên <strong>{result.username}</strong> với mật khẩu dưới đây. Người dùng tự đổi được
-        mật khẩu ở menu tài khoản → Đổi mật khẩu.
+        mật khẩu bằng nút chìa khoá cạnh tên ở góc dưới menu.
       </p>
       <p className="temp-pass">{result.password}</p>
       <div className="row">
@@ -24,7 +25,7 @@ function TempPassword({ result, onClose }) {
   );
 }
 
-function UserForm({ initial, staff, onClose, onSaved }) {
+function UserForm({ initial, onClose, onSaved }) {
   const isNew = !initial;
   const [form, setForm] = useState({
     name: initial?.name ?? '',
@@ -69,7 +70,7 @@ function UserForm({ initial, staff, onClose, onSaved }) {
           <Field label="Email (không bắt buộc)">
             <input type="email" value={form.email} onChange={set('email')} />
           </Field>
-          <Field label="Vai trò trong hệ thống">
+          <Field label="Nhóm quyền" hint="Quyền của từng nhóm do quản trị bật/tắt ở trang Phân quyền.">
             <select value={form.role} onChange={set('role')}>
               {Object.entries(ROLE_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>
@@ -78,7 +79,7 @@ function UserForm({ initial, staff, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Chức danh / lĩnh vực phụ trách">
+          <Field label="Chức vụ / lĩnh vực phụ trách" hint="Ví dụ: Trưởng phòng, Phó phòng, Chuyên viên văn hóa…">
             <input value={form.position} onChange={set('position')} />
           </Field>
         </div>
@@ -109,8 +110,7 @@ export default function Users() {
   const { error, run } = useAction();
 
   const users = list.data?.items ?? [];
-  const staff = users.filter((u) => u.role === 'chuyen_vien' && u.active);
-  const nameOf = (id) => users.find((u) => u.id === String(id))?.name ?? '?';
+    const nameOf = (id) => users.find((u) => u.id === String(id))?.name ?? '?';
 
   const saved = (data) => {
     if (data.temporaryPassword) setTemp({ name: data.user.name, username: data.user.username, password: data.temporaryPassword });
@@ -131,7 +131,8 @@ export default function Users() {
       <div className="page-head">
         <h1>Quản lý tài khoản</h1>
         <button className="btn btn-primary" onClick={() => setEditing('new')}>
-          + Thêm tài khoản
+          <IconPlus size={16} />
+          Thêm tài khoản
         </button>
       </div>
       <ErrorBox error={list.error || error} />
@@ -145,7 +146,7 @@ export default function Users() {
                 <th className="stt">STT</th>
                 <th>Họ và tên</th>
                 <th>Tên đăng nhập</th>
-                <th>Chức vụ / vai trò</th>
+                <th>Chức vụ · Nhóm quyền</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
@@ -156,14 +157,14 @@ export default function Users() {
                   <td className="stt">{i + 1}</td>
                   <td data-label="Họ và tên">
                     <strong>{u.name}</strong>
-                    {u.position && <div className="muted small">{u.position}</div>}
                   </td>
                   <td data-label="Tên đăng nhập">
                     <code>{u.username}</code>
                     {u.email && <div className="muted small">{u.email}</div>}
                   </td>
-                  <td data-label="Chức vụ / vai trò">
-                    {ROLE_LABELS[u.role]}
+                  <td data-label="Chức vụ · Nhóm quyền">
+                    {u.position && <div>{u.position}</div>}
+                    <span className={`badge ${u.role === 'admin' ? 'status-nop' : u.role === 'lanh_dao' ? 'status-giao' : ''}`}>{ROLE_LABELS[u.role]}</span>
                   </td>
                   <td data-label="Trạng thái">
                     {u.active ? <span className="badge status-hoan_thanh">Đang hoạt động</span> : <span className="badge badge-danger">Đã khoá</span>}
@@ -185,7 +186,7 @@ export default function Users() {
           </table>
         </div>
       )}
-      {editing && <UserForm initial={editing === 'new' ? null : editing} staff={staff} onClose={() => setEditing(null)} onSaved={saved} />}
+      {editing && <UserForm initial={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={saved} />}
       {temp && <TempPassword result={temp} onClose={() => setTemp(null)} />}
     </div>
   );

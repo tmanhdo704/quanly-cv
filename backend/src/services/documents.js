@@ -1,6 +1,6 @@
 import { ACTIVE_STATUSES, STATUS } from '../constants.js';
 import { Task } from '../models/Task.js';
-import { isLeader } from './permissions.js';
+import { can, isAdmin } from './permissions.js';
 
 export const DOC_STATUS_LABELS = {
   chua_giao: 'Chưa chia việc',
@@ -53,8 +53,9 @@ export function withProgress(doc, progress, now = new Date()) {
   };
 }
 
-/** Lãnh đạo xem mọi văn bản; chuyên viên xem văn bản có việc giao cho mình. */
+/** Admin, người có quyền nhập văn bản/xem cả phòng xem mọi văn bản; người khác xem văn bản có việc của mình. */
 export async function canViewDocument(user, docId) {
-  if (isLeader(user)) return true;
+  if (isAdmin(user)) return true;
+  if (can(user, 'nhap_van_ban') || can(user, 'xem_toan_phong')) return true;
   return Boolean(await Task.exists({ document: docId, assignee: user._id }));
 }

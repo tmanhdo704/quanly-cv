@@ -1,9 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
 import { COMPLEXITY_LABELS, formatDateTime } from '../labels.js';
+import { IconEdit, IconPlus } from '../components/icons.jsx';
+
+/** Thẻ chuyển giữa danh mục của phòng và khung vị trí việc làm (tham khảo). */
+export function CatalogTabs() {
+  const tabs = [
+    ['/danh-muc', 'Danh mục sản phẩm/công việc'],
+    ['/danh-muc/vi-tri', 'Khung vị trí việc làm'],
+  ];
+  return (
+    <nav className="tabs" aria-label="Danh mục">
+      {tabs.map(([to, label]) => (
+        <NavLink key={to} to={to} end className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
 
 export function ComplexityBadge({ level }) {
   if (!level) return <span className="badge outcome-chua_den_han">Chưa phân nhóm</span>;
@@ -12,6 +30,12 @@ export function ComplexityBadge({ level }) {
       {level}
     </span>
   );
+}
+
+/** "Từ 480ph đến dưới 960ph ( 1 - 2 ngày)" → "1–2 ngày" cho dòng tóm tắt. */
+function shortTime(t) {
+  const m = t?.match(/\(([^)]+)\)/);
+  return m ? m[1].trim().replace(/\s*-\s*/, '–') : t;
 }
 
 const FREQUENCY_SUGGESTIONS = ['1 lần/năm', '2 lần/năm', '4 lần/năm', '1 lần/tháng', '2 lần/tháng', '1 lần/tuần', 'Theo yêu cầu', 'Theo tình hình thực tế'];
@@ -39,7 +63,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
     [allItems, form.section],
   );
   // Người thực hiện: tài khoản đang hoạt động (trừ trưởng phòng) + tên đang có trong mục nhưng chưa có tài khoản.
-  const staffNames = (users.data?.items ?? []).filter((u) => u.role !== 'truong_phong' && u.active !== false).map((u) => u.name);
+  const staffNames = (users.data?.items ?? []).filter((u) => u.role !== 'admin' && u.active !== false).map((u) => u.name);
   const performerOptions = [...new Set([...staffNames, ...form.performerNames])].sort((a, b) => a.localeCompare(b, 'vi'));
   const togglePerformer = (name) =>
     setForm({
@@ -160,7 +184,9 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
 }
 
 export default function Catalog() {
-  const { isLeader, isTP } = useAuth();
+  const { can, isAdmin } = useAuth();
+  const isTP = isAdmin || can('quan_ly_danh_muc'); // được thêm/sửa danh mục
+  const isLeader = can('giao_viec');
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
   const [editing, setEditing] = useState(null); // null | {} (thêm mới) | item
@@ -200,6 +226,7 @@ export default function Catalog() {
 
   return (
     <div>
+      <CatalogTabs />
       <div className="page-head">
         <div>
           <h1>Danh mục sản phẩm/công việc</h1>
@@ -212,7 +239,8 @@ export default function Catalog() {
         </div>
         {isTP && meta.data && (
           <button className="btn btn-primary" onClick={() => setEditing({ section: section || '' })}>
-            + Thêm mục
+            <IconPlus size={16} />
+            Thêm mục
           </button>
         )}
       </div>
@@ -224,7 +252,7 @@ export default function Catalog() {
           update({ q: q.trim() });
         }}
       >
-        <input type="search" placeholder="Tìm công việc, sản phẩm… (gõ không dấu cũng được)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Tìm công việc, sản phẩm…" title="Gõ không dấu cũng được" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={section} onChange={(e) => update({ section: e.target.value })} aria-label="Lĩnh vực">
           <option value="">Mọi lĩnh vực</option>
           {meta.data?.sections.map((s) => (
@@ -249,7 +277,9 @@ export default function Catalog() {
             </option>
           ))}
         </select>
-        <button className="btn">Lọc</button>
+        <button type="submit" className="btn">
+          Tìm
+        </button>
         {filtered && (
           <button
             type="button"
@@ -280,18 +310,23 @@ export default function Catalog() {
               <ul className="catalog-list">
                 {g.items.map((it, i) => (
                   <li key={it.id}>
-                    {(i === 0 || g.items[i - 1].task !== it.task) && it.task && <div className="catalog-task">{it.task}</div>}
+                    {(i === 0 || g.items[i - 1].task !== it.task) && it.task && g.items.filter((x) => x.task === it.task).length > 1 && (
+                      <div className="catalog-task">{it.task}</div>
+                    )}
                     <div className="catalog-item">
                       <div className="catalog-main">
                         <strong>{it.detail || it.output}</strong>
-                        {it.output && <span className="small">Sản phẩm: {it.output}</span>}
-                        <span className="muted small">{[it.frequency, it.timeRange, it.performer].filter(Boolean).join(' · ')}</span>
+                        <span className="muted small">
+                          {[it.output && it.detail ? `Sản phẩm: ${it.output}` : '', it.frequency, shortTime(it.timeRange), it.performer]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
                       </div>
                       <div className="catalog-side">
                         <ComplexityBadge level={it.complexity} />
                         {isTP && (
-                          <button className="btn btn-small" onClick={() => setEditing(it)}>
-                            Sửa
+                          <button className="icon-btn" onClick={() => setEditing(it)} title="Sửa mục" aria-label={`Sửa mục: ${it.detail}`}>
+                            <IconEdit size={16} />
                           </button>
                         )}
                         {isLeader && (

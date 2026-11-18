@@ -4,7 +4,8 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, StatusBadge, useApi } from '../components/ui.jsx';
-import { ACTIVE_STATUSES, daysUntil, DIFFICULTY_LABELS, formatDate, PRIORITY_LABELS } from '../labels.js';
+import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS } from '../labels.js';
+import { IconPlus } from '../components/icons.jsx';
 
 const LEADER_TABS = [
   { key: 'dang-xu-ly', label: 'Đang theo dõi', params: { status: [...ACTIVE_STATUSES, 'tao', 'tu_choi'].join(',') } },
@@ -40,7 +41,7 @@ function DeadlineCell({ task }) {
 }
 
 export default function Tasks() {
-  const { isLeader, user } = useAuth();
+  const { isLeader, user, can } = useAuth();
   const tabs = isLeader ? LEADER_TABS : STAFF_TABS;
   const [params, setParams] = useSearchParams();
   const tabKey = params.get('tab') || tabs[0].key;
@@ -63,15 +64,16 @@ export default function Tasks() {
     setParams(next, { replace: true });
   };
 
-  const assignable = (users.data?.items ?? []).filter((u) => u.role !== 'truong_phong' && u.active !== false && u.id !== user.id);
+  const assignable = (users.data?.items ?? []).filter((u) => u.role !== 'admin' && u.active !== false && u.id !== user.id);
 
   return (
     <div>
       <div className="page-head">
         <h1>Danh sách công việc</h1>
-        {isLeader && (
-          <Link to="/viec/moi" className="btn btn-primary">
-            + Giao việc mới
+        {(can('giao_viec') || can('tu_ghi_nhan')) && (
+          <Link to={can('giao_viec') ? '/viec/moi' : '/viec/moi?self=1'} className="btn btn-primary">
+            <IconPlus size={16} />
+            {can('giao_viec') ? 'Giao việc mới' : 'Ghi nhận việc'}
           </Link>
         )}
       </div>
@@ -149,7 +151,10 @@ export default function Tasks() {
                     ) : (
                       <span className="small">{PRIORITY_LABELS[t.priority]}</span>
                     )}
-                    <div className="muted small">Độ khó: {DIFFICULTY_LABELS[t.difficulty].toLowerCase()}</div>
+                    <div className="muted small">
+                      Mức {levelOf(t)}
+                      {t.selfReported ? ' · tự ghi nhận' : ''}
+                    </div>
                   </td>
                   <td data-label="Trạng thái" className="col-status">
                     <StatusBadge status={t.status} overdue={t.isOverdue} />

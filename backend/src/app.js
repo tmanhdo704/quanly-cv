@@ -11,7 +11,10 @@ import catalogRouter from './routes/catalog.js';
 import dashboardRouter from './routes/dashboard.js';
 import cronRouter from './routes/cron.js';
 import kpiRouter from './routes/kpi.js';
+import permissionsRouter from './routes/permissions.js';
 import documentsRouter from './routes/documents.js';
+import { positionsRouter } from './routes/framework.js';
+import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
 import { extensionsRouter, submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
@@ -32,17 +35,22 @@ export function createApp() {
   // Mọi API dưới đây đều cần đăng nhập và đã đổi mật khẩu tạm.
   const api = express.Router();
   api.use(requireAuth, requirePasswordChanged);
+  // Quản trị hệ thống (admin dùng được) và tra cứu chung.
   api.use('/users', usersRouter);
+  api.use('/permissions', permissionsRouter);
+  api.use('/catalog', catalogRouter);
+  api.use('/positions', positionsRouter);
+  api.use('/notifications', notificationsRouter);
+  api.use('/sync', syncRouter);
+  // Dữ liệu công việc: admin không được xem.
   api.use('/tasks', tasksRouter);
   api.use('/submissions', submissionsRouter);
   api.use('/extensions', extensionsRouter);
   api.use('/files', filesRouter);
-  api.use('/notifications', notificationsRouter);
   api.use('/kpi', kpiRouter);
-  api.use('/catalog', catalogRouter);
   api.use('/dashboard', dashboardRouter);
+  api.use('/stats', statsRouter);
   api.use('/documents', documentsRouter);
-  api.use('/sync', syncRouter);
   app.use('/api', api);
 
   // Chạy trên máy (một địa chỉ cho cả giao diện và API): đặt FRONTEND_DIST trỏ tới thư mục frontend/dist đã build.

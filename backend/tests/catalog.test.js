@@ -66,7 +66,7 @@ describe('API danh mục', () => {
 
   before(async () => {
     ctx = await setup();
-    await createUser({ name: 'Trưởng phòng', email: 'tp@x.vn', role: 'truong_phong' });
+    await createUser({ name: 'Trưởng phòng', email: 'tp@x.vn', role: 'lanh_dao' });
     cvUser = await createUser({ name: 'Nguyễn Minh', email: 'cv@x.vn', role: 'chuyen_vien' });
     const { CatalogItem } = await import('../src/models/index.js');
     const { items } = parseCatalogRows([
@@ -94,7 +94,7 @@ describe('API danh mục', () => {
     assert.equal((await cv.get('/api/catalog?performer=Nguyễn Minh')).body.total, 1);
     assert.equal((await cv.get('/api/catalog?complexity=N2')).body.total, 1);
     const bySection = await cv.get(`/api/catalog?section=${encodeURIComponent('CÔNG TÁC GIÁO DỤC')}`);
-    assert.equal(bySection.body.items[0].suggestedDifficulty, 'kho');
+    assert.equal(bySection.body.items[0].suggestedLevel, 'N3');
     assert.equal(bySection.body.items[0].searchText, undefined);
   });
 

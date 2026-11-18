@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fileUrl } from '../api/client.js';
 import { formatSize, STATUS_LABELS } from '../labels.js';
+import { IconAttach, IconClose, IconDownload, IconInbox } from './icons.jsx';
 
 export function StatusBadge({ status, overdue }) {
   return (
     <span className="badges">
-      <span className={`badge status-${status}`}>{STATUS_LABELS[status] ?? status}</span>
-      {overdue && <span className="badge badge-danger">Quá hạn</span>}
+      <span className={`badge dot status-${status}`}>{STATUS_LABELS[status] ?? status}</span>
+      {overdue && <span className="badge dot badge-danger">Quá hạn</span>}
     </span>
   );
 }
@@ -25,7 +26,12 @@ export function Loading({ text = 'Đang tải…' }) {
 }
 
 export function Empty({ children }) {
-  return <div className="empty">{children}</div>;
+  return (
+    <div className="empty">
+      <IconInbox size={20} />
+      <span>{children}</span>
+    </div>
+  );
 }
 
 export function Field({ label, hint, children }) {
@@ -44,13 +50,13 @@ export function FileList({ files, onRemove }) {
     <ul className="files">
       {files.map((f) => (
         <li key={f.id}>
-          <a href={fileUrl(f.id)} target="_blank" rel="noreferrer">
+          <IconAttach size={16} />
+          <a href={fileUrl(f.id)} target="_blank" rel="noreferrer" className="file-name">
             {f.name}
           </a>
-          <span className="muted"> · {formatSize(f.size)}</span>
-          <a className="muted small" href={fileUrl(f.id, true)}>
-            {' '}
-            Tải về
+          <span className="muted small">{formatSize(f.size)}</span>
+          <a className="icon-btn small-btn" href={fileUrl(f.id, true)} title={`Tải về ${f.name}`} aria-label={`Tải về ${f.name}`}>
+            <IconDownload size={16} />
           </a>
           {onRemove && (
             <button type="button" className="link danger small" onClick={() => onRemove(f)}>
@@ -112,8 +118,8 @@ export function Modal({ title, onClose, children }) {
       <div className="modal card" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="link" onClick={onClose} aria-label="Đóng">
-            ✕
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Đóng">
+            <IconClose />
           </button>
         </div>
         {children}

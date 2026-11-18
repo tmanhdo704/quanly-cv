@@ -1,25 +1,27 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLES } from '../constants.js';
-import { requireRole } from '../middleware/auth.js';
+import { can, isAdmin } from '../services/permissions.js';
 import { CatalogItem } from '../models/index.js';
 import {
   buildSearchText,
   foldVietnamese,
-  SUGGESTED_DIFFICULTY,
   TIME_RANGE_MINUTES,
   TIME_RANGES,
 } from '../services/catalog.js';
-import { escapeRegex, notFound, objectId, parse } from '../utils.js';
+import { escapeRegex, forbidden, notFound, objectId, parse } from '../utils.js';
 
-// Danh mục sản phẩm/công việc. Mọi người đã đăng nhập đều xem được; chỉ trưởng phòng thêm/sửa/xoá.
+// Danh mục sản phẩm/công việc. Mọi người đã đăng nhập đều xem được; admin hoặc nhóm được bật quyền thì thêm/sửa/xoá.
 // Danh mục được quản lý trong ứng dụng; file Excel ban đầu chỉ dùng để nhập lần đầu và lưu trữ.
 const router = Router();
-const onlyTP = requireRole(ROLES.TRUONG_PHONG);
+// Quản lý danh mục: admin, hoặc nhóm được bật quyền "quan_ly_danh_muc".
+const canManageCatalog = (req, _res, next) => {
+  if (!isAdmin(req.user) && !can(req.user, 'quan_ly_danh_muc')) throw forbidden('Nhóm quyền của bạn chưa được bật chức năng quản lý danh mục.');
+  next();
+};
 
 const withSuggestion = (item) => {
   const { searchText, ...json } = item.toJSON();
-  return { ...json, suggestedDifficulty: SUGGESTED_DIFFICULTY[json.complexity] ?? null };
+  return { ...json, suggestedLevel: json.complexity ?? null };
 };
 
 router.get('/meta', async (_req, res) => {
@@ -116,7 +118,7 @@ function applyFields(item, data) {
   item.searchText = buildSearchText(item);
 }
 
-router.post('/', onlyTP, async (req, res) => {
+router.post('/', canManageCatalog, async (req, res) => {
   const data = parse(itemSchema, req.body);
   // Mục mới xếp cuối lĩnh vực của nó.
   const last = await CatalogItem.findOne({ section: data.section }).sort({ order: -1 }).select('order');
@@ -127,7 +129,7 @@ router.post('/', onlyTP, async (req, res) => {
   res.status(201).json({ item: withSuggestion(item) });
 });
 
-router.patch('/:id', onlyTP, async (req, res) => {
+router.patch('/:id', canManageCatalog, async (req, res) => {
   const item = await CatalogItem.findById(parse(objectId, req.params.id)).select('+searchText');
   if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
   const data = parse(itemSchema, req.body);
@@ -138,7 +140,7 @@ router.patch('/:id', onlyTP, async (req, res) => {
 });
 
 // Xoá mục khỏi danh mục. Công việc đã giao từ mục này vẫn giữ bản sao thông tin nên không bị ảnh hưởng.
-router.delete('/:id', onlyTP, async (req, res) => {
+router.delete('/:id', canManageCatalog, async (req, res) => {
   const item = await CatalogItem.findByIdAndDelete(parse(objectId, req.params.id));
   if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
   res.json({ ok: true });

@@ -14,7 +14,7 @@ import { ROLES } from '../src/constants.js';
 import { CatalogItem, Comment, Extension, Notification, StoredFile, Submission } from '../src/models/index.js';
 import { Task } from '../src/models/Task.js';
 import { User } from '../src/models/User.js';
-import { SUGGESTED_DIFFICULTY, foldVietnamese } from '../src/services/catalog.js';
+import { foldVietnamese } from '../src/services/catalog.js';
 import { VN_OFFSET_MS } from '../src/utils.js';
 
 const TAG = 'mo-phong';
@@ -113,6 +113,8 @@ async function removeSimulated() {
   out['trao đổi'] = (await Comment.deleteMany({ task: { $in: ids } })).deletedCount;
   out['thông báo'] = (await Notification.deleteMany({ task: { $in: ids } })).deletedCount;
   out.file = (await StoredFile.deleteMany({ task: { $in: ids } })).deletedCount;
+  // Dọn dữ liệu của bản cũ (khối lượng chuẩn theo quý) nếu còn.
+  await mongoose.connection.collection('kpitargets').deleteMany({ seedTag: TAG });
   await Task.deleteMany({ _id: { $in: ids } });
   return out;
 }
@@ -123,14 +125,15 @@ if (removeOnly) {
   process.exit(0);
 }
 
-const leader = await User.findOne({ role: ROLES.TRUONG_PHONG, active: true }).sort({ createdAt: 1 });
-if (!leader) throw new Error('Cần ít nhất một trưởng phòng đang hoạt động để làm người giao việc.');
-const staff = await User.find({ active: true, role: { $ne: ROLES.TRUONG_PHONG } }).lean();
+const leader = await User.findOne({ role: ROLES.LANH_DAO, active: true }).sort({ createdAt: 1 });
+if (!leader) throw new Error('Cần ít nhất một tài khoản lãnh đạo đang hoạt động để làm người giao việc.');
+const staff = await User.find({ active: true, role: ROLES.CHUYEN_VIEN }).lean();
 const byName = new Map(staff.map((u) => [foldVietnamese(u.name), u]));
 // Mỗi người một "độ tin cậy" riêng để KPI giữa các người khác nhau, như thực tế.
 const reliability = new Map(staff.map((u) => [String(u._id), between(0.5, 1.5)]));
 
 const items = await CatalogItem.find().sort({ 'source.row': 1 }).lean();
+const scoreD = (rel) => weighted([[100, 70 / rel], [95, 20], [85, 8 * rel], [70, 2 * rel]]);
 if (!items.length) throw new Error('Chưa có danh mục. Chạy npm run import:catalog trước.');
 
 const tasks = [];
@@ -150,7 +153,9 @@ for (const item of items) {
   let count = rate >= 12 ? 12 : Math.floor(rate) + (chance(rate - Math.floor(rate)) ? 1 : 0);
   if (count === 0) continue;
   const span = yearEnd - yearStart;
-  const difficulty = SUGGESTED_DIFFICULTY[item.complexity] ?? 'trung_binh';
+  const level = item.complexity ?? 'N2';
+  // Mức cao thì dễ bị trả lại, trễ hạn hơn (chỉ để mô phỏng).
+  const difficulty = { N1: 'de', N2: 'trung_binh' }[level] ?? 'kho';
   // Thời gian chuẩn bị (ngày) theo định lượng thời gian tác nghiệp.
   const workDays = Math.max(1, Math.ceil((item.minutes ?? 120) / 480));
 
@@ -184,7 +189,9 @@ for (const item of items) {
       deadline,
       originalDeadline: deadline,
       priority: weighted([['thap', 15], ['trung_binh', 60], ['cao', 20], ['khan', 5]]),
-      difficulty,
+      level,
+      quantity: 1,
+      share: 100,
       catalog: {
         item: item._id,
         section: item.section,
@@ -270,7 +277,7 @@ for (const item of items) {
         addSubmission(completedAt, item.output ? `Đã hoàn thành: ${item.output}.` : 'Đã hoàn thành.', { result: 'dat', comment: 'Đạt.', by: leader._id, at: approvedAt });
         step(prev, 'nop', completedAt, assignee._id);
         step('nop', 'hoan_thanh', approvedAt, leader._id, 'Đạt.');
-        Object.assign(t, { completedAt, approvedAt, approvedBy: leader._id });
+        Object.assign(t, { completedAt, approvedAt, approvedBy: leader._id, quantityDone: 1, scores: { d: scoreD(rel), by: leader._id, at: approvedAt } });
         status = 'hoan_thanh';
       }
     } else {

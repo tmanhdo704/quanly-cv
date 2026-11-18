@@ -5,7 +5,8 @@ import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { ExtensionItem } from './TaskDetail.jsx';
 
 export default function Extensions() {
-  const { isLeader } = useAuth();
+  const { can } = useAuth();
+  const isLeader = can('phe_duyet');
   const [status, setStatus] = useState(isLeader ? 'cho_duyet' : '');
   const list = useApi(() => api.get(`/extensions${qs({ status })}`), [status]);
 

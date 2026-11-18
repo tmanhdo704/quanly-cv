@@ -1,4 +1,4 @@
-// Tạo tài khoản trưởng phòng đầu tiên.
+// Tạo tài khoản quản trị hệ thống (admin) đầu tiên.
 //   npm run seed        → dùng SEED_ADMIN_USERNAME, SEED_ADMIN_NAME, SEED_ADMIN_PASSWORD trong .env
 //   npm run seed:demo   → thêm dữ liệu mẫu để chạy thử (chỉ khi NODE_ENV khác production)
 import bcrypt from 'bcryptjs';
@@ -32,25 +32,24 @@ async function ensureUser({ username, name, role, password, position }) {
 
 if (!demo) {
   const username = process.env.SEED_ADMIN_USERNAME?.toLowerCase();
-  const name = process.env.SEED_ADMIN_NAME || 'Trưởng phòng';
+  const name = process.env.SEED_ADMIN_NAME || 'Quản trị hệ thống';
   const password = process.env.SEED_ADMIN_PASSWORD || initialPassword();
   if (!username) throw new Error('Đặt SEED_ADMIN_USERNAME (và tuỳ chọn SEED_ADMIN_PASSWORD) trong .env');
-  const { created } = await ensureUser({ username, name, role: ROLES.TRUONG_PHONG, password });
-  console.log(created ? `Đã tạo trưởng phòng "${username}".` : `"${username}" đã tồn tại, bỏ qua.`);
+  const { created } = await ensureUser({ username, name, role: ROLES.ADMIN, password });
+  console.log(created ? `Đã tạo quản trị hệ thống "${username}".` : `"${username}" đã tồn tại, bỏ qua.`);
 } else {
   if (env.isProduction) throw new Error('Không chạy dữ liệu mẫu trên production.');
   const PASS = initialPassword();
   const mk = (username, name, role, position) =>
     ensureUser({ username, name, role, position, password: PASS }).then((r) => r.user);
 
-  const tp = await mk('truongphong', 'Nguyễn Văn An', ROLES.TRUONG_PHONG, 'Trưởng phòng');
+  await mk('admin', 'Quản trị hệ thống', ROLES.ADMIN, 'Quản trị');
+  const tp = await mk('truongphong', 'Nguyễn Văn An', ROLES.LANH_DAO, 'Trưởng phòng');
   const cvs = [];
   for (const [i, name] of ['Trần Thị Bình', 'Lê Văn Cường', 'Phạm Thị Dung', 'Hoàng Văn Em'].entries()) {
     cvs.push(await mk(`chuyenvien${i + 1}`, name, ROLES.CHUYEN_VIEN, 'Chuyên viên'));
   }
-  const pp = await mk('phophong', 'Võ Thị Hoa', ROLES.PHO_PHONG, 'Phó phòng');
-  pp.scopeMembers = [cvs[2]._id, cvs[3]._id];
-  await pp.save();
+  const pp = await mk('phophong', 'Võ Thị Hoa', ROLES.LANH_DAO, 'Phó phòng');
 
   if (await Task.countDocuments()) {
     console.log('Đã có công việc, không tạo thêm dữ liệu mẫu.');
@@ -60,7 +59,7 @@ if (!demo) {
     const at = (days) => new Date(now + days * DAY);
     const history = (by, steps) => steps.map(([from, to, d]) => ({ from, to, by, at: at(d) }));
 
-    const make = async ({ title, assignee, creator = tp, assigned, deadline, status, completed, difficulty, priority, returns = 0 }) => {
+    const make = async ({ title, assignee, creator = tp, assigned, deadline, status, completed, level, priority, returns = 0 }) => {
       const steps = [[null, 'tao', assigned], ['tao', 'giao', assigned]];
       if (!['tao', 'giao'].includes(status)) steps.push(['giao', 'nhan', assigned + 0.2]);
       if (['dang_lam', 'nop', 'tra_lai', 'hoan_thanh'].includes(status)) steps.push(['nhan', 'dang_lam', assigned + 0.3]);
@@ -80,7 +79,7 @@ if (!demo) {
         deadline: at(deadline),
         originalDeadline: at(deadline),
         status,
-        difficulty,
+        level,
         priority,
         statusHistory: history(creator._id, steps),
         completedAt: completed != null ? at(completed) : undefined,
@@ -104,12 +103,12 @@ if (!demo) {
       }
     };
 
-    await make({ title: 'Báo cáo tình hình văn hoá - xã hội tháng', assignee: cvs[0], assigned: -12, deadline: -5, status: STATUS.HOAN_THANH, completed: -6, difficulty: 'trung_binh', priority: 'cao' });
-    await make({ title: 'Tổng hợp danh sách hộ nghèo, cận nghèo', assignee: cvs[0], assigned: -10, deadline: -3, status: STATUS.HOAN_THANH, completed: -1, difficulty: 'kho', priority: 'cao', returns: 1 });
-    await make({ title: 'Kế hoạch tổ chức Ngày hội Đại đoàn kết', assignee: cvs[1], assigned: -8, deadline: 3, status: STATUS.DANG_LAM, difficulty: 'kho', priority: 'trung_binh' });
-    await make({ title: 'Trả lời đơn kiến nghị của công dân', assignee: cvs[1], assigned: -6, deadline: -1, status: STATUS.DANG_LAM, difficulty: 'trung_binh', priority: 'khan' });
-    await make({ title: 'Cập nhật dữ liệu bảo trợ xã hội', assignee: cvs[2], creator: pp, assigned: -4, deadline: 1, status: STATUS.NOP, difficulty: 'de', priority: 'trung_binh' });
-    await make({ title: 'Rà soát thiết chế văn hoá thôn, ấp', assignee: cvs[3], creator: pp, assigned: -1, deadline: 7, status: STATUS.GIAO, difficulty: 'de', priority: 'thap' });
+    await make({ title: 'Báo cáo tình hình văn hoá - xã hội tháng', assignee: cvs[0], assigned: -12, deadline: -5, status: STATUS.HOAN_THANH, completed: -6, level: 'N2', priority: 'cao' });
+    await make({ title: 'Tổng hợp danh sách hộ nghèo, cận nghèo', assignee: cvs[0], assigned: -10, deadline: -3, status: STATUS.HOAN_THANH, completed: -1, level: 'N3', priority: 'cao', returns: 1 });
+    await make({ title: 'Kế hoạch tổ chức Ngày hội Đại đoàn kết', assignee: cvs[1], assigned: -8, deadline: 3, status: STATUS.DANG_LAM, level: 'N3', priority: 'trung_binh' });
+    await make({ title: 'Trả lời đơn kiến nghị của công dân', assignee: cvs[1], assigned: -6, deadline: -1, status: STATUS.DANG_LAM, level: 'N2', priority: 'khan' });
+    await make({ title: 'Cập nhật dữ liệu bảo trợ xã hội', assignee: cvs[2], creator: pp, assigned: -4, deadline: 1, status: STATUS.NOP, level: 'N1', priority: 'trung_binh' });
+    await make({ title: 'Rà soát thiết chế văn hoá thôn, ấp', assignee: cvs[3], creator: pp, assigned: -1, deadline: 7, status: STATUS.GIAO, level: 'N1', priority: 'thap' });
     console.log('Đã tạo 6 công việc mẫu.');
   }
   console.log(`Tài khoản mẫu (mật khẩu ${PASS}): truongphong, phophong, chuyenvien1..4`);

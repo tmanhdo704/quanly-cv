@@ -150,6 +150,7 @@ const catalogItemSchema = new Schema(
     },
     // Thứ tự hiển thị: mục từ file giữ thứ tự dòng Excel; mục thêm mới xếp cuối lĩnh vực.
     order: { type: Number, default: 0 },
+    // Ghép với khung KPI: mã công việc (Mẫu số 01) và vị trí việc làm phụ trách. Gợi ý tự động cho tới khi lãnh đạo xác nhận.
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
@@ -168,3 +169,31 @@ const settingSchema = new Schema(
   { timestamps: true },
 );
 export const Setting = mongoose.model('Setting', settingSchema);
+
+// Khung vị trí việc làm theo Bộ tiêu chí KPI (chỉ để tham khảo, không dùng khi chấm điểm).
+const positionSchema = new Schema(
+  {
+    code: { type: String, required: true, unique: true }, // UBNDLD38
+    name: { type: String, required: true },
+    short: { type: String, default: '' },
+    group: { type: String, enum: ['lanh_dao', 'chuyen_vien'], required: true },
+    // Dựng tạm từ mẫu chung vì chưa có file gốc của vị trí.
+    templated: { type: Boolean, default: false },
+    note: String,
+    axes: [
+      new Schema(
+        { no: Number, name: String, prefix: String, range: String, maxPoints: Number },
+        { _id: false },
+      ),
+    ],
+    jobs: [
+      new Schema(
+        { code: String, axis: Number, name: String, output: String, unit: String, frequency: String, level: String },
+        { _id: false },
+      ),
+    ],
+  },
+  { timestamps: true },
+);
+export const Position = mongoose.model('Position', positionSchema);
+

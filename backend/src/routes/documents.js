@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { DIFFICULTY_VALUES, PRIORITY_VALUES } from '../constants.js';
+import { LEVELS, PRIORITY_VALUES } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
 import { Document, StoredFile } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { canViewDocument, documentProgress, withProgress } from '../services/documents.js';
-import { isLeader } from '../services/permissions.js';
+import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
 import { badRequest, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
 import { commitTask, prepareTask, serializeTask } from './tasks.js';
@@ -17,7 +17,7 @@ import { commitTask, prepareTask, serializeTask } from './tasks.js';
 const router = Router();
 
 const requireLeader = (req, _res, next) => {
-  if (!isLeader(req.user)) throw forbidden('Chỉ trưởng phòng hoặc phó phòng được thực hiện.');
+  if (!can(req.user, 'nhap_van_ban')) throw forbidden('Nhóm quyền của bạn chưa được bật chức năng nhập văn bản đến.');
   next();
 };
 
@@ -51,7 +51,7 @@ const taskItem = z.object({
   assignee: objectId,
   deadline: emptyToUndef(dayEnd),
   priority: z.enum(PRIORITY_VALUES).optional(),
-  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+  level: z.enum(LEVELS).optional(),
 });
 
 /** Dựng và kiểm tra cả loạt công việc trước, chỉ lưu khi tất cả hợp lệ. */
@@ -77,7 +77,7 @@ router.get('/', async (req, res) => {
     req.query,
   );
   const filter = {};
-  if (!isLeader(req.user)) {
+  if (!can(req.user, 'nhap_van_ban') && !can(req.user, 'xem_toan_phong')) {
     filter._id = { $in: await Task.distinct('document', { assignee: req.user._id, document: { $ne: null } }) };
   }
   if (q.q) {
@@ -129,14 +129,14 @@ router.get('/:id', async (req, res) => {
   await doc.populate([{ path: 'files' }, { path: 'createdBy', select: 'name' }]);
   const now = new Date();
   const tasks = await Task.find({ document: doc._id })
-    .select('title status priority difficulty deadline assignee createdBy declineReason completedAt')
+    .select('title status priority level deadline assignee createdBy declineReason completedAt')
     .populate('assignee', 'name')
     .sort({ deadline: 1, createdAt: 1 });
   const progress = await documentProgress([doc._id], now);
   res.json({
     document: withProgress(doc, progress, now),
     tasks: tasks.map((t) => ({ ...serializeTask(t, now), mine: sameId(t.assignee, req.user._id) })),
-    permissions: { canManage: isLeader(req.user) },
+    permissions: { canManage: can(req.user, 'nhap_van_ban') },
   });
 });
 
@@ -161,7 +161,7 @@ router.post('/:id/tasks', requireLeader, async (req, res) => {
 // ───────────────────────── File văn bản ─────────────────────────
 
 const loadForUpload = async (req, _res, next) => {
-  if (!isLeader(req.user)) throw forbidden('Chỉ trưởng phòng hoặc phó phòng được thực hiện.');
+  if (!can(req.user, 'nhap_van_ban')) throw forbidden('Nhóm quyền của bạn chưa được bật chức năng nhập văn bản đến.');
   req.doc = await loadDocument(req);
   next();
 };

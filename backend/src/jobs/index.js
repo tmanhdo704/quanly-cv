@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { periodRange, previousPeriodValue } from '../services/kpi.js';
 import { closePeriod } from '../services/kpiStore.js';
 import { notify } from '../services/notify.js';
+import { usersWithPerm } from '../services/permissions.js';
 import { formatDateVN, VN_OFFSET_MS, vnDateKey } from '../utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +48,7 @@ export async function runDailyJob(now = new Date()) {
 
   let overdueAlerts = 0;
   if (overdue.length) {
-    const truongPhong = await User.find({ role: ROLES.TRUONG_PHONG, active: true }).select('_id');
+    const truongPhong = await usersWithPerm('phe_duyet');
     for (const task of overdue) {
       overdueAlerts += await notify({
         users: [task.assignee?._id, task.createdBy, ...truongPhong.map((u) => u._id)],

@@ -5,7 +5,8 @@ import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import {
-  DIFFICULTY_LABELS,
+  LEVEL_LABELS,
+  levelOf,
   EXTENSION_LABELS,
   formatDate,
   formatDateTime,
@@ -15,8 +16,11 @@ import {
   todayInput,
 } from '../labels.js';
 import { DeclineModal, RequestModal } from '../components/TaskActions.jsx';
+import { QuantityField, ScoreSelect } from '../components/KpiFields.jsx';
+import { num, SCORE_NAMES, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
+import { IconAccept, IconAttach, IconBack, IconCheck, IconNext } from '../components/icons.jsx';
 
 export default function TaskDetail() {
   const { id } = useParams();
@@ -31,7 +35,7 @@ export default function TaskDetail() {
   if (detail.loading && !detail.data) return <Loading />;
   if (detail.error) return <ErrorBox error={detail.error} />;
 
-  const { task, submissions, extensions, permissions: p } = detail.data;
+  const { task, submissions, extensions, coordination = [], scoring, permissions: p } = detail.data;
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -40,8 +44,9 @@ export default function TaskDetail() {
   return (
     <div className="detail">
       <p>
-        <Link to="/viec" className="muted">
-          ← Quay lại danh sách công việc
+        <Link to="/viec" className="back-link">
+          <IconBack size={16} />
+          Danh sách công việc
         </Link>
       </p>
       {location.state?.flash && <div className="alert alert-error">{location.state.flash}</div>}
@@ -80,15 +85,17 @@ export default function TaskDetail() {
             </dd>
           </div>
           <div>
-            <dt>Mức độ ưu tiên · Độ khó</dt>
+            <dt>Ưu tiên · Mức độ</dt>
             <dd>
-              {PRIORITY_LABELS[task.priority]} · {DIFFICULTY_LABELS[task.difficulty]}
+              {PRIORITY_LABELS[task.priority]} · {levelOf(task)}
+              {task.selfReported && <div className="muted small">Việc tự ghi nhận</div>}
             </dd>
           </div>
           <div>
             <dt>Ngày giao việc</dt>
             <dd>{formatDateTime(task.assignedAt)}</dd>
           </div>
+          <KpiMeta task={task} />
           {task.status === 'hoan_thanh' && (
             <div>
               <dt>Hoàn thành</dt>
@@ -108,6 +115,17 @@ export default function TaskDetail() {
           <div className="alert alert-error">
             <strong>{task.assignee?.name} từ chối tiếp nhận:</strong> {task.declineReason}
             {p.canAssign && <div className="small">Bấm "Sửa thông tin" để đổi người thực hiện hoặc hạn xử lý, sau đó bấm "Giao lại"; hoặc huỷ công việc.</div>}
+          </div>
+        )}
+        {coordination.length > 0 && (
+          <div className="catalog-source">
+            <strong>{task.role === 'phoi_hop' ? 'Việc chủ trì' : 'Người phối hợp'}</strong>
+            {coordination.map((c) => (
+              <div key={c.id} className="small">
+                <Link to={`/viec/${c.id}`}>{c.assignee?.name ?? '—'}</Link> · {TASK_ROLE_LABELS[c.role]} {c.share}% ·{' '}
+                {STATUS_LABELS[c.status]}
+              </div>
+            ))}
           </div>
         )}
         {task.description && <div className="prose">{task.description}</div>}
@@ -139,7 +157,15 @@ export default function TaskDetail() {
         <h2>Kết quả thực hiện</h2>
         {submissions.length ? (
           submissions.map((s, i) => (
-            <Submission key={s.id} s={s} canReview={p.canReview && i === 0 && !s.review?.result} onDone={reload} index={submissions.length - i} />
+            <Submission
+              key={s.id}
+              s={s}
+              task={task}
+              scoring={scoring}
+              canReview={p.canReview && i === 0 && !s.review?.result}
+              onDone={reload}
+              index={submissions.length - i}
+            />
           ))
         ) : (
           <Empty>Chưa có báo cáo kết quả.</Empty>
@@ -176,7 +202,7 @@ function NextStep({ task, p, extensions }) {
     title = 'Đồng chí được giao công việc này';
     body = (
       <>
-        Bấm <B>✓ Tiếp nhận</B> để nhận việc. Nếu không thuộc phạm vi phụ trách, bấm <B>Từ chối tiếp nhận</B> và ghi lý do. Cần hỏi thêm hoặc xin thêm thời gian thì bấm <B>Gửi đề nghị</B>.
+        Bấm <B>Tiếp nhận</B> để nhận việc. Nếu không thuộc phạm vi phụ trách, bấm <B>Từ chối tiếp nhận</B> và ghi lý do. Cần hỏi thêm hoặc xin thêm thời gian thì bấm <B>Gửi đề nghị</B>.
       </>
     );
   } else if (p.canStart) {
@@ -213,7 +239,7 @@ function NextStep({ task, p, extensions }) {
     title = `${assignee} đã báo cáo kết quả`;
     body = (
       <>
-        Xem nội dung và văn bản ở mục <strong>Kết quả thực hiện</strong>, rồi bấm <B>✓ Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B> (ghi rõ ý kiến).
+        Xem nội dung và văn bản ở mục <strong>Kết quả thực hiện</strong>, rồi bấm <B>Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B> (ghi rõ ý kiến).
       </>
     );
   } else if (p.canAssign && task.status === 'tu_choi') {
@@ -234,7 +260,7 @@ function NextStep({ task, p, extensions }) {
     title = 'Có đề nghị gia hạn chờ ý kiến';
     body = (
       <>
-        Xem lý do ở mục <strong>Đề nghị gia hạn</strong> cuối trang, rồi bấm <B>✓ Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B>
+        Xem lý do ở mục <strong>Đề nghị gia hạn</strong> cuối trang, rồi bấm <B>Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B>
       </>
     );
   } else if (task.status === 'giao') {
@@ -257,11 +283,11 @@ function NextStep({ task, p, extensions }) {
   }
   return (
     <div className="next-step" role="note">
-      <span className="step-icon" aria-hidden="true">
-        →
+      <span className="step-icon">
+        <IconNext size={16} />
       </span>
       <div>
-        <strong>{title}</strong>
+        <strong className="step-title">{title}</strong>
         <span>{body}</span>
       </div>
     </div>
@@ -296,7 +322,8 @@ function SourceFiles({ task, canAttach, onChange }) {
       <FileList files={task.sourceFiles} onRemove={canAttach ? remove : undefined} />
       {canAttach && (
         <label className="btn btn-small">
-          {busy ? 'Đang tải lên…' : '+ Đính kèm văn bản gốc'}
+          <IconAttach size={16} />
+          {busy ? 'Đang tải lên…' : 'Đính kèm văn bản gốc'}
           <input type="file" multiple hidden onChange={upload} disabled={busy} />
         </label>
       )}
@@ -313,7 +340,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline;
+  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline || p.canClassify;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -321,7 +348,8 @@ function Actions({ task, p, onChange }) {
       <div className="row">
         {p.canAccept && (
           <button className="btn btn-primary" disabled={busy} onClick={() => act('accept')}>
-            ✓ Tiếp nhận
+            <IconAccept size={16} />
+            Tiếp nhận
           </button>
         )}
         {p.canDecline && (
@@ -349,6 +377,12 @@ function Actions({ task, p, onChange }) {
             Sửa thông tin
           </button>
         )}
+        {/* Việc còn sửa được thì số lượng, tỷ trọng nằm luôn trong "Sửa thông tin"; việc đã kết thúc chỉ sửa phần KPI. */}
+        {p.canClassify && !p.canEdit && (
+          <button className="btn" onClick={() => setModal('classify')}>
+            Sửa thông tin KPI
+          </button>
+        )}
         {p.canCancel && (
           <button className="btn btn-danger-outline" onClick={() => setModal('cancel')}>
             Huỷ công việc
@@ -356,6 +390,7 @@ function Actions({ task, p, onChange }) {
         )}
       </div>
       {modal === 'edit' && <EditModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
+      {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'decline' && <DeclineModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
       {modal === 'request' && (
@@ -367,25 +402,28 @@ function Actions({ task, p, onChange }) {
 
 function EditModal({ task, onClose, onSaved }) {
   const early = ['tao', 'giao', 'tu_choi'].includes(task.status);
+  const canEditDeadline = early || task.selfReported;
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({
     title: task.title,
     description: task.description ?? '',
     priority: task.priority,
-    difficulty: task.difficulty,
+    level: levelOf(task),
     deadline: toDateInput(task.deadline),
     assignee: task.assignee?.id ?? '',
+    quantity: task.quantity ?? 1,
+    share: task.share ?? 100,
   });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = (e) => {
     e.preventDefault();
-    const body = { title: form.title, description: form.description, priority: form.priority, difficulty: form.difficulty };
-    if (early) {
-      if (form.deadline !== toDateInput(task.deadline)) body.deadline = form.deadline;
-      if (form.assignee !== (task.assignee?.id ?? '')) body.assignee = form.assignee || null;
-    }
+    const body = { title: form.title, description: form.description, priority: form.priority, level: form.level };
+    if (Number(form.quantity) !== (task.quantity ?? 1)) body.quantity = Number(form.quantity);
+    if (Number(form.share) !== (task.share ?? 100)) body.share = Number(form.share);
+    if (canEditDeadline && form.deadline !== toDateInput(task.deadline)) body.deadline = form.deadline;
+    if (early && form.assignee !== (task.assignee?.id ?? '')) body.assignee = form.assignee || null;
     run(async () => {
       await api.patch(`/tasks/${task.id}`, body);
       onSaved();
@@ -417,14 +455,20 @@ function EditModal({ task, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Độ khó">
-            <select value={form.difficulty} onChange={set('difficulty')}>
-              {Object.entries(DIFFICULTY_LABELS).map(([v, l]) => (
+          <Field label="Mức độ phức tạp">
+            <select value={form.level} onChange={set('level')}>
+              {Object.entries(LEVEL_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
                 </option>
               ))}
             </select>
+          </Field>
+          <Field label="Số lượng giao" hint="Số hồ sơ, văn bản, sản phẩm.">
+            <input type="number" min="0.1" max="1000" step="0.1" value={form.quantity} onChange={set('quantity')} required />
+          </Field>
+          <Field label="Tỷ trọng (%)" hint={task.coordinationOf || task.role === 'chu_tri' ? 'Chủ trì và người phối hợp cộng lại không quá 100%.' : undefined}>
+            <input type="number" min="1" max="100" value={form.share} onChange={set('share')} required />
           </Field>
           {early ? (
             <>
@@ -442,8 +486,104 @@ function EditModal({ task, onClose, onSaved }) {
                 </select>
               </Field>
             </>
+          ) : task.selfReported ? (
+            <Field label="Hạn xử lý" hint="Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).">
+              <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
+            </Field>
           ) : (
             <p className="muted small span-2">Người thực hiện đã tiếp nhận: muốn đổi hạn phải qua đề nghị gia hạn; không đổi người thực hiện được nữa.</p>
+          )}
+        </div>
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy}>
+            Lưu
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Thông tin chấm KPI của công việc: khối lượng, điểm B/C/D (khi đã duyệt). */
+function KpiMeta({ task }) {
+  return (
+    <>
+      <div>
+        <dt>Khối lượng</dt>
+        <dd>
+          {num(task.quantity ?? 1)} sản phẩm · {TASK_ROLE_LABELS[task.role ?? 'chu_tri']} {task.share ?? 100}%
+          {task.status === 'hoan_thanh' && task.quantityDone != null && (
+            <div className="muted small">Hoàn thành: {num(task.quantityDone)}</div>
+          )}
+        </dd>
+      </div>
+      {task.status === 'hoan_thanh' && task.scores && (
+        <div>
+          <dt>Điểm khi phê duyệt</dt>
+          <dd>
+            D = {task.scores.d ?? 100}
+            {task.scores.b != null && ` · B = ${task.scores.b}`}
+            {task.scores.c != null && ` · C = ${task.scores.c}`}
+            {task.scores.note && <div className="muted small">Điều chỉnh: {task.scores.note}</div>}
+            {task.scores.b == null && task.scores.c == null && <div className="muted small">B, C tự tính theo số lần trả lại và số ngày chậm.</div>}
+          </dd>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Lãnh đạo sửa thông tin chấm KPI: số lượng, tỷ trọng, mức độ; cả khi việc đã hoàn thành (kỳ chưa chốt). */
+function ClassifyModal({ task, onClose, onSaved }) {
+  const done = task.status === 'hoan_thanh';
+  const [form, setForm] = useState({
+    quantity: task.quantity ?? 1,
+    quantityDone: task.quantityDone ?? task.quantity ?? 1,
+    share: task.share ?? 100,
+    level: levelOf(task),
+  });
+  const { busy, error, run } = useAction();
+  const setValue = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    const body = {
+      quantity: Number(form.quantity),
+      share: Number(form.share),
+      level: form.level,
+      ...(done ? { quantityDone: Number(form.quantityDone) } : {}),
+    };
+    run(async () => {
+      await api.patch(`/tasks/${task.id}`, body);
+      onSaved();
+      onClose();
+    });
+  };
+  return (
+    <Modal title="Thông tin chấm KPI" onClose={onClose}>
+      <form onSubmit={submit}>
+        <ErrorBox error={error} />
+        <p className="muted small">Kỳ KPI chứa hạn của việc này đã chốt thì không sửa được nữa.</p>
+        <QuantityField value={form.quantity} onChange={(v) => setValue('quantity', v)} />
+        <div className="grid-2">
+          <Field label="Mức độ phức tạp">
+            <select value={form.level} onChange={(e) => setValue('level', e.target.value)}>
+              {Object.entries(LEVEL_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Tỷ trọng trách nhiệm (%)" hint="Chủ trì 100%; người phối hợp theo phần được giao.">
+            <input type="number" min="1" max="100" value={form.share} onChange={(e) => setValue('share', e.target.value)} />
+          </Field>
+          {done && (
+            <Field label="Số lượng hoàn thành">
+              <input type="number" min="0" max={form.quantity} step="0.1" value={form.quantityDone} onChange={(e) => setValue('quantityDone', e.target.value)} />
+            </Field>
           )}
         </div>
         <div className="row">
@@ -527,14 +667,22 @@ function SubmitForm({ task, onDone }) {
   );
 }
 
-function Submission({ s, canReview, onDone, index }) {
+function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [comment, setComment] = useState('');
+  const qty = task.quantity ?? 1;
+  const [score, setScore] = useState({ quantityDone: qty, d: 100, adjust: false, b: scoring?.bAuto ?? 100, c: scoring?.cAuto ?? 100, note: '' });
   const { busy, error, run } = useAction();
   const review = (result) =>
     run(async () => {
-      await api.post(`/submissions/${s.id}/review`, { result, comment: comment.trim() || undefined });
+      const body = { result, comment: comment.trim() || undefined };
+      if (result === 'dat') {
+        Object.assign(body, { quantityDone: Number(score.quantityDone), d: score.d });
+        if (score.adjust) Object.assign(body, { b: score.b, c: score.c, scoreNote: score.note.trim() || undefined });
+      }
+      await api.post(`/submissions/${s.id}/review`, body);
       onDone();
     });
+  const adjusted = score.adjust && (score.b !== scoring?.bAuto || score.c !== scoring?.cAuto);
   const r = s.review;
   return (
     <div className="submission">
@@ -561,9 +709,54 @@ function Submission({ s, canReview, onDone, index }) {
           <Field label="Ý kiến của người duyệt" hint="Bắt buộc khi trả lại để chỉnh sửa.">
             <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
+          <fieldset className="fieldset">
+            <legend>Chấm điểm khi phê duyệt (Mẫu số 02)</legend>
+            <div className="score-grid">
+              <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}. Chỉ tính sản phẩm đạt yêu cầu.`}>
+                <input
+                  type="number"
+                  min="0"
+                  max={qty}
+                  step="0.1"
+                  value={score.quantityDone}
+                  onChange={(e) => setScore({ ...score, quantityDone: e.target.value })}
+                />
+              </Field>
+              <Field label={`D – ${SCORE_NAMES.D}`} hint="Lãnh đạo chấm.">
+                <ScoreSelect kind="D" value={score.d} onChange={(v) => setScore({ ...score, d: v })} />
+              </Field>
+              <div className="field">
+                <span className="field-label">B, C tự tính</span>
+                <span>
+                  B = <strong>{scoring?.bAuto}</strong> <span className="muted small">({scoring?.returns ?? 0} lần trả lại)</span>
+                </span>
+                <span>
+                  C = <strong>{scoring?.cAuto}</strong>{' '}
+                  <span className="muted small">({scoring?.lateDays ? `chậm ${scoring.lateDays} ngày` : 'đúng hạn'})</span>
+                </span>
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={score.adjust} onChange={(e) => setScore({ ...score, adjust: e.target.checked })} /> Điều chỉnh điểm B, C (ghi rõ lý do)
+            </label>
+            {score.adjust && (
+              <div className="score-grid">
+                <Field label={`B – ${SCORE_NAMES.B}`}>
+                  <ScoreSelect kind="B" value={score.b} autoValue={scoring?.bAuto} onChange={(v) => setScore({ ...score, b: v })} />
+                </Field>
+                <Field label={`C – ${SCORE_NAMES.C}`}>
+                  <ScoreSelect kind="C" value={score.c} autoValue={scoring?.cAuto} onChange={(v) => setScore({ ...score, c: v })} />
+                </Field>
+                <Field label="Lý do điều chỉnh *">
+                  <input value={score.note} onChange={(e) => setScore({ ...score, note: e.target.value })} maxLength={2000} />
+                </Field>
+              </div>
+            )}
+          </fieldset>
           <div className="row">
-            <button className="btn btn-primary" disabled={busy} onClick={() => review('dat')}>
-              ✓ Phê duyệt
+            <button className="btn btn-primary" disabled={busy || (adjusted && !score.note.trim())} onClick={() => review('dat')}>
+              <IconCheck size={16} />
+              Phê duyệt
             </button>
             <button className="btn btn-danger-outline" disabled={busy || !comment.trim()} onClick={() => review('tra_lai')}>
               Trả lại để chỉnh sửa
@@ -692,7 +885,8 @@ export function ExtensionItem({ e, canDecide, onChange, showTask }) {
           ) : (
             <div className="row">
               <button className="btn btn-primary btn-small" disabled={busy} onClick={() => decide(true)}>
-                ✓ Đồng ý gia hạn
+                <IconCheck size={16} />
+                Đồng ý gia hạn
               </button>
               <button className="btn btn-danger-outline btn-small" disabled={busy} onClick={() => setRejecting(true)}>
                 Không đồng ý…

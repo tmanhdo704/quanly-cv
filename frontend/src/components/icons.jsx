@@ -1,0 +1,70 @@
+// Một bộ biểu tượng duy nhất (Lucide, nét 1.75px) cho toàn app: không dùng emoji hay ký tự thay biểu tượng.
+// Biểu tượng đi kèm chữ nên được ẩn với trình đọc màn hình (aria-hidden).
+import {
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  BookOpen,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Download,
+  FileText,
+  Inbox,
+  KeyRound,
+  LayoutDashboard,
+  Library,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Paperclip,
+  Pencil,
+  Plus,
+  Send,
+  ShieldCheck,
+  TrendingUp,
+  UserCheck,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
+
+const wrap = (Icon) =>
+  function AppIcon({ size = 18, className = '', ...rest }) {
+    return <Icon size={size} strokeWidth={1.75} aria-hidden="true" focusable="false" className={`icon ${className}`} {...rest} />;
+  };
+
+export const IconAlert = wrap(AlertTriangle);
+export const IconChart = wrap(BarChart3);
+export const IconBell = wrap(Bell);
+export const IconGuide = wrap(BookOpen);
+export const IconExtension = wrap(CalendarClock);
+export const IconCheck = wrap(Check);
+export const IconDone = wrap(CheckCircle2);
+export const IconBack = wrap(ChevronLeft);
+export const IconNext = wrap(ChevronRight);
+export const IconTasks = wrap(ClipboardList);
+export const IconClock = wrap(Clock);
+export const IconDownload = wrap(Download);
+export const IconDocument = wrap(FileText);
+export const IconInbox = wrap(Inbox);
+export const IconKey = wrap(KeyRound);
+export const IconHome = wrap(LayoutDashboard);
+export const IconCatalog = wrap(Library);
+export const IconLogout = wrap(LogOut);
+export const IconMenu = wrap(Menu);
+export const IconMessage = wrap(MessageSquare);
+export const IconAttach = wrap(Paperclip);
+export const IconPlus = wrap(Plus);
+export const IconStats = wrap(TrendingUp);
+export const IconEdit = wrap(Pencil);
+export const IconSend = wrap(Send);
+export const IconShield = wrap(ShieldCheck);
+export const IconAccept = wrap(UserCheck);
+export const IconUsers = wrap(Users);
+export const IconClose = wrap(X);
+export const IconReject = wrap(XCircle);

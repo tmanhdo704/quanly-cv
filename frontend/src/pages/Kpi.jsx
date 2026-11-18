@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
-import { decimal, DIFFICULTY_LABELS, formatDate, formatDateTime, percent, ROLE_LABELS } from '../labels.js';
+import { decimal, formatDate, formatDateTime, LEVEL_LABELS, LEVELS, num, percent, TASK_ROLE_LABELS } from '../labels.js';
 
 function currentValue(type) {
   const vn = new Date(Date.now() + 7 * 3600000);
@@ -15,7 +15,7 @@ function currentValue(type) {
 }
 
 // Dùng ô chọn thay cho <input type="month"> vì Safari trên máy tính không hỗ trợ kiểu đó.
-function PeriodPicker({ type, value, onChange }) {
+function PeriodPicker({ type, value, onChange, quarterOnly = false }) {
   const year = Number(value.slice(0, 4));
   const thisYear = Number(currentValue('year'));
   const years = [];
@@ -24,11 +24,13 @@ function PeriodPicker({ type, value, onChange }) {
 
   return (
     <div className="filters period-picker">
-      <select value={type} onChange={(e) => onChange(e.target.value, currentValue(e.target.value))} aria-label="Loại kỳ">
-        <option value="month">Theo tháng</option>
-        <option value="quarter">Theo quý</option>
-        <option value="year">Theo năm</option>
-      </select>
+      {!quarterOnly && (
+        <select value={type} onChange={(e) => onChange(e.target.value, currentValue(e.target.value))} aria-label="Loại kỳ">
+          <option value="quarter">Theo quý (kỳ đánh giá)</option>
+          <option value="month">Theo tháng</option>
+          <option value="year">Theo năm</option>
+        </select>
+      )}
       {type === 'month' && (
         <select value={value.slice(5)} onChange={(e) => onChange(type, `${year}-${e.target.value}`)} aria-label="Tháng">
           {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((m) => (
@@ -59,22 +61,40 @@ function PeriodPicker({ type, value, onChange }) {
 }
 
 function downloadCsv(kpi) {
-  const head = ['Họ tên', 'Vai trò', 'Số việc', 'Tổng trọng số', 'Đúng hạn', 'Trễ hạn', 'Quá hạn', 'Chưa đến hạn', 'Tỷ lệ đúng hạn (%)', 'Số lần trả lại', 'Thời gian xử lý TB (ngày)'];
+  const head = [
+    'Họ tên',
+    'Nhóm',
+    'Số việc được tính',
+    'KL giao',
+    'KL hoàn thành',
+    'A – Khối lượng',
+    'B – Chất lượng',
+    'C – Tiến độ',
+    'D – Trách nhiệm',
+    'KPI',
+    'Điểm (/70)',
+    ...LEVELS.map((lv) => `Số việc ${lv}`),
+    'Tỷ lệ đúng hạn (%)',
+    'Số lần trả lại',
+  ];
   const rows = kpi.rows.map((r) => [
     r.name,
-    ROLE_LABELS[r.role] ?? r.role,
-    r.total,
-    r.totalWeight,
-    r.onTime,
-    r.late,
-    r.overdue,
-    r.pending,
+    r.role === 'lanh_dao' ? 'Lãnh đạo (tạm tính)' : 'Chuyên viên',
+    r.counted ?? '',
+    r.klGiao ?? '',
+    r.klHT ?? '',
+    r.A ?? '',
+    r.B ?? '',
+    r.C ?? '',
+    r.D ?? '',
+    r.kpi ?? '',
+    r.officialPoints ?? '',
+    ...LEVELS.map((lv) => r.byLevel?.[lv] ?? 0),
     r.onTimeRate == null ? '' : (r.onTimeRate * 100).toFixed(1),
     r.returns,
-    r.avgProcessingDays ?? '',
   ]);
   const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = '﻿' + [head, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+  const csv = '\ufeff' + [head, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `KPI_${kpi.period.key}.csv`;
@@ -83,9 +103,24 @@ function downloadCsv(kpi) {
 }
 
 export default function Kpi() {
-  const { user, isTP } = useAuth();
+  return (
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>Đánh giá kết quả thực hiện nhiệm vụ (KPI)</h1>
+          <p className="muted small">70 điểm kết quả nhiệm vụ, chấm theo khối lượng (A), chất lượng (B), tiến độ (C), trách nhiệm (D). Kỳ đánh giá là quý.</p>
+        </div>
+      </div>
+      <Scores />
+    </div>
+  );
+}
+
+function Scores() {
+  const { user, can } = useAuth();
+  const isTP = can('chot_kpi');
   const [params, setParams] = useSearchParams();
-  const type = params.get('period') || 'month';
+  const type = params.get('period') || 'quarter';
   const value = params.get('value') || currentValue(type);
   const [selected, setSelected] = useState(params.get('user') || null);
 
@@ -93,14 +128,21 @@ export default function Kpi() {
   const formula = useApi(() => api.get('/kpi/formula'), []);
   const { busy, error, run } = useAction();
 
-  // Chuyên viên chỉ có một dòng: mở sẵn chi tiết của chính mình.
   const rows = kpi.data?.rows ?? [];
   useEffect(() => {
     if (!selected && rows.length === 1) setSelected(rows[0].userId);
   }, [rows, selected]);
 
-  const change = (t, v) => setParams({ period: t, value: v }, { replace: true });
+  const change = (t, v) => {
+    const next = new URLSearchParams(params);
+    next.set('period', t);
+    next.set('value', v);
+    setParams(next, { replace: true });
+  };
   const periodEnded = kpi.data && new Date(kpi.data.period.end) <= new Date();
+  const legacy = kpi.data && rows.length > 0 && !('A' in rows[0]);
+  const staffRows = rows.filter((r) => r.role !== 'lanh_dao');
+  const leaderRows = rows.filter((r) => r.role === 'lanh_dao');
 
   const close = () =>
     window.confirm(`Chốt KPI ${kpi.data.period.label}? Sau khi chốt, số liệu kỳ này được lưu cố định.`) &&
@@ -116,12 +158,8 @@ export default function Kpi() {
     });
 
   return (
-    <div>
-      <div className="page-head">
-        <h1>Đánh giá kết quả thực hiện nhiệm vụ (KPI)</h1>
-        <PeriodPicker type={type} value={value} onChange={change} />
-      </div>
-
+    <>
+      <PeriodPicker type={type} value={value} onChange={change} />
       <ErrorBox error={kpi.error || error} />
       {kpi.loading && !kpi.data ? (
         <Loading />
@@ -136,64 +174,31 @@ export default function Kpi() {
                   {kpi.data.closedBy ? ` · ${kpi.data.closedBy}` : ''}
                 </span>
               ) : (
-                <span className="badge status-giao">Số liệu tính trực tiếp, chưa chốt</span>
+                <span className="badge status-giao">Số liệu tạm tính, chưa chốt</span>
               )}
             </div>
-            <p className="muted small">
-              Trọng số: Dễ {kpi.data.weights.de} · Trung bình {kpi.data.weights.trung_binh} · Khó {kpi.data.weights.kho}. Bấm vào một dòng để xem từng công việc tạo nên số liệu.
-            </p>
-            {rows.length ? (
-              <div className="table-wrap">
-                <table className="kpi-table">
-                  <thead>
-                    <tr>
-                      <th>Họ tên</th>
-                      <th title="Số công việc / tổng trọng số">Khối lượng</th>
-                      <th>Đúng hạn</th>
-                      <th>Trễ hạn</th>
-                      <th>Quá hạn</th>
-                      <th>Chưa đến hạn</th>
-                      <th>Tỷ lệ hoàn thành đúng hạn</th>
-                      <th>Lần trả lại</th>
-                      <th title="Từ lúc giao việc đến lúc báo cáo kết quả được phê duyệt">Thời gian xử lý TB (ngày)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.userId} className={selected === r.userId ? 'selected' : ''} onClick={() => setSelected(r.userId)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(r.userId)}>
-                        <td>
-                          <strong>{r.name}</strong>
-                          {r.userId === user.id && <span className="muted small"> (tôi)</span>}
-                        </td>
-                        <td>
-                          {r.total} <span className="muted small">/ {decimal(r.totalWeight)}</span>
-                        </td>
-                        <td>{r.onTime}</td>
-                        <td className={r.late ? 'warn' : ''}>{r.late}</td>
-                        <td className={r.overdue ? 'danger' : ''}>{r.overdue}</td>
-                        <td className="muted">{r.pending}</td>
-                        <td>
-                          <strong>{percent(r.onTimeRate)}</strong>
-                          {r.onTimeRate != null && (
-                            <span className="meter" aria-hidden="true">
-                              <span style={{ width: `${r.onTimeRate * 100}%` }} />
-                            </span>
-                          )}
-                        </td>
-                        <td>{r.returns}</td>
-                        <td>{decimal(r.avgProcessingDays)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {legacy ? (
+              <div className="alert alert-info">Kỳ này được chốt theo cách tính cũ. Mở lại kỳ rồi chốt lại để có bảng điểm mới.</div>
+            ) : staffRows.length || leaderRows.length ? (
+              <>
+                {staffRows.length > 0 && <ScoreTable rows={staffRows} selected={selected} onSelect={setSelected} me={user.id} />}
+                {leaderRows.length > 0 && (
+                  <>
+                    <h3 className="subhead">
+                      Lãnh đạo <span className="badge status-giao">tạm tính</span>
+                    </h3>
+                    <p className="muted small">Chấm theo các việc được giao; chưa có cách tính chuẩn cho lãnh đạo nên không xếp chung với chuyên viên.</p>
+                    <ScoreTable rows={leaderRows} selected={selected} onSelect={setSelected} me={user.id} />
+                  </>
+                )}
+              </>
             ) : (
               <Empty>Không có dữ liệu.</Empty>
             )}
             <div className="row">
               {rows.length > 0 && (
                 <button className="btn" onClick={() => downloadCsv(kpi.data)}>
-                  Tải CSV (mở bằng Excel)
+                  Tải bảng tổng hợp (CSV)
                 </button>
               )}
               {isTP && !kpi.data.closed && periodEnded && (
@@ -209,59 +214,179 @@ export default function Kpi() {
             </div>
           </div>
 
-          {selected && <UserDetail userId={selected} type={type} value={value} key={`${selected}-${type}-${value}-${kpi.data.closed}`} />}
+          {selected && !legacy && <UserDetail userId={selected} type={type} value={value} key={`${selected}-${type}-${value}-${kpi.data.closed}`} />}
         </>
       ) : null}
 
       <Formula state={formula} canEdit={isTP} onSaved={() => (formula.reload(), kpi.reload())} />
+    </>
+  );
+}
+
+/** Bảng điểm một nhóm (chuyên viên hoặc lãnh đạo). Màn hình hẹp chỉ giữ Họ tên, KPI, Điểm. */
+function ScoreTable({ rows, selected, onSelect, me }) {
+  return (
+    <div className="table-wrap">
+      <table className="kpi-table score-table">
+        <thead>
+          <tr>
+            <th>Họ tên</th>
+            <th className="num col-detail" title="Khối lượng hoàn thành ÷ khối lượng giao">
+              A
+            </th>
+            <th className="num col-detail" title="Chất lượng">
+              B
+            </th>
+            <th className="num col-detail" title="Tiến độ">
+              C
+            </th>
+            <th className="num col-detail" title="Trách nhiệm">
+              D
+            </th>
+            <th className="num">KPI</th>
+            <th className="num">Điểm</th>
+            <th className="num col-detail" title="Chỉ tiêu phụ để tham khảo">
+              Đúng hạn
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={r.userId}
+              className={selected === r.userId ? 'selected' : ''}
+              onClick={() => onSelect(r.userId)}
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && onSelect(r.userId)}
+            >
+              <td>
+                <strong>{r.name}</strong>
+                {r.userId === me && <span className="muted small"> (tôi)</span>}
+                <div className="muted small">{r.counted ? `${r.counted} việc · KL ${num(r.klHT)}/${num(r.klGiao)}` : 'Chưa có việc được tính'}</div>
+              </td>
+              <td className="num col-detail">{num(r.A, 1)}</td>
+              <td className="num col-detail">{num(r.B, 1)}</td>
+              <td className="num col-detail">{num(r.C, 1)}</td>
+              <td className="num col-detail">{num(r.D, 1)}</td>
+              <td className="num">{num(r.kpi, 1)}</td>
+              <td className="num">
+                {r.counted ? (
+                  <>
+                    <span className="kpi-total">{num(r.officialPoints)}</span>
+                    <small className="muted">/70</small>
+                  </>
+                ) : (
+                  <span className="muted small">chưa có việc</span>
+                )}
+              </td>
+              <td className="num muted col-detail">{percent(r.onTimeRate)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
 function UserDetail({ userId, type, value }) {
   const d = useApi(() => api.get(`/kpi/users/${userId}${qs({ period: type, value })}`), [userId, type, value]);
+  const [showAll, setShowAll] = useState(false);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   const { row, tasks } = d.data;
+  const counted = tasks.filter((t) => t.counted);
+  const list = showAll ? tasks : counted;
   return (
     <section className="card">
-      <h2>Chi tiết: {row.name}</h2>
+      <div className="row-between">
+        <h2>{row.name}</h2>
+        <a className="btn" href={`/api/kpi/users/${userId}/export${qs({ period: type, value })}`}>
+          Tải Excel
+        </a>
+      </div>
+      <div className="score-summary">
+        {[
+          ['A', 'Khối lượng', row.A],
+          ['B', 'Chất lượng', row.B],
+          ['C', 'Tiến độ', row.C],
+          ['D', 'Trách nhiệm', row.D],
+          ['KPI', 'Trung bình', row.kpi],
+        ].map(([k, l, v]) => (
+          <div key={k}>
+            <span className="muted small">
+              {k} · {l}
+            </span>
+            <strong>{num(v, 1)}</strong>
+          </div>
+        ))}
+        <div>
+          <span className="muted small">Điểm nhiệm vụ</span>
+          <strong>
+            {num(row.officialPoints)}
+            <small className="muted">/70</small>
+          </strong>
+        </div>
+      </div>
       <p className="muted small">
-        Tỷ lệ đúng hạn = {decimal(row.onTimeWeight)} (trọng số việc đúng hạn) ÷ {decimal(row.evaluatedWeight)} (trọng số việc đã đến hạn hoặc đã xong) = <strong>{percent(row.onTimeRate)}</strong>
+        Khối lượng hoàn thành {num(row.klHT)} / khối lượng giao {num(row.klGiao)}.
       </p>
-      {tasks.length ? (
+
+      <div className="row-between">
+        <h3>Từng nhiệm vụ</h3>
+        <label className="check small">
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Hiện cả việc chưa đến hạn ({tasks.length - counted.length})
+        </label>
+      </div>
+      {list.length ? (
         <div className="table-wrap">
           <table className="kpi-table">
             <thead>
               <tr>
-                <th>Tên công việc</th>
-                <th>Độ khó (trọng số)</th>
-                <th>Hạn xử lý</th>
-                <th>Ngày báo cáo (bản được duyệt)</th>
+                <th className="col-task">Nhiệm vụ</th>
+                <th className="num">SL giao</th>
+                <th className="num" title="Hệ số mức độ">HS</th>
+                <th className="num">Tỷ trọng</th>
+                <th className="num">KL giao</th>
+                <th className="num">KL HT</th>
+                <th className="num">B</th>
+                <th className="num">C</th>
+                <th className="num">D</th>
                 <th>Kết quả</th>
-                <th>Lần trả lại</th>
-                <th>Thời gian xử lý (ngày)</th>
               </tr>
             </thead>
             <tbody>
-              {tasks.map((t) => (
-                <tr key={t.taskId}>
+              {list.map((t) => (
+                <tr key={t.taskId} className={t.counted ? '' : 'muted'}>
                   <td>
                     <Link to={`/viec/${t.taskId}`}>{t.title}</Link>
+                    <div className="muted small">
+                      Hạn {formatDate(t.deadline)}
+                      {t.extended && ` (gia hạn từ ${formatDate(t.originalDeadline)})`}
+                      {t.completedAt && ` · báo cáo ${formatDate(t.completedAt)}`}
+                      {t.role === 'phoi_hop' && ` · ${TASK_ROLE_LABELS.phoi_hop}`}
+                    </div>
                   </td>
-                  <td>
-                    {DIFFICULTY_LABELS[t.difficulty]} ({decimal(t.weight)})
+                  <td className="num">{num(t.quantity)}</td>
+                  <td className="num" title={LEVEL_LABELS[t.level]}>
+                    {decimal(t.weight)} <span className="muted small">{t.level}</span>
                   </td>
-                  <td>
-                    {formatDate(t.deadline)}
-                    {t.extended && <span className="muted small block">đã gia hạn từ {formatDate(t.originalDeadline)}</span>}
+                  <td className="num">{t.share}%</td>
+                  <td className="num">{num(t.klGiao, 3)}</td>
+                  <td className="num">{num(t.klHT, 3)}</td>
+                  <td className="num" title={t.returns ? `Trả lại ${t.returns} lần` : ''}>
+                    {t.b ?? '—'}
                   </td>
-                  <td>{formatDateTime(t.completedAt)}</td>
+                  <td className="num" title={t.lateDays ? `Chậm ${t.lateDays} ngày` : ''}>
+                    {t.c ?? '—'}
+                  </td>
+                  <td className="num" title={t.dDefault ? 'Chưa chấm, tạm tính 100' : ''}>
+                    {t.d ?? '—'}
+                    {t.dDefault && '*'}
+                  </td>
                   <td>
                     <span className={`badge outcome-${t.outcome}`}>{t.outcomeLabel}</span>
+                    {t.scoreNote && <div className="muted small">{t.scoreNote}</div>}
                   </td>
-                  <td>{t.returns}</td>
-                  <td>{decimal(t.processingDays)}</td>
                 </tr>
               ))}
             </tbody>
@@ -270,6 +395,9 @@ function UserDetail({ userId, type, value }) {
       ) : (
         <Empty>Không có công việc nào có hạn trong kỳ này.</Empty>
       )}
+      <p className="muted small">
+        * D chưa chấm, tạm tính 100.
+      </p>
     </section>
   );
 }
@@ -298,27 +426,25 @@ function Formula({ state, canEdit, onSaved }) {
           onSubmit={(e) => {
             e.preventDefault();
             run(async () => {
-              await api.put('/kpi/weights', {
-                de: Number(weights.de),
-                trung_binh: Number(weights.trung_binh),
-                kho: Number(weights.kho),
-              });
+              await api.put('/kpi/weights', Object.fromEntries(LEVELS.map((lv) => [lv, Number(weights[lv])])));
               onSaved();
             });
           }}
         >
-          <h3>Trọng số theo độ khó</h3>
-          <p className="muted small">Áp dụng cho các kỳ chưa chốt. Kỳ đã chốt giữ nguyên trọng số lúc chốt.</p>
+          <h3>Hệ số quy đổi theo mức độ phức tạp</h3>
+          <p className="muted small">
+            Mặc định theo bộ tiêu chí: N1 = 0,8; N2 = 1,0; N3 = 1,2; N4 = 1,5; N5 = 1,8. Áp dụng cho các kỳ chưa chốt; kỳ đã chốt giữ nguyên hệ số lúc chốt.
+          </p>
           <ErrorBox error={error} />
-          <div className="grid-3">
-            {['de', 'trung_binh', 'kho'].map((k) => (
-              <Field key={k} label={DIFFICULTY_LABELS[k]}>
-                <input type="number" step="0.5" min="0.5" max="10" value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} required />
+          <div className="grid-5">
+            {LEVELS.map((k) => (
+              <Field key={k} label={LEVEL_LABELS[k]}>
+                <input type="number" step="0.05" min="0.1" max="10" value={weights[k] ?? ''} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} required />
               </Field>
             ))}
           </div>
           <button className="btn btn-primary" disabled={busy}>
-            Lưu trọng số
+            Lưu hệ số
           </button>
         </form>
       )}

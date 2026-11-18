@@ -6,9 +6,10 @@ import { RespondButtons } from '../components/TaskActions.jsx';
 import { Empty, ErrorBox, Loading, StatusBadge, useApi } from '../components/ui.jsx';
 import {
   daysUntil,
-  DIFFICULTY_LABELS,
+  levelOf,
   formatDate,
   formatDateTime,
+  num,
   percent,
   PRIORITY_LABELS,
   ROLE_LABELS,
@@ -16,6 +17,7 @@ import {
 import { ExtensionItem } from './TaskDetail.jsx';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
+import { IconAlert, IconDocument, IconDone, IconExtension, IconInbox, IconNext, IconPlus, IconTasks } from '../components/icons.jsx';
 
 const todayLabel = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
@@ -25,13 +27,19 @@ const todayLabel = new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric',
 });
 
-const timeFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-function Stat({ label, value, to, tone, hint }) {
+export function Stat({ label, value, to, tone, hint, icon: Icon }) {
   const body = (
     <>
+      <span className="stat-top">
+        <span className="stat-label">{label}</span>
+        {Icon && (
+          <span className="stat-icon">
+            <Icon size={18} />
+          </span>
+        )}
+      </span>
       <span className="stat-value">{value}</span>
-      <span className="stat-label">{label}</span>
       {hint && <span className="stat-hint">{hint}</span>}
     </>
   );
@@ -95,7 +103,7 @@ function NewTaskCard({ t, canExtend, onChanged }) {
         ) : null}
       </div>
       <div className="muted small">
-        Người giao việc: {t.createdBy?.name} · {formatDateTime(t.assignedAt)} · Độ khó {DIFFICULTY_LABELS[t.difficulty].toLowerCase()}
+        Người giao việc: {t.createdBy?.name} · {formatDateTime(t.assignedAt)} · Mức {levelOf(t)}
         {t.catalog?.section ? ` · ${t.catalog.section}` : ''}
       </div>
       <div className="small">
@@ -135,7 +143,7 @@ function MyWork({ mine, reload, compactTitle }) {
         </Section>
       )}
 
-      <Section title="Đang thực hiện" count={mine.inProgress.length} action={<Link to="/viec" className="small">Xem tất cả →</Link>}>
+      <Section title="Đang thực hiện" count={mine.inProgress.length} action={<Link to="/viec" className="more-link">Xem tất cả <IconNext size={16} /></Link>}>
         {mine.inProgress.length ? (
           mine.inProgress.map((t) => (
             <TaskLine
@@ -169,8 +177,8 @@ function LeaderWork({ leader, reload }) {
         title="Văn bản đang xử lý"
         count={leader.documents.length}
         action={
-          <Link to="/van-ban" className="small">
-            Tất cả văn bản →
+          <Link to="/van-ban" className="more-link">
+            Tất cả văn bản <IconNext size={16} />
           </Link>
         }
       >
@@ -248,25 +256,25 @@ function LeaderWork({ leader, reload }) {
       </Section>
 
       {leader.overdue.length > 0 && (
-        <Section title="Công việc quá hạn" count={leader.overdue.length} tone="warn-section" action={<Link to="/viec?tab=qua-han" className="small">Xem tất cả →</Link>}>
+        <Section title="Công việc quá hạn" count={leader.overdue.length} tone="warn-section" action={<Link to="/viec?tab=qua-han" className="more-link">Xem tất cả <IconNext size={16} /></Link>}>
           {leader.overdue.slice(0, 8).map((t) => (
             <TaskLine key={t.id} t={t} />
           ))}
         </Section>
       )}
 
-      <Section title="Tình hình thực hiện theo người" action={<Link to="/kpi" className="small">Xem đánh giá KPI →</Link>}>
+      <Section title="Tình hình thực hiện theo người" action={<Link to="/kpi" className="more-link">Xem đánh giá KPI <IconNext size={16} /></Link>}>
         {leader.workload.length ? (
           <div className="table-wrap">
             <table className="kpi-table workload">
               <thead>
                 <tr>
                   <th>Họ tên</th>
-                  <th>Chờ tiếp nhận</th>
-                  <th>Đang thực hiện</th>
-                  <th>Chờ phê duyệt</th>
+                  <th>Chờ nhận</th>
+                  <th>Đang làm</th>
+                  <th>Chờ duyệt</th>
                   <th>Quá hạn</th>
-                  <th>Xong tháng này</th>
+                  <th title="Hoàn thành trong tháng này">Xong tháng này</th>
                 </tr>
               </thead>
               <tbody>
@@ -301,24 +309,32 @@ function LeaderWork({ leader, reload }) {
   );
 }
 
-function KpiCard({ title, k, to }) {
+function KpiCard({ title, k, to, team = false }) {
+  const points = team ? k?.avgPoints : k?.counted > 0 ? k.officialPoints : null;
   return (
     <section className="card dash-kpi">
       <div className="row-between">
         <h2>{title}</h2>
-        <Link to={to} className="small">
-          Chi tiết →
+        <Link to={to} className="more-link">
+          Chi tiết <IconNext size={16} />
         </Link>
       </div>
       {k && (k.total > 0 || k.people) ? (
         <>
-          <div className="kpi-big">{percent(k.onTimeRate)}</div>
-          <div className="muted small">
-            {k.onTimeRate == null ? 'chưa có việc đến hạn hoặc hoàn thành để tính tỷ lệ' : 'tỷ lệ hoàn thành đúng hạn (có trọng số)'}
+          <div className="kpi-big">
+            {points == null ? '—' : num(points)}
+            {points != null && <small className="muted">/70</small>}
           </div>
-          {k.onTimeRate != null && (
+          <div className="muted small">
+            {points == null
+              ? 'chưa có việc đến hạn hoặc hoàn thành để chấm điểm'
+              : team
+                ? `điểm trung bình của ${k.scoredPeople} chuyên viên`
+                : 'điểm kết quả nhiệm vụ (tạm tính)'}
+          </div>
+          {points != null && (
             <span className="meter wide" aria-hidden="true">
-              <span style={{ width: `${k.onTimeRate * 100}%` }} />
+              <span style={{ width: `${(points / 70) * 100}%` }} />
             </span>
           )}
           <dl className="kpi-mini">
@@ -328,7 +344,10 @@ function KpiCard({ title, k, to }) {
             </div>
             <div>
               <dt>Đúng hạn</dt>
-              <dd>{k.onTime}</dd>
+              <dd>
+                {k.onTime}
+                {k.onTimeRate != null && <span className="muted small"> ({percent(k.onTimeRate)})</span>}
+              </dd>
             </div>
             <div>
               <dt>Trễ / quá hạn</dt>
@@ -353,8 +372,8 @@ function Notifications({ items }) {
     <section className="card">
       <div className="row-between">
         <h2>Thông báo mới</h2>
-        <Link to="/thong-bao" className="small">
-          Tất cả →
+        <Link to="/thong-bao" className="more-link">
+          Tất cả <IconNext size={16} />
         </Link>
       </div>
       {items.length ? (
@@ -416,7 +435,7 @@ function WelcomeTip() {
 }
 
 export default function Dashboard() {
-  const { user, isLeader } = useAuth();
+  const { user, isLeader, can } = useAuth();
   const d = useApi(() => api.get('/dashboard'), []);
   useOnDataChange(d.reload);
   const reload = () => {
@@ -432,23 +451,24 @@ export default function Dashboard() {
 
   const stats = leader
     ? [
-        { label: 'Kết quả chờ phê duyệt', value: leader.toReview.length, to: '/viec?tab=cho-duyet', tone: leader.toReview.length ? 'tone-warn' : '' },
+        { icon: IconInbox, label: 'Kết quả chờ phê duyệt', value: leader.toReview.length, to: '/viec?tab=cho-duyet', tone: leader.toReview.length ? 'tone-warn' : '' },
         {
+          icon: IconExtension,
           label: 'Đề nghị chờ xử lý',
           value: leader.declined.length + leader.extensions.length + leader.messages.length,
           hint: `${leader.declined.length} từ chối tiếp nhận · ${leader.extensions.length} gia hạn`,
           tone: leader.declined.length + leader.extensions.length ? 'tone-warn' : '',
         },
-        { label: 'Công việc quá hạn', value: leader.overdue.length, to: '/viec?tab=qua-han', tone: leader.overdue.length ? 'tone-danger' : '' },
-        { label: 'Đang thực hiện', value: leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0), to: '/viec' },
-        { label: 'Hoàn thành tháng này', value: leader.workload.reduce((s, r) => s + r.doneThisMonth, 0), tone: 'tone-ok' },
+        { icon: IconAlert, label: 'Công việc quá hạn', value: leader.overdue.length, to: '/viec?tab=qua-han', tone: leader.overdue.length ? 'tone-danger' : '' },
+        { icon: IconTasks, label: 'Đang xử lý', hint: 'gồm cả việc chờ tiếp nhận', value: leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0), to: '/viec' },
+        { icon: IconDone, label: 'Hoàn thành tháng này', value: leader.workload.reduce((s, r) => s + r.doneThisMonth, 0), tone: 'tone-ok' },
       ]
     : [
-        { label: 'Việc mới chờ tiếp nhận', value: mine.newTasks.length, tone: mine.newTasks.length ? 'tone-warn' : '' },
-        { label: 'Đang thực hiện', value: mine.inProgress.length, to: '/viec' },
-        { label: 'Quá hạn', value: mine.overdue.length, tone: mine.overdue.length ? 'tone-danger' : '' },
-        { label: 'Chờ phê duyệt', value: mine.waitingReview.length, to: '/viec?tab=cho-duyet' },
-        { label: 'Hoàn thành tháng này', value: mine.completedThisMonth, tone: 'tone-ok' },
+        { icon: IconDocument, label: 'Việc mới chờ tiếp nhận', value: mine.newTasks.length, tone: mine.newTasks.length ? 'tone-warn' : '' },
+        { icon: IconTasks, label: 'Đang thực hiện', value: mine.inProgress.length, to: '/viec' },
+        { icon: IconAlert, label: 'Quá hạn', value: mine.overdue.length, tone: mine.overdue.length ? 'tone-danger' : '' },
+        { icon: IconInbox, label: 'Chờ phê duyệt', value: mine.waitingReview.length, to: '/viec?tab=cho-duyet' },
+        { icon: IconDone, label: 'Hoàn thành tháng này', value: mine.completedThisMonth, tone: 'tone-ok' },
       ];
 
   return (
@@ -457,23 +477,28 @@ export default function Dashboard() {
         <div>
           <h1>Xin chào, {user.name}</h1>
           <p className="muted small">
-            {ROLE_LABELS[user.role]} · {todayLabel.format(new Date())} · <span className="live-dot" aria-hidden="true" /> tự cập nhật, lần cuối{' '}
-            {timeFmt.format(new Date(d.data.now))}
+            {ROLE_LABELS[user.role]} · {todayLabel.format(new Date())}
           </p>
         </div>
-        {isLeader && (
-          <div className="row" style={{ marginTop: 0 }}>
-            <Link to="/van-ban/moi" className="btn btn-primary">
-              + Nhập văn bản đến
-            </Link>
+        <div className="row" style={{ marginTop: 0 }}>
+          {can('giao_viec') && (
             <Link to="/viec/moi" className="btn">
-              + Giao việc lẻ
+              <IconPlus size={16} />
+              Giao việc lẻ
             </Link>
+          )}
+          {can('tu_ghi_nhan') && (
+            <Link to="/viec/moi?self=1" className="btn">
+              <IconPlus size={16} />
+              Ghi nhận việc của tôi
+            </Link>
+          )}
+          {can('giao_viec') && (
             <Link to="/danh-muc" className="btn">
               Giao từ danh mục
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <WelcomeTip />
@@ -490,8 +515,10 @@ export default function Dashboard() {
           {leader && hasMine && <MyWork mine={mine} reload={reload} compactTitle />}
         </div>
         <aside className="dash-aside">
-          {leader && <KpiCard title={`KPI của phòng · ${period.label}`} k={teamKpi} to="/kpi" />}
-          {(!leader || myKpi?.total > 0) && <KpiCard title={`KPI của tôi · ${period.label}`} k={myKpi} to={`/kpi?user=${user.id}`} />}
+          {leader && <KpiCard title={`KPI của phòng · ${period.label}`} k={teamKpi} team to={`/kpi?period=month&value=${period.key}`} />}
+          {(!leader || myKpi?.total > 0) && (
+            <KpiCard title={`KPI của tôi · ${period.label}`} k={myKpi} to={`/kpi?period=month&value=${period.key}&user=${user.id}`} />
+          )}
           <Notifications items={notifications} />
         </aside>
       </div>

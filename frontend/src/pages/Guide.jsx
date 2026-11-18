@@ -11,7 +11,7 @@ const SECTIONS = [
   ['trang-chu', 'Trang chủ'],
   ['chuyen-vien', 'Dành cho chuyên viên'],
   ['lanh-dao', 'Dành cho lãnh đạo phòng'],
-  ['truong-phong', 'Việc riêng của trưởng phòng'],
+  ['quan-tri', 'Dành cho quản trị hệ thống'],
   ['trang-thai', 'Ý nghĩa các trạng thái'],
   ['kpi', 'Đánh giá KPI được tính thế nào'],
   ['hoi-dap', 'Câu hỏi thường gặp'],
@@ -30,8 +30,9 @@ const STATUS_ROWS = [
 ];
 
 export default function Guide() {
-  const { user, isLeader, isTP } = useAuth();
-  const startAt = isTP ? '#lanh-dao' : isLeader ? '#lanh-dao' : '#chuyen-vien';
+  const { user, isLeader, isAdmin } = useAuth();
+  const startAt = isAdmin ? '#quan-tri' : isLeader ? '#lanh-dao' : '#chuyen-vien';
+  const startLabel = isAdmin ? 'Dành cho quản trị hệ thống' : isLeader ? 'Dành cho lãnh đạo phòng' : 'Dành cho chuyên viên';
 
   return (
     <div className="guide-layout">
@@ -51,14 +52,8 @@ export default function Guide() {
           <h1>Hướng dẫn sử dụng</h1>
           <p>
             Đồng chí đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Nên đọc trước mục{' '}
-            <a href={startAt}>{isLeader ? 'Dành cho lãnh đạo phòng' : 'Dành cho chuyên viên'}</a>
-            {isTP && (
-              <>
-                {' '}
-                và <a href="#truong-phong">Việc riêng của trưởng phòng</a>
-              </>
-            )}
-            .
+            <a href={startAt}>{startLabel}</a>. Nếu không thấy một nút hay mục nào được nhắc tới, có thể nhóm quyền của đồng chí chưa được bật chức năng đó (hỏi người
+            quản trị hệ thống).
           </p>
         </div>
 
@@ -73,36 +68,37 @@ export default function Guide() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Vai trò</th>
-                  <th>Được làm gì</th>
+                  <th>Nhóm</th>
+                  <th>Được làm gì (mặc định)</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>Trưởng phòng</td>
-                  <td>Giao việc, phê duyệt kết quả, xem KPI cả phòng, quản lý tài khoản và danh mục sản phẩm.</td>
-                </tr>
-                <tr>
-                  <td>Phó phòng</td>
-                  <td>Như trưởng phòng: nhập văn bản, giao việc, phê duyệt, theo dõi và xem KPI cả phòng (trừ quản lý tài khoản, danh mục).</td>
+                  <td>Lãnh đạo (trưởng phòng, phó phòng)</td>
+                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, cho ý kiến gia hạn, theo dõi công việc và KPI cả phòng, chốt KPI, quản lý danh mục.</td>
                 </tr>
                 <tr>
                   <td>Chuyên viên</td>
-                  <td>Tiếp nhận việc, báo cáo kết quả, đề nghị gia hạn, xin ý kiến, xem KPI của bản thân.</td>
+                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, đề nghị gia hạn, xin ý kiến, xem KPI của bản thân.</td>
+                </tr>
+                <tr>
+                  <td>Quản trị hệ thống</td>
+                  <td>Chuyên viên CNTT của phòng. Có mọi quyền của lãnh đạo để hỗ trợ, sửa giúp trưởng phòng khi thao tác sai; thêm quản lý tài khoản, phân quyền. Không nhận việc, không có trong bảng KPI.</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p className="muted small">Quyền của nhóm Lãnh đạo và nhóm Chuyên viên do quản trị hệ thống bật/tắt ở trang Phân quyền.</p>
         </section>
 
         <section className="card" id="dang-nhap">
           <h2>2. Đăng nhập, đổi mật khẩu</h2>
           <ol className="steps">
-            <li>Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> do trưởng phòng cấp, bấm <B primary>Đăng nhập</B>.</li>
+            <li>Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> được cấp, bấm <B primary>Đăng nhập</B>.</li>
             <li>
-              Để đổi mật khẩu: bấm vào tên của mình ở góc trên bên phải → <strong>Đổi mật khẩu</strong>.
+              Để đổi mật khẩu: bấm nút <strong>chìa khoá</strong> cạnh tên của mình ở góc dưới menu bên trái. Nút bên cạnh là <strong>Đăng xuất</strong>.
             </li>
-            <li>Quên mật khẩu: báo trưởng phòng để được cấp lại.</li>
+            <li>Quên mật khẩu: báo quản trị hệ thống (cán bộ CNTT) để được cấp lại.</li>
           </ol>
         </section>
 
@@ -120,10 +116,10 @@ export default function Guide() {
               <strong>Lãnh đạo</strong>: văn bản đang xử lý kèm tiến độ, kết quả chờ phê duyệt, đề nghị của người thực hiện, công việc quá hạn, tình hình thực hiện của từng người, KPI của phòng.
             </li>
             <li>
-              Biểu tượng <strong>chuông</strong> ở góc trên báo số thông báo chưa đọc.
+              Biểu tượng <strong>chuông</strong> ở góc trên bên phải báo số thông báo chưa đọc. Menu chính nằm bên trái (trên điện thoại: bấm nút ba gạch ở góc trên).
             </li>
             <li>
-              Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần (chấm xanh cạnh ngày giờ): không cần bấm tải lại để thấy việc mới hay kết quả mới.
+              Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần (chữ "Đã đồng bộ" có chấm xanh ở thanh trên): không cần bấm tải lại để thấy việc mới hay kết quả mới.
             </li>
           </ul>
         </section>
@@ -135,7 +131,7 @@ export default function Guide() {
           <p>Việc mới hiện ở mục <strong>Việc mới được giao</strong> trên Trang chủ. Với mỗi việc, chọn một trong ba nút:</p>
           <ul>
             <li>
-              <B primary>✓ Tiếp nhận</B>: nhận việc.
+              <B primary>Tiếp nhận</B>: nhận việc.
             </li>
             <li>
               <B>Từ chối tiếp nhận</B>: khi việc không thuộc phạm vi phụ trách. <strong>Bắt buộc ghi lý do</strong>; lý do được gửi tới người giao việc.
@@ -182,6 +178,24 @@ export default function Guide() {
           <p>
             Mỗi công việc có mục <strong>Ý kiến trao đổi</strong> để hỏi đáp với người giao việc. Người kia sẽ nhận được thông báo.
           </p>
+
+          <h3>4.6. Tự ghi nhận việc (được chuyển văn bản qua phần mềm của tỉnh)</h3>
+          <p>
+            Khi trưởng phòng chuyển văn bản cho đồng chí qua phần mềm văn bản của tỉnh, hãy ghi lại việc đó vào hệ thống để được tính KPI:
+          </p>
+          <ol className="steps">
+            <li>
+              Bấm <B primary>Ghi nhận việc</B> ở thanh trên cùng (hoặc ở Trang chủ). Nếu việc có trong danh mục, vào <Link to="/danh-muc">Danh mục sản phẩm</Link>{' '}
+              tìm mục tương ứng để điền sẵn.
+            </li>
+            <li>Nhập tên công việc, số/ký hiệu văn bản ở phần nội dung, hạn xử lý và chọn mức độ N1–N5.</li>
+            <li>
+              Bấm <B primary>Ghi nhận việc</B>. Việc chuyển ngay sang "Đang thực hiện"; lãnh đạo nhận được thông báo và có thể điều chỉnh hạn, mức độ nếu chưa phù hợp.
+            </li>
+            <li>
+              Làm xong thì <B primary>Gửi báo cáo kết quả</B>; lãnh đạo phê duyệt thì việc mới được tính vào KPI.
+            </li>
+          </ol>
         </section>
 
         <section className="card" id="lanh-dao">
@@ -190,19 +204,19 @@ export default function Guide() {
           <h3>5.1. Nhập văn bản đến và chia việc (cách chính)</h3>
           <ol className="steps">
             <li>
-              Ở Trang chủ bấm <B primary>+ Nhập văn bản đến</B> (hoặc vào <Link to="/van-ban">Văn bản đến</Link>).
+              Bấm <B primary>Nhập văn bản</B> ở thanh trên cùng (hoặc vào <Link to="/van-ban">Văn bản đến</Link>).
             </li>
             <li>Nhập số, ký hiệu; ngày ban hành; cơ quan ban hành (Thành uỷ, UBND…); trích yếu; ý kiến chỉ đạo; hạn xử lý chung; đính kèm file văn bản.</li>
             <li>
               Ở phần <strong>Phân công thực hiện</strong>, mỗi dòng là một công việc: nhập nội dung, chọn người thực hiện, hạn (để trống = hạn chung), độ khó. Bấm{' '}
-              <B>+ Thêm dòng công việc</B> để chia cho nhiều người.
+              <B>Thêm dòng công việc</B> để chia cho nhiều người.
             </li>
             <li>
               Bấm <B primary>Lưu văn bản và giao việc</B>. Mọi người được giao nhận thông báo ngay.
             </li>
             <li>
               Mở văn bản để xem <strong>thanh tiến độ</strong> (bao nhiêu việc đã xong, chờ duyệt, quá hạn) và trạng thái từng việc. Cần thêm việc thì bấm{' '}
-              <B primary>+ Giao thêm việc</B>.
+              <B primary>Giao thêm việc</B>.
             </li>
           </ol>
 
@@ -211,15 +225,22 @@ export default function Guide() {
           <ul>
             <li>
               <strong>Giao việc từ danh mục</strong> (khuyến nghị): vào <Link to="/danh-muc">Danh mục sản phẩm</Link>, tìm công việc, bấm <B>Giao việc</B>. Tên việc,
-              độ khó và người phụ trách được điền sẵn.
+              mức độ và người phụ trách được điền sẵn.
             </li>
             <li>
-              <strong>Tự nhập</strong>: bấm <B>+ Giao việc lẻ</B> ở Trang chủ hoặc <B primary>+ Giao việc mới</B> ở trang Công việc.
+              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao việc mới</B> ở trang Công việc.
             </li>
           </ul>
           <ol className="steps">
             <li>Nhập tên công việc, nội dung yêu cầu, chọn người thực hiện và hạn xử lý.</li>
-            <li>Chọn mức độ ưu tiên và độ khó (độ khó dùng làm trọng số khi tính KPI).</li>
+            <li>Chọn mức độ ưu tiên và mức độ phức tạp N1–N5 (hệ số quy đổi khối lượng khi chấm KPI).</li>
+            <li>
+              Nhập <strong>số lượng</strong> hồ sơ/sản phẩm nếu giao nhiều cái một lần (mặc định 1).
+            </li>
+            <li>
+              Có người phối hợp: bấm <B>Thêm người phối hợp</B>, nhập tỷ trọng (ví dụ 30%). Mỗi người phối hợp nhận một việc riêng; người chủ trì được phần còn lại,
+              tổng không quá 100%.
+            </li>
             <li>Đính kèm văn bản đến / văn bản gốc nếu có.</li>
             <li>
               Bấm <B primary>Giao việc</B>. Muốn soạn trước, giao sau thì bỏ chọn "Giao ngay" và bấm <B>Lưu dự thảo</B>.
@@ -233,7 +254,7 @@ export default function Guide() {
             </li>
             <li>Xem nội dung và văn bản đính kèm ở mục Kết quả thực hiện.</li>
             <li>
-              Bấm <B primary>✓ Phê duyệt</B> nếu đạt, hoặc ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B>.
+              Bấm <B primary>Phê duyệt</B> nếu đạt, hoặc ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B>.
             </li>
           </ol>
 
@@ -243,7 +264,7 @@ export default function Guide() {
           </p>
           <ul>
             <li>
-              <strong>Đề nghị gia hạn</strong>: bấm <B primary>✓ Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B> (ghi lý do) ngay tại Trang chủ.
+              <strong>Đề nghị gia hạn</strong>: bấm <B primary>Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B> (ghi lý do) ngay tại Trang chủ.
             </li>
             <li>
               <strong>Từ chối tiếp nhận</strong>: mở công việc, bấm <B>Sửa thông tin</B> để đổi người thực hiện hoặc hạn, rồi bấm <B primary>Giao lại</B>; hoặc huỷ công việc.
@@ -263,14 +284,28 @@ export default function Guide() {
             </li>
           </ul>
 
+          <h3>5.4b. Thống kê bằng biểu đồ</h3>
+          <p>
+            Mục <Link to="/thong-ke">Thống kê</Link> (nhóm được bật quyền "Xem thống kê", mặc định là lãnh đạo) cho xem nhanh theo năm hoặc theo quý: số việc giao
+            và hoàn thành từng tháng, tỷ lệ đúng hạn, tiến độ và điểm KPI của từng người, việc theo lĩnh vực. Rê chuột vào biểu đồ để xem số; bấm{' '}
+            <B>Xem bảng số liệu</B> dưới mỗi biểu đồ để xem dạng bảng; bấm tên một người để mở bảng KPI của người đó.
+          </p>
+
           <h3>5.5. Đánh giá KPI</h3>
           <ol className="steps">
             <li>
-              Vào <Link to="/kpi">Đánh giá KPI</Link>, chọn kỳ: theo tháng, quý hoặc năm.
+              <strong>Khi phê duyệt kết quả</strong>: ghi số lượng hoàn thành (chỉ tính sản phẩm đạt) và chấm <strong>D – trách nhiệm, phối hợp</strong>. Điểm B (chất
+              lượng) và C (tiến độ) hệ thống tự tính theo số lần trả lại và số ngày chậm; muốn điều chỉnh thì đánh dấu "Điều chỉnh điểm B, C" và ghi lý do.
             </li>
-            <li>Bấm vào tên một người để xem từng công việc tạo nên số liệu của người đó.</li>
             <li>
-              Bấm <B>Tải CSV (mở bằng Excel)</B> để lấy bảng số liệu làm báo cáo.
+              Vào <Link to="/kpi">Đánh giá KPI</Link>, chọn quý. Mỗi người một dòng: A, B, C, D, KPI và điểm (tối đa 70). Bấm vào tên một người để xem từng
+              công việc tạo nên số điểm đó.
+            </li>
+            <li>
+              Bấm <B>Tải Excel</B> trong phần chi tiết của từng người, hoặc <B>Tải bảng tổng hợp (CSV)</B> cho cả phòng.
+            </li>
+            <li>
+              Sửa số lượng, mức độ, tỷ trọng của một việc (kể cả đã hoàn thành): mở việc, bấm <B>Sửa thông tin KPI</B>. Kỳ đã chốt thì không sửa được.
             </li>
             <li>
               Trưởng phòng bấm <B primary>Chốt số liệu kỳ</B> khi kỳ đã kết thúc; số liệu kỳ đã chốt không thay đổi về sau.
@@ -278,22 +313,28 @@ export default function Guide() {
           </ol>
         </section>
 
-        <section className="card" id="truong-phong">
-          <h2>6. Việc riêng của trưởng phòng</h2>
+        <section className="card" id="quan-tri">
+          <h2>6. Dành cho quản trị hệ thống</h2>
+          <p>Tài khoản quản trị dùng được mọi chức năng của lãnh đạo (giao việc, sửa, phê duyệt, chốt KPI…) để hỗ trợ trưởng phòng. Mọi thao tác đều ghi tên người làm trong mục Quá trình xử lý của công việc.</p>
           <h3>6.1. Quản lý tài khoản</h3>
           <ol className="steps">
             <li>
-              Vào <strong>Quản lý tài khoản</strong>, bấm <B primary>+ Thêm tài khoản</B>.
+              Vào <strong>Quản lý tài khoản</strong>, bấm <B primary>Thêm tài khoản</B>.
             </li>
-            <li>Nhập họ tên, tên đăng nhập (chữ không dấu, viết liền, ví dụ: nguyenvana), chọn vai trò.</li>
+            <li>Nhập họ tên, tên đăng nhập (chữ không dấu, viết liền, ví dụ: nguyenvana), chọn nhóm quyền (Lãnh đạo hoặc Chuyên viên) và ghi chức vụ.</li>
             <li>Hệ thống hiện mật khẩu ban đầu; báo cho người dùng tên đăng nhập và mật khẩu này.</li>
             <li>
               Người nghỉ việc: bấm <B>Sửa</B>, bỏ chọn "Đang hoạt động" để khoá tài khoản.
             </li>
           </ol>
-          <h3>6.2. Danh mục sản phẩm</h3>
+          <h3>6.2. Phân quyền</h3>
           <p>
-            Vào <Link to="/danh-muc">Danh mục sản phẩm</Link>: bấm <B primary>+ Thêm mục</B> để thêm công việc mới vào danh mục, hoặc <B>Sửa</B> ở từng mục để cập nhật
+            Vào <Link to="/phan-quyen">Phân quyền</Link>: tick bật/tắt từng chức năng cho nhóm Lãnh đạo và nhóm Chuyên viên (giao việc, tự ghi nhận việc, nhập văn bản,
+            phê duyệt, xem cả phòng, xem KPI cả phòng, chốt KPI, quản lý danh mục), rồi bấm <B primary>Lưu phân quyền</B>. Có hiệu lực ngay.
+          </p>
+          <h3>6.3. Danh mục sản phẩm</h3>
+          <p>
+            Vào <Link to="/danh-muc">Danh mục sản phẩm</Link>: bấm <B primary>Thêm mục</B> để thêm công việc mới vào danh mục, hoặc <B>Sửa</B> ở từng mục để cập nhật
             (người thực hiện, tần suất, mức độ…). Xoá mục không ảnh hưởng tới công việc đã giao.
           </p>
         </section>
@@ -340,8 +381,21 @@ export default function Guide() {
               hiện bị trừ.
             </li>
             <li>
-              <strong>Tỷ lệ hoàn thành đúng hạn</strong> có tính trọng số theo độ khó: Dễ 1, Trung bình 2, Khó 3 (trưởng phòng điều chỉnh được).
+              Lấy ý tưởng từ <strong>Bộ tiêu chí đánh giá theo vị trí việc làm</strong> nhưng chấm chung một bảng: tối đa <strong>70 điểm</strong> kết quả nhiệm
+              vụ, kỳ đánh giá là quý.
             </li>
+            <li>
+              <strong>Khối lượng</strong> của một việc = số lượng × hệ số mức độ (N1 = 0,8; N2 = 1,0; N3 = 1,2; N4 = 1,5; N5 = 1,8) × tỷ trọng (chủ trì/phối hợp).
+            </li>
+            <li>
+              Mỗi việc đã xong có <strong>B</strong> – chất lượng (đạt ngay 100; trả lại 1 lần 95; 2 lần 85; từ 3 lần 70), <strong>C</strong> – tiến độ (đúng hạn
+              100; chậm 1–2 ngày 95; 3–5 ngày 85; 6–10 ngày 70; trên 10 ngày 50), <strong>D</strong> – trách nhiệm (lãnh đạo chấm).
+            </li>
+            <li>
+              <strong>A</strong> = khối lượng hoàn thành ÷ khối lượng giao. B, C, D là trung bình của các việc (việc nặng ảnh hưởng nhiều hơn).{' '}
+              <strong>KPI</strong> = (A + B + C + D) ÷ 4; <strong>điểm</strong> = KPI × 70 ÷ 100.
+            </li>
+            <li>30 điểm tiêu chí chung (phẩm chất, đạo đức…) do cá nhân tự đánh giá, sẽ bổ sung ở giai đoạn sau.</li>
             <li>Công việc bị huỷ, chưa giao hoặc bị từ chối tiếp nhận không được tính.</li>
           </ul>
           <p>

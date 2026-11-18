@@ -1,0 +1,4219 @@
+{
+ "source": "Bộ tiêu chí đánh giá theo vị trí việc làm – khối UBND cấp xã",
+ "positions": [
+  {
+   "code": "UBNDLD03",
+   "name": "Trưởng phòng",
+   "short": "Trưởng phòng",
+   "group": "lanh_dao",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Lãnh đạo, chỉ đạo thực hiện chức năng, nhiệm vụ của Phòng chuyên môn thuộc UBND xã",
+     "prefix": "LD",
+     "range": "LD01-LD10",
+     "maxPoints": 20
+    },
+    {
+     "no": 2,
+     "name": "Nâng cao hiệu lực quản lý, điều hành, kiểm tra và phối hợp",
+     "prefix": "QL",
+     "range": "QL01-QL08",
+     "maxPoints": 20
+    },
+    {
+     "no": 3,
+     "name": "Cải cách hành chính, chuyển đổi số và đổi mới phương thức làm việc",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Xây dựng cơ quan, kỷ luật, đoàn kết; phòng, chống tham nhũng, lãng phí, tiêu cực",
+     "prefix": "XD",
+     "range": "XD01-XD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 5,
+     "name": "Nâng cao chất lượng phục vụ người dân, tổ chức và cơ quan liên quan",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 8
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an ninh, an toàn, bảo mật và xử lý nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT04",
+     "maxPoints": 6
+    }
+   ],
+   "jobs": [
+    {
+     "code": "LD01",
+     "axis": 1,
+     "name": "Xây dựng chương trình, kế hoạch công tác của Phòng chuyên môn thuộc UBND xã",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD02",
+     "axis": 1,
+     "name": "Cụ thể hóa chỉ đạo của cấp trên thành nhiệm vụ, tiến độ và trách nhiệm thực hiện",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD03",
+     "axis": 1,
+     "name": "Phân công nhiệm vụ cho công chức, người lao động thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD04",
+     "axis": 1,
+     "name": "Theo dõi, kiểm tra và đôn đốc tiến độ thực hiện nhiệm vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD05",
+     "axis": 1,
+     "name": "Chủ trì giao ban, hội nghị và xử lý công việc thuộc thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD06",
+     "axis": 1,
+     "name": "Thẩm định sản phẩm do công chức tham mưu trước khi trình cấp có thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD07",
+     "axis": 1,
+     "name": "Chỉ đạo xử lý công việc liên ngành, vụ việc khó hoặc có nguy cơ chậm tiến độ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N4"
+    },
+    {
+     "code": "LD08",
+     "axis": 1,
+     "name": "Sơ kết, tổng kết và đề xuất giải pháp nâng cao hiệu quả hoạt động",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD09",
+     "axis": 1,
+     "name": "Báo cáo lãnh đạo UBND xã về kết quả, khó khăn và kiến nghị",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD10",
+     "axis": 1,
+     "name": "Chịu trách nhiệm về chất lượng, tiến độ và kết quả hoạt động của Phòng chuyên môn thuộc UBND xã",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL01",
+     "axis": 2,
+     "name": "Rà soát chức năng, nhiệm vụ, quy chế làm việc và quy trình nội bộ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL02",
+     "axis": 2,
+     "name": "Kiểm soát việc soạn thảo, ban hành và lưu hành văn bản",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL03",
+     "axis": 2,
+     "name": "Tổ chức thi hành pháp luật, văn bản chỉ đạo và kết luận của cấp có thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL04",
+     "axis": 2,
+     "name": "Kiểm tra việc chấp hành kỷ luật, kỷ cương hành chính và văn hóa công vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL05",
+     "axis": 2,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL06",
+     "axis": 2,
+     "name": "Theo dõi việc thực hiện kết luận kiểm tra, thanh tra, giám sát",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N4"
+    },
+    {
+     "code": "QL07",
+     "axis": 2,
+     "name": "Phối hợp với các cơ quan, đơn vị trong xử lý công việc liên thông",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL08",
+     "axis": 2,
+     "name": "Đánh giá kết quả thực hiện nhiệm vụ của công chức thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Xây dựng kế hoạch cải cách hành chính, chuyển đổi số",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Chỉ đạo số hóa hồ sơ, chuẩn hóa dữ liệu",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Chỉ đạo sử dụng phần mềm, chữ ký số và hồ sơ điện tử",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình nội bộ, rút ngắn thời gian xử lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến đổi mới quản trị và nâng cao chất lượng phục vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD01",
+     "axis": 4,
+     "name": "Xây dựng tập thể đoàn kết, thực hiện quy chế làm việc",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD02",
+     "axis": 4,
+     "name": "Thực hiện phòng, chống tham nhũng, lãng phí, tiêu cực",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD03",
+     "axis": 4,
+     "name": "Quản lý tài sản, kinh phí, hồ sơ và thông tin đúng quy định",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "XD04",
+     "axis": 4,
+     "name": "Thực hiện tự kiểm tra, tự phê bình và trách nhiệm nêu gương",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "XD05",
+     "axis": 4,
+     "name": "Tổ chức thi đua, khen thưởng và nhân rộng sáng kiến",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Nâng cao chất lượng phục vụ người dân, tổ chức và cơ quan phối hợp",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, xử lý phản ánh về thái độ phục vụ và chất lượng công việc",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Công khai quy trình, thời hạn, kết quả và trách nhiệm giải quyết",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Đánh giá mức độ hài lòng và xây dựng giải pháp cải thiện",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Bảo đảm an ninh, an toàn, bảo mật và phòng cháy, chữa cháy",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp xử lý tình huống khẩn cấp, sự cố ảnh hưởng hoạt động đơn vị",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N5"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện chế độ trực, báo cáo nhanh khi có yêu cầu",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT04",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do Chủ tịch UBND xã hoặc cấp có thẩm quyền giao",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD04",
+   "name": "Phó Trưởng phòng",
+   "short": "Phó Trưởng phòng",
+   "group": "lanh_dao",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Lãnh đạo, chỉ đạo thực hiện chức năng, nhiệm vụ của Phòng chuyên môn thuộc UBND xã",
+     "prefix": "LD",
+     "range": "LD01-LD10",
+     "maxPoints": 20
+    },
+    {
+     "no": 2,
+     "name": "Nâng cao hiệu lực quản lý, điều hành, kiểm tra và phối hợp",
+     "prefix": "QL",
+     "range": "QL01-QL08",
+     "maxPoints": 20
+    },
+    {
+     "no": 3,
+     "name": "Cải cách hành chính, chuyển đổi số và đổi mới phương thức làm việc",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Xây dựng cơ quan, kỷ luật, đoàn kết; phòng, chống tham nhũng, lãng phí, tiêu cực",
+     "prefix": "XD",
+     "range": "XD01-XD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 5,
+     "name": "Nâng cao chất lượng phục vụ người dân, tổ chức và cơ quan liên quan",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 8
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an ninh, an toàn, bảo mật và xử lý nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT04",
+     "maxPoints": 6
+    }
+   ],
+   "jobs": [
+    {
+     "code": "LD01",
+     "axis": 1,
+     "name": "Xây dựng chương trình, kế hoạch công tác của Phòng chuyên môn thuộc UBND xã",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD02",
+     "axis": 1,
+     "name": "Cụ thể hóa chỉ đạo của cấp trên thành nhiệm vụ, tiến độ và trách nhiệm thực hiện",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD03",
+     "axis": 1,
+     "name": "Phân công nhiệm vụ cho công chức, người lao động thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD04",
+     "axis": 1,
+     "name": "Theo dõi, kiểm tra và đôn đốc tiến độ thực hiện nhiệm vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD05",
+     "axis": 1,
+     "name": "Chủ trì giao ban, hội nghị và xử lý công việc thuộc thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD06",
+     "axis": 1,
+     "name": "Thẩm định sản phẩm do công chức tham mưu trước khi trình cấp có thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "LD07",
+     "axis": 1,
+     "name": "Chỉ đạo xử lý công việc liên ngành, vụ việc khó hoặc có nguy cơ chậm tiến độ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N4"
+    },
+    {
+     "code": "LD08",
+     "axis": 1,
+     "name": "Sơ kết, tổng kết và đề xuất giải pháp nâng cao hiệu quả hoạt động",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD09",
+     "axis": 1,
+     "name": "Báo cáo lãnh đạo UBND xã về kết quả, khó khăn và kiến nghị",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "LD10",
+     "axis": 1,
+     "name": "Chịu trách nhiệm về chất lượng, tiến độ và kết quả hoạt động của Phòng chuyên môn thuộc UBND xã",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL01",
+     "axis": 2,
+     "name": "Rà soát chức năng, nhiệm vụ, quy chế làm việc và quy trình nội bộ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL02",
+     "axis": 2,
+     "name": "Kiểm soát việc soạn thảo, ban hành và lưu hành văn bản",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL03",
+     "axis": 2,
+     "name": "Tổ chức thi hành pháp luật, văn bản chỉ đạo và kết luận của cấp có thẩm quyền",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL04",
+     "axis": 2,
+     "name": "Kiểm tra việc chấp hành kỷ luật, kỷ cương hành chính và văn hóa công vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL05",
+     "axis": 2,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "QL06",
+     "axis": 2,
+     "name": "Theo dõi việc thực hiện kết luận kiểm tra, thanh tra, giám sát",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N4"
+    },
+    {
+     "code": "QL07",
+     "axis": 2,
+     "name": "Phối hợp với các cơ quan, đơn vị trong xử lý công việc liên thông",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "QL08",
+     "axis": 2,
+     "name": "Đánh giá kết quả thực hiện nhiệm vụ của công chức thuộc phạm vi quản lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Xây dựng kế hoạch cải cách hành chính, chuyển đổi số",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Chỉ đạo số hóa hồ sơ, chuẩn hóa dữ liệu",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Chỉ đạo sử dụng phần mềm, chữ ký số và hồ sơ điện tử",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình nội bộ, rút ngắn thời gian xử lý",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến đổi mới quản trị và nâng cao chất lượng phục vụ",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD01",
+     "axis": 4,
+     "name": "Xây dựng tập thể đoàn kết, thực hiện quy chế làm việc",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD02",
+     "axis": 4,
+     "name": "Thực hiện phòng, chống tham nhũng, lãng phí, tiêu cực",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "XD03",
+     "axis": 4,
+     "name": "Quản lý tài sản, kinh phí, hồ sơ và thông tin đúng quy định",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "XD04",
+     "axis": 4,
+     "name": "Thực hiện tự kiểm tra, tự phê bình và trách nhiệm nêu gương",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N3"
+    },
+    {
+     "code": "XD05",
+     "axis": 4,
+     "name": "Tổ chức thi đua, khen thưởng và nhân rộng sáng kiến",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Nâng cao chất lượng phục vụ người dân, tổ chức và cơ quan phối hợp",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, xử lý phản ánh về thái độ phục vụ và chất lượng công việc",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Công khai quy trình, thời hạn, kết quả và trách nhiệm giải quyết",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Đánh giá mức độ hài lòng và xây dựng giải pháp cải thiện",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Bảo đảm an ninh, an toàn, bảo mật và phòng cháy, chữa cháy",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp xử lý tình huống khẩn cấp, sự cố ảnh hưởng hoạt động đơn vị",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N5"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện chế độ trực, báo cáo nhanh khi có yêu cầu",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    },
+    {
+     "code": "AT04",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do Chủ tịch UBND xã hoặc cấp có thẩm quyền giao",
+     "output": "Hồ sơ, văn bản, dữ liệu hoặc báo cáo kết quả thực hiện; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Theo kế hoạch/khi phát sinh",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD35",
+   "name": "Chuyên viên về lĩnh vực nội vụ",
+   "short": "Nội vụ",
+   "group": "chuyen_vien",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV12",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về nội vụ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD36",
+   "name": "Chuyên viên về lĩnh vực lao động, tiền lương, bảo hiểm xã hội, người có công, bình đẳng giới",
+   "short": "Lao động – Người có công",
+   "group": "chuyen_vien",
+   "templated": true,
+   "note": "Chưa có file gốc của vị trí này; tạm dựng từ mẫu chung của chuyên viên (UBNDLD38).",
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về lao động, việc làm, tiền lương, bảo hiểm xã hội",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về người có công, bình đẳng giới",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD37",
+   "name": "Chuyên viên về lĩnh vực công tác dân tộc, tôn giáo",
+   "short": "Dân tộc – Tôn giáo",
+   "group": "chuyen_vien",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về công tác dân tộc",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về tôn giáo",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD38",
+   "name": "Chuyên viên lĩnh vực giáo dục và đào tạo",
+   "short": "Giáo dục – Đào tạo",
+   "group": "chuyen_vien",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về giáo dục",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về đào tạo",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD39",
+   "name": "Chuyên viên về lĩnh vực văn hóa, gia đình, thể dục, thể thao, du lịch, quảng cáo",
+   "short": "Văn hoá – Thể thao – Du lịch",
+   "group": "chuyen_vien",
+   "templated": true,
+   "note": "Chưa có file gốc của vị trí này; tạm dựng từ mẫu chung của chuyên viên (UBNDLD38).",
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về văn hóa, gia đình",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về thể dục, thể thao, du lịch, quảng cáo",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD40",
+   "name": "Chuyên viên về lĩnh vực phát thanh truyền hình, báo chí, thông tin cơ sở, thông tin đối ngoại",
+   "short": "Thông tin cơ sở – Báo chí",
+   "group": "chuyen_vien",
+   "templated": true,
+   "note": "Chưa có file gốc của vị trí này; tạm dựng từ mẫu chung của chuyên viên (UBNDLD38).",
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về phát thanh, truyền hình, báo chí",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về thông tin cơ sở, thông tin đối ngoại",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD41",
+   "name": "Chuyên viên về lĩnh vực nghiên cứu khoa học, phát triển công nghệ, đổi mới sáng tạo, sở hữu trí tuệ",
+   "short": "Khoa học – Công nghệ",
+   "group": "chuyen_vien",
+   "templated": true,
+   "note": "Chưa có file gốc của vị trí này; tạm dựng từ mẫu chung của chuyên viên (UBNDLD38).",
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về khoa học, công nghệ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về đổi mới sáng tạo, sở hữu trí tuệ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD42",
+   "name": "Chuyên viên về quản lý ứng dụng công nghệ thông tin và chuyển đổi số",
+   "short": "Công nghệ thông tin – Chuyển đổi số",
+   "group": "chuyen_vien",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV13",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về quản lý ứng dụng công nghệ thông tin",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV13",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về chuyển đổi số",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  },
+  {
+   "code": "UBNDLD43",
+   "name": "Chuyên viên lĩnh vực y tế",
+   "short": "Y tế",
+   "group": "chuyen_vien",
+   "templated": false,
+   "axes": [
+    {
+     "no": 1,
+     "name": "Thực hiện nghiệp vụ chuyên môn về lĩnh vực phụ trách",
+     "prefix": "NV",
+     "range": "NV01-NV12",
+     "maxPoints": 28
+    },
+    {
+     "no": 2,
+     "name": "Tham mưu, hướng dẫn, kiểm tra và phối hợp thực hiện lĩnh vực phụ trách",
+     "prefix": "TM",
+     "range": "TM01-TM07",
+     "maxPoints": 18
+    },
+    {
+     "no": 3,
+     "name": "Số hóa, chuyển đổi số và cải cách quy trình trong lĩnh vực phụ trách",
+     "prefix": "CD",
+     "range": "CD01-CD05",
+     "maxPoints": 8
+    },
+    {
+     "no": 4,
+     "name": "Kỷ luật, liêm chính, quản lý hồ sơ và trách nhiệm phối hợp",
+     "prefix": "KL",
+     "range": "KL01-KL05",
+     "maxPoints": 7
+    },
+    {
+     "no": 5,
+     "name": "Phục vụ người dân, tổ chức; tiếp nhận và xử lý phản ánh",
+     "prefix": "PV",
+     "range": "PV01-PV04",
+     "maxPoints": 5
+    },
+    {
+     "no": 6,
+     "name": "Bảo đảm an toàn, bảo mật và thực hiện nhiệm vụ đột xuất",
+     "prefix": "AT",
+     "range": "AT01-AT03",
+     "maxPoints": 4
+    }
+   ],
+   "jobs": [
+    {
+     "code": "NV01",
+     "axis": 1,
+     "name": "Xây dựng kế hoạch công tác về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV02",
+     "axis": 1,
+     "name": "Tham mưu triển khai quy định, chính sách và nhiệm vụ về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV03",
+     "axis": 1,
+     "name": "Tiếp nhận, kiểm tra và xử lý hồ sơ thuộc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV04",
+     "axis": 1,
+     "name": "Rà soát điều kiện, tiêu chuẩn, trình tự và thẩm quyền trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV05",
+     "axis": 1,
+     "name": "Theo dõi tình hình, chỉ tiêu và tiến độ thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV06",
+     "axis": 1,
+     "name": "Tổng hợp, phân tích số liệu và đề xuất giải pháp về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV07",
+     "axis": 1,
+     "name": "Hướng dẫn cơ quan, tổ chức, cá nhân thực hiện quy định về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV08",
+     "axis": 1,
+     "name": "Phối hợp kiểm tra, phát hiện và tham mưu xử lý vi phạm về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "NV09",
+     "axis": 1,
+     "name": "Giải quyết hoặc tham mưu giải quyết kiến nghị, phản ánh về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV10",
+     "axis": 1,
+     "name": "Quản lý hồ sơ, tài liệu và cơ sở dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "NV11",
+     "axis": 1,
+     "name": "Báo cáo định kỳ, chuyên đề và đột xuất về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Báo cáo",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "NV12",
+     "axis": 1,
+     "name": "Thực hiện nhiệm vụ chuyên sâu về y tế",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM01",
+     "axis": 2,
+     "name": "Soạn thảo văn bản hướng dẫn, đôn đốc thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM02",
+     "axis": 2,
+     "name": "Rà soát căn cứ pháp lý và góp ý văn bản liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM03",
+     "axis": 2,
+     "name": "Tham gia xây dựng quy trình, quy chế phối hợp thực hiện lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "TM04",
+     "axis": 2,
+     "name": "Kiểm tra chất lượng hồ sơ, sản phẩm tham mưu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM05",
+     "axis": 2,
+     "name": "Đôn đốc thực hiện kết luận kiểm tra, giám sát về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "TM06",
+     "axis": 2,
+     "name": "Phối hợp liên ngành xử lý công việc có liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "TM07",
+     "axis": 2,
+     "name": "Sơ kết, tổng kết và đề xuất hoàn thiện cơ chế quản lý lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "CD01",
+     "axis": 3,
+     "name": "Số hóa hồ sơ và chuẩn hóa dữ liệu về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD02",
+     "axis": 3,
+     "name": "Cập nhật phần mềm, cơ sở dữ liệu chuyên ngành về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD03",
+     "axis": 3,
+     "name": "Đối soát, làm sạch và nâng cao chất lượng dữ liệu lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD04",
+     "axis": 3,
+     "name": "Cải tiến quy trình, biểu mẫu và thời gian xử lý công việc lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "CD05",
+     "axis": 3,
+     "name": "Đề xuất sáng kiến ứng dụng công nghệ trong lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL01",
+     "axis": 4,
+     "name": "Chấp hành kỷ luật, kỷ cương hành chính và quy tắc ứng xử",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL02",
+     "axis": 4,
+     "name": "Thực hiện công khai, minh bạch và phòng, chống tham nhũng, tiêu cực",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "KL03",
+     "axis": 4,
+     "name": "Quản lý, bảo quản hồ sơ, tài liệu, tài sản và thông tin được giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL04",
+     "axis": 4,
+     "name": "Phối hợp, bàn giao công việc và chịu trách nhiệm về sản phẩm tham mưu",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "KL05",
+     "axis": 4,
+     "name": "Khắc phục hạn chế sau kiểm tra, đánh giá và tự bồi dưỡng chuyên môn",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV01",
+     "axis": 5,
+     "name": "Hướng dẫn người dân, tổ chức thực hiện thủ tục liên quan lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N3"
+    },
+    {
+     "code": "PV02",
+     "axis": 5,
+     "name": "Tiếp nhận, phân loại và xử lý phản ánh của người dân, tổ chức về lĩnh vực phụ trách",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV03",
+     "axis": 5,
+     "name": "Theo dõi thời hạn giải quyết, hạn chế hồ sơ trễ hạn và nâng cao mức độ hài lòng",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "PV04",
+     "axis": 5,
+     "name": "Công khai tiến độ, kết quả và đầu mối liên hệ theo quy định",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT01",
+     "axis": 6,
+     "name": "Thực hiện bảo mật thông tin, bảo vệ dữ liệu và an toàn hồ sơ",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Hồ sơ",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    },
+    {
+     "code": "AT02",
+     "axis": 6,
+     "name": "Phối hợp bảo đảm an ninh, an toàn, phòng cháy, chữa cháy và xử lý sự cố",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N4"
+    },
+    {
+     "code": "AT03",
+     "axis": 6,
+     "name": "Thực hiện nhiệm vụ đột xuất do lãnh đạo UBND xã hoặc thủ trưởng đơn vị giao",
+     "output": "Dự thảo văn bản, hồ sơ xử lý, dữ liệu hoặc báo cáo có căn cứ kiểm chứng; Yêu cầu: đúng thẩm quyền, đúng quy định; đầy đủ căn cứ, số liệu; rõ trách nhiệm; bảo đảm chất lượng và tiến độ.",
+     "unit": "Sản phẩm",
+     "frequency": "Thường xuyên/theo kế hoạch",
+     "level": "N2"
+    }
+   ]
+  }
+ ]
+}

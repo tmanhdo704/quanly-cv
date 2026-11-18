@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client.js';
 import { toDateInput } from '../labels.js';
 import { ErrorBox, Field, Modal, useAction } from './ui.jsx';
+import { IconAccept, IconMessage, IconReject } from './icons.jsx';
 
 /** Hộp thoại "Từ chối tiếp nhận": bắt buộc nêu lý do, gửi về người giao việc. */
 export function DeclineModal({ task, onClose, onDone }) {
@@ -131,12 +132,15 @@ export function RespondButtons({ task, canExtend = true, onChanged, compact = fa
       {sent && <div className="alert alert-ok small">{sent === 'hoi' ? 'Đã gửi ý kiến tới người giao việc.' : 'Đã gửi đề nghị gia hạn, chờ xem xét.'}</div>}
       <div className="row">
         <button className={`btn btn-primary ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={accept}>
-          ✓ Tiếp nhận
+          <IconAccept size={16} />
+          Tiếp nhận
         </button>
         <button className={`btn btn-danger-outline ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('decline')}>
+          <IconReject size={16} />
           Từ chối tiếp nhận
         </button>
         <button className={`btn ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('request')}>
+          <IconMessage size={16} />
           Gửi đề nghị
         </button>
       </div>

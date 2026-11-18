@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from '../labels.js';
 import { useOnDataChange } from '../live.js';
 import { DocStatus, Progress } from './Documents.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
+import { IconAttach, IconBack, IconPlus } from '../components/icons.jsx';
 
 function AddTasks({ doc, onDone }) {
   const users = useAssignableUsers();
@@ -16,7 +17,8 @@ function AddTasks({ doc, onDone }) {
   if (!open)
     return (
       <button className="btn btn-primary" onClick={() => setOpen(true)}>
-        + Giao thêm việc
+        <IconPlus size={16} />
+        Giao thêm việc
       </button>
     );
   return (
@@ -75,7 +77,8 @@ function DocFiles({ doc, canManage, onChange }) {
       {doc.files?.length ? <FileList files={doc.files} onRemove={canManage ? remove : undefined} /> : <p className="muted small">Chưa đính kèm file.</p>}
       {canManage && (
         <label className="btn btn-small">
-          {busy ? 'Đang tải lên…' : '+ Đính kèm file'}
+          <IconAttach size={16} />
+          {busy ? 'Đang tải lên…' : 'Đính kèm file'}
           <input type="file" multiple hidden onChange={upload} disabled={busy} />
         </label>
       )}
@@ -94,7 +97,10 @@ export default function DocumentDetail() {
   return (
     <div>
       <p>
-        <Link to="/van-ban">← Quay lại danh sách văn bản</Link>
+        <Link to="/van-ban" className="back-link">
+          <IconBack size={16} />
+          Danh sách văn bản
+        </Link>
       </p>
       <div className="card">
         <div className="detail-head">

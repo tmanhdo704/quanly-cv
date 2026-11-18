@@ -6,7 +6,7 @@ import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { currentPeriodValue, periodRange } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
-import { canManageTask, isLeader, taskVisibilityFilter } from '../services/permissions.js';
+import { can, canManageTask, taskVisibilityFilter } from '../services/permissions.js';
 import { sameId } from '../utils.js';
 import { serializeTask } from './tasks.js';
 
@@ -18,7 +18,7 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority difficulty deadline originalDeadline assignee createdBy assignedAt completedAt declineReason statusHistory catalog.section document';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline originalDeadline assignee createdBy assignedAt completedAt declineReason statusHistory catalog.section document';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
 const brief = (t, now) => {
   const s = serializeTask(t, now);
@@ -90,7 +90,7 @@ async function leaderSection(user, now, monthStart) {
   // Khối lượng theo người: mọi cán bộ (trừ trưởng phòng), kể cả người chưa có việc.
   const staff = await User.find({
     active: true,
-    role: { $ne: ROLES.TRUONG_PHONG },
+    role: ROLES.CHUYEN_VIEN,
   })
     .select('name role')
     .sort({ name: 1 })
@@ -140,7 +140,7 @@ router.get('/', async (req, res) => {
 
   const [mine, leader, kpi, notifications, unreadCount] = await Promise.all([
     mineSection(user, now, monthStart),
-    isLeader(user) ? leaderSection(user, now, monthStart) : null,
+    can(user, 'phe_duyet') || can(user, 'xem_toan_phong') ? leaderSection(user, now, monthStart) : null,
     getKpi('month', month, now),
     Notification.find({ user: user._id }).sort({ createdAt: -1 }).limit(6).populate('task', 'title'),
     Notification.countDocuments({ user: user._id, read: false }),
@@ -153,7 +153,11 @@ router.get('/', async (req, res) => {
     const rows = kpi.rows;
     const sum = (k) => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
     const evaluated = sum('evaluatedWeight');
+    // Điểm trung bình chỉ tính chuyên viên có việc trong kỳ (lãnh đạo chưa có cách tính chuẩn).
+    const scored = rows.filter((r) => r.role !== ROLES.LANH_DAO && r.counted > 0);
     teamKpi = {
+      avgPoints: scored.length ? Math.round((scored.reduce((s, r) => s + r.officialPoints, 0) / scored.length) * 100) / 100 : null,
+      scoredPeople: scored.length,
       people: rows.length,
       total: sum('total'),
       onTime: sum('onTime'),

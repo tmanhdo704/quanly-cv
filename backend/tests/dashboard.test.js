@@ -12,11 +12,11 @@ let cv2;
 before(async () => {
   ctx = await setup();
   u = {
-    tp: await createUser({ name: 'Trưởng phòng', username: 'tp', role: 'truong_phong' }),
+    tp: await createUser({ name: 'Trưởng phòng', username: 'tp', role: 'lanh_dao' }),
     cv1: await createUser({ name: 'An', username: 'an', role: 'chuyen_vien' }),
     cv2: await createUser({ name: 'Bình', username: 'binh', role: 'chuyen_vien' }),
   };
-  u.pp = await createUser({ name: 'Phó phòng', username: 'pp', role: 'pho_phong', scopeMembers: [u.cv2._id] });
+  u.pp = await createUser({ name: 'Phó phòng', username: 'pp', role: 'lanh_dao' });
   tp = await login(ctx.app, 'tp');
   pp = await login(ctx.app, 'pp');
   cv1 = await login(ctx.app, 'an');

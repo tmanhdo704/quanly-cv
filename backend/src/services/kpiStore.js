@@ -4,7 +4,6 @@ import { conflict, badRequest } from '../utils.js';
 import { computeKpi, DEFAULT_WEIGHTS, normalizeWeights, periodRange } from './kpi.js';
 
 const WEIGHTS_KEY = 'kpi.weights';
-
 export async function getWeights() {
   const s = await Setting.findOne({ key: WEIGHTS_KEY }).lean();
   return normalizeWeights(s?.value ?? DEFAULT_WEIGHTS);
@@ -27,7 +26,7 @@ export async function computeLiveKpi(period, now = new Date()) {
     status: { $nin: KPI_EXCLUDED_STATUSES },
     deadline: { $gte: period.start, $lt: period.end },
   })
-    .select('title status difficulty assignee assignedAt deadline originalDeadline completedAt')
+    .select('title status level difficulty assignee assignedAt deadline originalDeadline completedAt returnCount quantity quantityDone share role scores')
     .populate('assignee', 'name role')
     .lean();
 
@@ -39,8 +38,8 @@ export async function computeLiveKpi(period, now = new Date()) {
     : [];
   const returns = new Map(returnAgg.map((r) => [String(r._id), r.n]));
 
-  // Mọi chuyên viên/phó phòng đang hoạt động đều có dòng KPI, kể cả khi không có việc trong kỳ.
-  const users = await User.find({ active: true, role: { $ne: ROLES.TRUONG_PHONG } })
+  // Mọi chuyên viên đang hoạt động đều có dòng KPI, kể cả khi không có việc trong kỳ.
+  const users = await User.find({ active: true, role: ROLES.CHUYEN_VIEN })
     .select('name role')
     .lean();
 

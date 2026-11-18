@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
+import { QuantityField } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
-import { DIFFICULTY_LABELS, foldVietnamese, PRIORITY_LABELS, todayInput } from '../labels.js';
+import { foldVietnamese, LEVEL_LABELS, PRIORITY_LABELS, todayInput } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 
-/** Người mà lãnh đạo hiện tại được giao việc (khớp với kiểm tra ở backend). */
+/** Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị. */
 export function useAssignableUsers() {
   const { user } = useAuth();
   const users = useApi(() => api.get('/users'), []);
-  const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'truong_phong' && u.active !== false);
+  const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'admin' && u.active !== false);
   return { items, loading: users.loading, error: users.error };
 }
 
@@ -19,7 +20,7 @@ function CatalogSource({ item, matched, onClear }) {
   return (
     <div className="catalog-source">
       <div className="row-between">
-        <strong>Giao việc theo danh mục sản phẩm</strong>
+        <strong>Theo danh mục sản phẩm</strong>
         <button type="button" className="link small" onClick={onClear}>
           Bỏ chọn
         </button>
@@ -46,8 +47,13 @@ function CatalogSource({ item, matched, onClear }) {
 
 export default function TaskNew() {
   const navigate = useNavigate();
+  const { user, can } = useAuth();
   const assignable = useAssignableUsers();
   const [params, setParams] = useSearchParams();
+  // Chế độ tự ghi nhận: khi chỉ có quyền tự ghi nhận, hoặc mở từ nút "Ghi nhận việc".
+  const canAssign = can('giao_viec');
+  const canSelf = can('tu_ghi_nhan');
+  const [selfMode, setSelfMode] = useState(canSelf && (!canAssign || params.get('self') === '1'));
   const catalogId = params.get('catalog');
   const catalog = useApi(() => (catalogId ? api.get(`/catalog/${catalogId}`) : Promise.resolve(null)), [catalogId]);
   const item = catalog.data?.item;
@@ -58,9 +64,12 @@ export default function TaskNew() {
     assignee: '',
     deadline: '',
     priority: 'trung_binh',
-    difficulty: 'trung_binh',
+    level: 'N2',
     assignNow: true,
+    quantity: 1,
   });
+  // Người phối hợp: mỗi người một tỷ trọng; phần còn lại là của người chủ trì.
+  const [coordinators, setCoordinators] = useState([]);
   const [files, setFiles] = useState([]);
   const { busy, error, setError, run } = useAction();
 
@@ -74,18 +83,32 @@ export default function TaskNew() {
     setForm((f) => ({
       ...f,
       title: item.detail,
-      difficulty: item.suggestedDifficulty ?? f.difficulty,
+      level: item.suggestedLevel ?? f.level,
       assignee: hits.length === 1 ? hits[0].id : f.assignee,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, assignableKey]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const assigneeUser = selfMode ? user : assignable.items.find((u) => u.id === form.assignee);
+  const coordShare = coordinators.reduce((s, c) => s + (Number(c.share) || 0), 0);
+  const mainShare = 100 - coordShare;
 
   const submit = (e) => {
     e.preventDefault();
-    if (form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
+    if (!selfMode && form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
-      const { task } = await api.post('/tasks', { ...form, assignee: form.assignee || null, catalogItem: item?.id ?? null });
+      const kpi = { quantity: Number(form.quantity) || 1 };
+      const coords = coordinators.filter((c) => c.user).map((c) => ({ user: c.user, share: Number(c.share) }));
+      const body = selfMode
+        ? { ...form, ...kpi, assignee: user.id, assignNow: false, catalogItem: item?.id ?? null }
+        : {
+            ...form,
+            ...kpi,
+            assignee: form.assignee || null,
+            catalogItem: item?.id ?? null,
+            ...(coords.length ? { coordinators: coords, share: mainShare } : {}),
+          };
+      const { task } = await api.post('/tasks', body);
       if (files.length) {
         const fd = new FormData();
         files.forEach((f) => fd.append('files', f));
@@ -103,7 +126,23 @@ export default function TaskNew() {
 
   return (
     <form className="card narrow" onSubmit={submit}>
-      <h1>Giao việc mới</h1>
+      <h1>{selfMode ? 'Ghi nhận việc của tôi' : 'Giao việc mới'}</h1>
+      {canAssign && canSelf && (
+        <div className="segmented" role="radiogroup" aria-label="Loại">
+          <label className={!selfMode ? 'active' : ''}>
+            <input type="radio" checked={!selfMode} onChange={() => setSelfMode(false)} /> Giao cho người khác
+          </label>
+          <label className={selfMode ? 'active' : ''}>
+            <input type="radio" checked={selfMode} onChange={() => setSelfMode(true)} /> Tự ghi nhận việc của tôi
+          </label>
+        </div>
+      )}
+      {selfMode && (
+        <p className="muted">
+          Dùng khi đồng chí được chuyển văn bản, giao việc qua phần mềm khác (ví dụ phần mềm văn bản của tỉnh). Việc được ghi vào hồ sơ của đồng chí; khi xong,
+          báo cáo kết quả để lãnh đạo phê duyệt thì mới tính KPI.
+        </p>
+      )}
       <ErrorBox error={error || assignable.error || catalog.error} />
       {item ? (
         <CatalogSource item={item} matched={matched} onClear={() => setParams({}, { replace: true })} />
@@ -119,16 +158,22 @@ export default function TaskNew() {
         <textarea rows={5} value={form.description} onChange={set('description')} maxLength={20000} />
       </Field>
       <div className="grid-2">
-        <Field label="Người thực hiện">
-          <select value={form.assignee} onChange={set('assignee')}>
-            <option value="">— Chọn sau —</option>
-            {assignable.items.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {selfMode ? (
+          <Field label="Người thực hiện">
+            <input value={user.name} disabled />
+          </Field>
+        ) : (
+          <Field label="Người thực hiện">
+            <select value={form.assignee} onChange={set('assignee')}>
+              <option value="">— Chọn sau —</option>
+              {assignable.items.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Hạn xử lý *" hint="Tính đến hết ngày được chọn.">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
         </Field>
@@ -141,9 +186,9 @@ export default function TaskNew() {
             ))}
           </select>
         </Field>
-        <Field label="Độ khó" hint={item?.complexity ? `Gợi ý theo mức ${item.complexity} của danh mục; dùng làm trọng số KPI.` : 'Dùng làm trọng số khi tính KPI.'}>
-          <select value={form.difficulty} onChange={set('difficulty')}>
-            {Object.entries(DIFFICULTY_LABELS).map(([v, l]) => (
+        <Field label="Mức độ phức tạp" hint={item?.complexity ? `Theo danh mục: ${item.complexity}. Dùng làm hệ số khi chấm KPI.` : 'Theo tiêu chí phân nhóm của phòng; dùng làm hệ số khi chấm KPI.'}>
+          <select value={form.level} onChange={set('level')}>
+            {Object.entries(LEVEL_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
@@ -151,15 +196,64 @@ export default function TaskNew() {
           </select>
         </Field>
       </div>
+      <QuantityField value={form.quantity} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
+      {!selfMode && form.assignee && (
+        <fieldset className="fieldset">
+          <legend>Người phối hợp (nếu có)</legend>
+          <p className="muted small">
+            Mỗi người phối hợp nhận một việc riêng để báo cáo phần của mình. Tổng tỷ trọng không quá 100%; người chủ trì được phần còn lại
+            {coordinators.length ? `: ${mainShare}%` : ' (100%)'}.
+          </p>
+          {coordinators.map((c, i) => (
+            <div key={i} className="row coord-row">
+              <select
+                value={c.user}
+                onChange={(e) => setCoordinators(coordinators.map((x, j) => (j === i ? { ...x, user: e.target.value } : x)))}
+                aria-label="Người phối hợp"
+              >
+                <option value="">— Chọn người phối hợp —</option>
+                {assignable.items
+                  .filter((u) => u.id !== form.assignee && u.role !== 'admin')
+                  .map((u) => (
+                    <option key={u.id} value={u.id} disabled={coordinators.some((x, j) => j !== i && x.user === u.id)}>
+                      {u.name}
+                    </option>
+                  ))}
+              </select>
+              <input
+                type="number"
+                min="1"
+                max="99"
+                value={c.share}
+                onChange={(e) => setCoordinators(coordinators.map((x, j) => (j === i ? { ...x, share: e.target.value } : x)))}
+                aria-label="Tỷ trọng (%)"
+                className="input-narrow"
+              />
+              <span className="muted small">%</span>
+              <button type="button" className="link danger small" onClick={() => setCoordinators(coordinators.filter((_, j) => j !== i))}>
+                Bỏ
+              </button>
+            </div>
+          ))}
+          {mainShare < 1 && <div className="alert alert-error">Tổng tỷ trọng vượt 100%.</div>}
+          {coordinators.length < 10 && (
+            <button type="button" className="btn btn-small" onClick={() => setCoordinators([...coordinators, { user: '', share: 30 }])}>
+              Thêm người phối hợp
+            </button>
+          )}
+        </fieldset>
+      )}
       <Field label="Văn bản đến / văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, mỗi file 20MB.">
         <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
-      <label className="check">
-        <input type="checkbox" checked={form.assignNow} onChange={set('assignNow')} /> Giao ngay cho người thực hiện (bỏ chọn để lưu dự thảo)
-      </label>
+      {!selfMode && (
+        <label className="check">
+          <input type="checkbox" checked={form.assignNow} onChange={set('assignNow')} /> Giao ngay cho người thực hiện (bỏ chọn để lưu dự thảo)
+        </label>
+      )}
       <div className="row">
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Đang lưu…' : form.assignNow ? 'Giao việc' : 'Lưu dự thảo'}
+        <button className="btn btn-primary" disabled={busy || mainShare < 1}>
+          {busy ? 'Đang lưu…' : selfMode ? 'Ghi nhận việc' : form.assignNow ? 'Giao việc' : 'Lưu dự thảo'}
         </button>
         <button type="button" className="btn" onClick={() => navigate(-1)}>
           Huỷ

@@ -15,8 +15,9 @@ const day = (n) => new Date(Date.now() + n * 86400000 + 7 * 3600000).toISOString
 before(async () => {
   ctx = await setup();
   u = {
-    tp: await createUser({ name: 'Trưởng phòng', username: 'tp', role: 'truong_phong' }),
-    pp: await createUser({ name: 'Phó phòng', username: 'pp', role: 'pho_phong' }),
+    admin: await createUser({ name: 'Quản trị', username: 'admin', role: 'admin' }),
+    tp: await createUser({ name: 'Trưởng phòng', username: 'tp', role: 'lanh_dao' }),
+    pp: await createUser({ name: 'Phó phòng', username: 'pp', role: 'lanh_dao' }),
     an: await createUser({ name: 'An', username: 'an', role: 'chuyen_vien' }),
     binh: await createUser({ name: 'Bình', username: 'binh', role: 'chuyen_vien' }),
     cuong: await createUser({ name: 'Cường', username: 'cuong', role: 'chuyen_vien' }),
@@ -43,7 +44,7 @@ describe('Văn bản đến → chia việc', () => {
       deadline: day(10),
       tasks: [
         { title: 'Đúng', assignee: u.an.id },
-        { title: 'Giao cho trưởng phòng là sai', assignee: u.tp.id },
+        { title: 'Giao cho tài khoản quản trị là sai', assignee: u.admin.id },
       ],
     });
     assert.equal(bad.status, 403);

@@ -1,27 +1,23 @@
-import { DIFFICULTY_LABELS, DIFFICULTY_VALUES, STATUS } from '../constants.js';
+import { DEFAULT_LEVEL_WEIGHTS, DIFFICULTY_TO_LEVEL, LEVEL_LABELS, LEVELS, STATUS, TASK_POINTS_MAX } from '../constants.js';
 import { badRequest, VN_OFFSET_MS } from '../utils.js';
 
 /**
  * KPI tính hoàn toàn bằng code, mỗi con số truy vết được về từng công việc (xem `details`).
+ * Phiên bản 4: lấy ý tưởng A/B/C/D của Bộ tiêu chí theo vị trí việc làm nhưng chấm chung một bảng, không chia trục,
+ * không dùng mã công việc.
  *
- * Quy tắc (phiên bản 1):
- * 1. Công việc thuộc kỳ nếu HẠN HIỆN HÀNH (đã cộng gia hạn được duyệt) rơi vào kỳ đó.
- *    Không tính việc còn ở trạng thái "Mới tạo" (chưa giao) hoặc "Đã huỷ".
- * 2. Kết quả từng việc:
- *    - Đúng hạn:      đã hoàn thành, thời điểm nộp bản được duyệt đạt <= hạn.
- *    - Trễ hạn:       đã hoàn thành nhưng nộp bản đạt sau hạn.
- *    - Quá hạn:       chưa hoàn thành và đã qua hạn.
- *    - Chưa đến hạn:  chưa hoàn thành và chưa tới hạn (không tính vào tỷ lệ).
- *    Xét theo lúc chuyên viên nộp, không theo lúc lãnh đạo bấm duyệt, để chuyên viên không bị trừ khi lãnh đạo duyệt chậm.
- * 3. Tỷ lệ đúng hạn = tổng trọng số việc đúng hạn / tổng trọng số việc (đúng hạn + trễ hạn + quá hạn).
- * 4. Số lần bị trả lại: tổng số lần bài nộp bị trả lại của các việc trong kỳ.
- * 5. Thời gian xử lý trung bình: từ lúc giao đến lúc nộp bản đạt, tính theo ngày, trên các việc đã hoàn thành.
- * 6. Khối lượng: số việc và tổng trọng số trong kỳ.
- * Bản đầu không gộp thành một điểm tổng; chờ đơn vị chốt công thức.
+ * 1. Công việc thuộc kỳ nếu HẠN HIỆN HÀNH (đã cộng gia hạn được duyệt) rơi vào kỳ đó. Không tính việc chưa giao,
+ *    bị từ chối nhận hoặc đã huỷ; việc chưa đến hạn mà chưa xong thì chưa tính (sang kỳ sau nếu được gia hạn).
+ * 2. Khối lượng: KL giao = số lượng × hệ số mức độ × tỷ trọng; KL hoàn thành = số lượng hoàn thành × hệ số × tỷ trọng.
+ * 3. Mỗi việc đã hoàn thành có B (chất lượng, theo số lần bị trả lại), C (tiến độ, theo số ngày chậm so với hạn,
+ *    xét lúc báo cáo kết quả) và D (trách nhiệm, lãnh đạo chấm khi duyệt). Việc quá hạn chưa xong chỉ có C.
+ * 4. A = KL hoàn thành ÷ KL giao (tối đa 100); B, C, D = trung bình có trọng số theo KL giao.
+ *    KPI = trung bình A, B, C, D; điểm = KPI × 70 ÷ 100.
  */
 
-export const FORMULA_VERSION = 1;
-export const DEFAULT_WEIGHTS = Object.freeze({ de: 1, trung_binh: 2, kho: 3 });
+export const FORMULA_VERSION = 4;
+// Hệ số quy đổi theo mức độ N1–N5 (Bộ tiêu chí đánh giá theo vị trí việc làm).
+export const DEFAULT_WEIGHTS = Object.freeze({ ...DEFAULT_LEVEL_WEIGHTS });
 
 export const OUTCOME = Object.freeze({
   DUNG_HAN: 'dung_han',
@@ -107,9 +103,9 @@ export function previousPeriodValue(type, now = new Date()) {
 
 export function normalizeWeights(weights) {
   const out = {};
-  for (const d of DIFFICULTY_VALUES) {
-    const w = Number(weights?.[d]);
-    out[d] = Number.isFinite(w) && w > 0 ? w : DEFAULT_WEIGHTS[d];
+  for (const lv of LEVELS) {
+    const w = Number(weights?.[lv]);
+    out[lv] = Number.isFinite(w) && w > 0 ? w : DEFAULT_WEIGHTS[lv];
   }
   return out;
 }
@@ -127,11 +123,37 @@ const round = (n, digits = 1) => {
   return Math.round(n * f) / f;
 };
 
+/** B tự tính theo số lần bị trả lại: 0 → 100, 1 → 95, 2 → 85, từ 3 lần → 70. */
+export function scoreFromReturns(returns) {
+  if (returns <= 0) return 100;
+  if (returns === 1) return 95;
+  if (returns === 2) return 85;
+  return 70;
+}
+
+/** C tự tính theo số ngày chậm: đúng hạn 100, 1–2 ngày 95, 3–5 ngày 85, 6–10 ngày 70, trên 10 ngày 50. */
+export function scoreFromLateDays(days) {
+  if (days <= 0) return 100;
+  if (days <= 2) return 95;
+  if (days <= 5) return 85;
+  if (days <= 10) return 70;
+  return 50;
+}
+
+export const lateDays = (at, deadline) => Math.max(0, Math.ceil((new Date(at) - new Date(deadline)) / DAY_MS));
+
+const levelOf = (t) => (LEVELS.includes(t.level) ? t.level : (DIFFICULTY_TO_LEVEL[t.difficulty] ?? 'N2'));
+const weightedAvg = (items, key) => {
+  const scored = items.filter((x) => x[key] != null);
+  const w = scored.reduce((s, x) => s + x.klGiao, 0);
+  return w > 0 ? round(scored.reduce((s, x) => s + x[key] * x.klGiao, 0) / w) : null;
+};
+
 /**
  * Tính KPI cho một tập công việc (đã lọc theo kỳ).
- * @param tasks       công việc, `assignee` là ObjectId hoặc document đã populate
- * @param returns     Map taskId -> số lần bị trả lại
- * @param users       danh sách người cần có dòng KPI (kể cả khi không có việc)
+ * @param tasks    công việc, `assignee` là ObjectId hoặc document đã populate
+ * @param returns  Map taskId -> số lần bị trả lại
+ * @param users    danh sách người cần có dòng KPI (kể cả khi không có việc)
  */
 export function computeKpi({ tasks, returns = new Map(), users = [], weights = DEFAULT_WEIGHTS, now = new Date() }) {
   const w = normalizeWeights(weights);
@@ -139,14 +161,7 @@ export function computeKpi({ tasks, returns = new Map(), users = [], weights = D
 
   const ensure = (user) => {
     const id = String(user._id ?? user.id ?? user);
-    if (!byUser.has(id)) {
-      byUser.set(id, {
-        userId: id,
-        name: user.name ?? '',
-        role: user.role ?? '',
-        details: [],
-      });
-    }
+    if (!byUser.has(id)) byUser.set(id, { userId: id, name: user.name ?? '', role: user.role ?? '', details: [] });
     return byUser.get(id);
   };
 
@@ -156,24 +171,47 @@ export function computeKpi({ tasks, returns = new Map(), users = [], weights = D
     if (!t.assignee) continue;
     const entry = ensure(t.assignee);
     const outcome = classifyTask(t, now);
-    const weight = w[t.difficulty] ?? w.trung_binh;
-    const taskReturns = returns.get(String(t._id)) ?? 0;
-    const processingDays =
-      t.status === STATUS.HOAN_THANH && t.completedAt && t.assignedAt
-        ? round((new Date(t.completedAt) - new Date(t.assignedAt)) / DAY_MS)
-        : null;
+    const done = t.status === STATUS.HOAN_THANH && Boolean(t.completedAt);
+    const level = levelOf(t);
+    const coef = w[level];
+    const qty = t.quantity ?? 1;
+    const share = (t.share ?? 100) / 100;
+    const qtyDone = done ? (t.quantityDone ?? qty) : 0;
+    const klGiao = qty * coef * share;
+    const klHT = qtyDone * coef * share;
+    const taskReturns = returns.get(String(t._id)) ?? t.returnCount ?? 0;
+    const counted = outcome !== OUTCOME.CHUA_DEN_HAN;
+    const days = done ? lateDays(t.completedAt, t.deadline) : outcome === OUTCOME.QUA_HAN ? lateDays(now, t.deadline) : null;
+    const bAuto = done ? scoreFromReturns(taskReturns) : null;
+    const cAuto = days == null ? null : scoreFromLateDays(days);
+    const processingDays = done && t.assignedAt ? round((new Date(t.completedAt) - new Date(t.assignedAt)) / DAY_MS) : null;
     entry.details.push({
       taskId: String(t._id),
       title: t.title,
       status: t.status,
-      difficulty: t.difficulty,
-      difficultyLabel: DIFFICULTY_LABELS[t.difficulty],
-      weight,
+      role: t.role ?? 'chu_tri',
+      level,
+      levelLabel: LEVEL_LABELS[level],
+      weight: coef,
+      quantity: qty,
+      quantityDone: done ? qtyDone : null,
+      share: t.share ?? 100,
+      klGiao: round(klGiao, 3),
+      klHT: round(klHT, 3),
+      counted,
+      lateDays: days,
+      b: done ? (t.scores?.b ?? bAuto) : null,
+      c: cAuto == null ? null : done ? (t.scores?.c ?? cAuto) : cAuto,
+      d: done ? (t.scores?.d ?? 100) : null,
+      bAuto,
+      cAuto,
+      dDefault: done && t.scores?.d == null,
+      scoreNote: t.scores?.note ?? null,
       assignedAt: t.assignedAt ?? null,
       originalDeadline: t.originalDeadline ?? t.deadline,
       deadline: t.deadline,
       extended: Boolean(t.originalDeadline && new Date(t.originalDeadline).getTime() !== new Date(t.deadline).getTime()),
-      completedAt: t.status === STATUS.HOAN_THANH ? (t.completedAt ?? null) : null,
+      completedAt: done ? t.completedAt : null,
       outcome,
       outcomeLabel: OUTCOME_LABELS[outcome],
       returns: taskReturns,
@@ -187,23 +225,47 @@ export function computeKpi({ tasks, returns = new Map(), users = [], weights = D
     const d = entry.details.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
     const sum = (pred, f = () => 1) => d.filter(pred).reduce((s, x) => s + f(x), 0);
     const is = (o) => (x) => x.outcome === o;
+    const counted = d.filter((x) => x.counted);
     const evaluatedWeight = sum((x) => x.outcome !== OUTCOME.CHUA_DEN_HAN, (x) => x.weight);
     const onTimeWeight = sum(is(OUTCOME.DUNG_HAN), (x) => x.weight);
     const done = d.filter((x) => x.processingDays != null);
+
+    const klGiao = counted.reduce((s, x) => s + x.klGiao, 0);
+    const klHT = counted.reduce((s, x) => s + x.klHT, 0);
+    const A = klGiao > 0 ? round(Math.min(100, (klHT / klGiao) * 100)) : null;
+    const B = weightedAvg(counted, 'b');
+    const C = weightedAvg(counted, 'c');
+    const D = weightedAvg(counted, 'd');
+    // Có việc quá hạn chưa xong mà chưa có việc nào xong: B, D trống → coi B = D = 0 không công bằng,
+    // nên chỉ tính trung bình các điểm đã có (A luôn có khi có việc được tính).
+    const parts = [A, B, C, D].filter((v) => v != null);
+    const kpi = parts.length ? round(Math.min(100, parts.reduce((s, v) => s + v, 0) / parts.length)) : null;
 
     rows.push({
       userId: entry.userId,
       name: entry.name,
       role: entry.role,
+      counted: counted.length,
+      klGiao: round(klGiao, 2),
+      klHT: round(klHT, 2),
+      A,
+      B,
+      C,
+      D,
+      kpi,
+      officialPoints: kpi == null ? 0 : round((kpi * TASK_POINTS_MAX) / 100, 2),
+      // Chỉ tiêu phụ để tham khảo.
       total: d.length,
-      totalWeight: sum(() => true, (x) => x.weight),
+      totalWeight: round(sum(() => true, (x) => x.weight), 2),
+      byLevel: Object.fromEntries(LEVELS.map((lv) => [lv, sum((x) => x.level === lv)])),
+      points: round(sum((x) => x.processingDays != null, (x) => x.weight), 2),
       onTime: sum(is(OUTCOME.DUNG_HAN)),
       late: sum(is(OUTCOME.TRE_HAN)),
       overdue: sum(is(OUTCOME.QUA_HAN)),
       pending: sum(is(OUTCOME.CHUA_DEN_HAN)),
       completed: done.length,
-      evaluatedWeight,
-      onTimeWeight,
+      evaluatedWeight: round(evaluatedWeight, 2),
+      onTimeWeight: round(onTimeWeight, 2),
       onTimeRate: evaluatedWeight > 0 ? round(onTimeWeight / evaluatedWeight, 4) : null,
       returns: sum(() => true, (x) => x.returns),
       avgProcessingDays: done.length ? round(done.reduce((s, x) => s + x.processingDays, 0) / done.length) : null,
@@ -217,15 +279,15 @@ export function computeKpi({ tasks, returns = new Map(), users = [], weights = D
 export const FORMULA_DESCRIPTION = {
   version: FORMULA_VERSION,
   rules: [
-    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ đó. Không tính việc chưa giao, bị từ chối nhận (đang chờ giao lại) hoặc đã huỷ.',
-    'Đúng hạn: thời điểm báo cáo kết quả (bản được phê duyệt) không muộn hơn hạn xử lý. Xét theo lúc người thực hiện báo cáo, không theo lúc lãnh đạo phê duyệt.',
-    'Trễ hạn: hoàn thành nhưng báo cáo kết quả sau hạn. Quá hạn: đã qua hạn mà chưa hoàn thành.',
-    'Việc chưa đến hạn và chưa hoàn thành không tính vào tỷ lệ.',
-    'Tỷ lệ đúng hạn = tổng trọng số việc đúng hạn ÷ tổng trọng số việc đúng hạn, trễ hạn và quá hạn.',
-    'Trọng số theo độ khó giúp người được giao việc khó không bị thiệt so với người được giao việc dễ.',
-    'Số lần bị trả lại: tổng số lần báo cáo kết quả bị trả lại để chỉnh sửa của các công việc trong kỳ.',
-    'Thời gian xử lý trung bình: từ lúc giao việc đến lúc báo cáo kết quả (bản được phê duyệt), tính theo ngày.',
-    'Gia hạn có lý do và được lãnh đạo duyệt sẽ dời hạn, nên không bị tính là trễ.',
+    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ đó. Không tính việc chưa giao, bị từ chối tiếp nhận hoặc đã huỷ; việc chưa đến hạn mà chưa hoàn thành thì chưa tính.',
+    'Khối lượng giao = số lượng × hệ số mức độ × tỷ trọng. Hệ số mặc định N1 = 0,8; N2 = 1,0; N3 = 1,2; N4 = 1,5; N5 = 1,8. Người chủ trì 100%; khi có người phối hợp thì tổng tỷ trọng của một việc không quá 100%.',
+    'A – Khối lượng: khối lượng hoàn thành ÷ khối lượng giao × 100 (tối đa 100). Số lượng hoàn thành do lãnh đạo xác nhận khi phê duyệt.',
+    'B – Chất lượng: tự tính theo số lần bị trả lại (đạt ngay 100; 1 lần 95; 2 lần 85; từ 3 lần 70). Lãnh đạo điều chỉnh được và ghi lý do.',
+    'C – Tiến độ: tự tính theo số ngày chậm so với hạn, xét lúc báo cáo kết quả (đúng hạn 100; chậm 1–2 ngày 95; 3–5 ngày 85; 6–10 ngày 70; trên 10 ngày 50). Việc quá hạn chưa xong chấm C theo số ngày đã chậm.',
+    'D – Trách nhiệm: lãnh đạo chấm khi phê duyệt (100; 95; 85; 70; 50). Chưa chấm thì tạm tính 100.',
+    'B, C, D là trung bình của các việc, việc nặng (khối lượng lớn) ảnh hưởng nhiều hơn.',
+    'KPI = trung bình của A, B, C, D. Điểm = KPI × 70 ÷ 100 (tối đa 70 điểm). 30 điểm tiêu chí chung tính riêng (giai đoạn sau).',
+    'Gia hạn có lý do và được lãnh đạo duyệt sẽ dời hạn, nên không bị tính là chậm.',
     'Khi kỳ đã chốt, số liệu được lưu lại và không thay đổi về sau.',
   ],
 };

@@ -7,6 +7,7 @@ import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../component
 import { formatDate, todayInput } from '../labels.js';
 import { useOnDataChange } from '../live.js';
 import { useAssignableUsers } from './TaskNew.jsx';
+import { IconPlus } from '../components/icons.jsx';
 
 export const ISSUERS = ['Thành uỷ', 'Huyện uỷ', 'Đảng uỷ xã', 'UBND tỉnh', 'UBND huyện', 'UBND xã', 'HĐND xã', 'Sở Văn hoá, Thể thao và Du lịch', 'Sở Lao động – Thương binh và Xã hội', 'Sở Giáo dục và Đào tạo'];
 
@@ -32,7 +33,8 @@ export function Progress({ p, wide }) {
 export const docLabel = (d) => [d.number, d.summary].filter(Boolean).join(' – ');
 
 export default function Documents() {
-  const { isLeader } = useAuth();
+  const { can } = useAuth();
+  const isLeader = can('nhap_van_ban');
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
   const status = params.get('status') ?? 'dang_xu_ly';
@@ -50,7 +52,8 @@ export default function Documents() {
         <h1>Văn bản đến</h1>
         {isLeader && (
           <Link to="/van-ban/moi" className="btn btn-primary">
-            + Nhập văn bản và chia việc
+            <IconPlus size={16} />
+            Nhập văn bản và chia việc
           </Link>
         )}
       </div>

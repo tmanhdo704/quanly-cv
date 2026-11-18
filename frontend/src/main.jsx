@@ -9,12 +9,15 @@ import Dashboard from './pages/Dashboard.jsx';
 import DocumentDetail from './pages/DocumentDetail.jsx';
 import Documents, { DocumentNew } from './pages/Documents.jsx';
 import Extensions from './pages/Extensions.jsx';
+import { Positions } from './pages/Framework.jsx';
 import Guide from './pages/Guide.jsx';
 import Kpi from './pages/Kpi.jsx';
 import Login from './pages/Login.jsx';
 import Notifications from './pages/Notifications.jsx';
+import Permissions from './pages/Permissions.jsx';
 import TaskDetail from './pages/TaskDetail.jsx';
 import TaskNew from './pages/TaskNew.jsx';
+import Stats from './pages/Stats.jsx';
 import Tasks from './pages/Tasks.jsx';
 import Users from './pages/Users.jsx';
 import './fonts.css';
@@ -39,10 +42,17 @@ function RequireAuth({ children }) {
   return children;
 }
 
-function LeaderOnly({ children, tpOnly }) {
-  const { isLeader, isTP } = useAuth();
-  if (tpOnly ? !isTP : !isLeader) return <Navigate to="/" replace />;
-  return children;
+/** Chỉ cho vào khi nhóm quyền có chức năng tương ứng (hoặc là admin với trang quản trị). */
+function Allow({ when, children }) {
+  const auth = useAuth();
+  return when(auth) ? children : <Navigate to="/" replace />;
+}
+const canCreateTask = ({ can }) => can('giao_viec') || can('tu_ghi_nhan');
+const adminOnly = ({ isAdmin }) => isAdmin;
+
+/** Trang chủ: admin không xem dữ liệu công việc nên vào thẳng trang quản lý tài khoản. */
+function Home() {
+  return <Dashboard />;
 }
 
 function App() {
@@ -56,14 +66,14 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Dashboard />} />
+        <Route index element={<Home />} />
         <Route path="van-ban" element={<Documents />} />
         <Route
           path="van-ban/moi"
           element={
-            <LeaderOnly>
+            <Allow when={({ can }) => can('nhap_van_ban')}>
               <DocumentNew />
-            </LeaderOnly>
+            </Allow>
           }
         />
         <Route path="van-ban/:id" element={<DocumentDetail />} />
@@ -71,21 +81,38 @@ function App() {
         <Route
           path="viec/moi"
           element={
-            <LeaderOnly>
+            <Allow when={canCreateTask}>
               <TaskNew />
-            </LeaderOnly>
+            </Allow>
           }
         />
         <Route path="viec/:id" element={<TaskDetail />} />
         <Route path="gia-han" element={<Extensions />} />
         <Route path="danh-muc" element={<Catalog />} />
+        <Route path="danh-muc/vi-tri" element={<Positions />} />
         <Route path="kpi" element={<Kpi />} />
+        <Route
+          path="thong-ke"
+          element={
+            <Allow when={({ can }) => can('xem_thong_ke')}>
+              <Stats />
+            </Allow>
+          }
+        />
         <Route
           path="nguoi-dung"
           element={
-            <LeaderOnly tpOnly>
+            <Allow when={adminOnly}>
               <Users />
-            </LeaderOnly>
+            </Allow>
+          }
+        />
+        <Route
+          path="phan-quyen"
+          element={
+            <Allow when={adminOnly}>
+              <Permissions />
+            </Allow>
           }
         />
         <Route path="thong-bao" element={<Notifications />} />

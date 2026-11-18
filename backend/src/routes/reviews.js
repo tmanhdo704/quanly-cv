@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { EXTENSION_STATUS, REVIEW_RESULT, STATUS } from '../constants.js';
+import { EXTENSION_STATUS, REVIEW_RESULT, SCORE_VALUES, STATUS } from '../constants.js';
 import { Extension, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
+import { lateDays, scoreFromLateDays, scoreFromReturns } from '../services/kpi.js';
 import { notify } from '../services/notify.js';
-import { canManageTask, canViewTask, isLeader } from '../services/permissions.js';
+import { can, canManageTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
 import { badRequest, conflict, forbidden, formatDateVN, notFound, objectId, parse, sameId } from '../utils.js';
 import { serializeTask } from './tasks.js';
@@ -13,12 +14,20 @@ import { serializeTask } from './tasks.js';
 
 export const submissionsRouter = Router();
 
+const score = z.number().refine((v) => SCORE_VALUES.includes(v), 'Điểm phải là 100, 95, 85, 70 hoặc 50');
+
 submissionsRouter.post('/:id/review', async (req, res) => {
   const id = parse(objectId, req.params.id);
   const data = parse(
     z.object({
       result: z.enum([REVIEW_RESULT.DAT, REVIEW_RESULT.TRA_LAI]),
       comment: z.string().trim().max(5000).optional(),
+      // Khi phê duyệt đạt: số lượng hoàn thành, điểm D; B và C tự tính, chỉ gửi khi lãnh đạo điều chỉnh (kèm lý do).
+      quantityDone: z.number().min(0).max(1000).optional(),
+      d: score.optional(),
+      b: score.optional(),
+      c: score.optional(),
+      scoreNote: z.string().trim().max(2000).optional(),
     }),
     req.body,
   );
@@ -36,11 +45,28 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   const latest = await Submission.findOne({ task: task._id }).sort({ submittedAt: -1 }).select('_id');
   if (!sameId(latest, submission)) throw conflict('Chỉ phê duyệt được báo cáo kết quả mới nhất.');
 
+  // Kiểm tra số liệu chấm điểm trước khi lưu bất cứ thứ gì.
+  let scoring = null;
+  if (data.result === REVIEW_RESULT.DAT) {
+    const quantityDone = data.quantityDone ?? task.quantity ?? 1;
+    if (quantityDone > (task.quantity ?? 1)) throw badRequest('Số lượng hoàn thành không vượt số lượng giao.');
+    const bAuto = scoreFromReturns(task.returnCount ?? 0);
+    const cAuto = scoreFromLateDays(lateDays(submission.submittedAt, task.deadline));
+    const b = data.b !== undefined && data.b !== bAuto ? data.b : undefined;
+    const c = data.c !== undefined && data.c !== cAuto ? data.c : undefined;
+    if ((b !== undefined || c !== undefined) && !data.scoreNote) {
+      throw badRequest('Điều chỉnh điểm chất lượng hoặc tiến độ so với mức tự tính thì phải ghi lý do.');
+    }
+    scoring = { quantityDone, b, c };
+  }
+
   const now = new Date();
   submission.review = { result: data.result, comment: data.comment, by: req.user._id, at: now };
   await submission.save();
 
   if (data.result === REVIEW_RESULT.DAT) {
+    task.quantityDone = scoring.quantityDone;
+    task.scores = { d: data.d ?? 100, b: scoring.b, c: scoring.c, note: data.scoreNote, by: req.user._id, at: now };
     transition(task, STATUS.HOAN_THANH, req.user, data.comment, now);
     task.completedAt = submission.submittedAt; // xét đúng hạn theo lúc nộp
     task.approvedAt = now;
@@ -74,14 +100,15 @@ extensionsRouter.get('/', async (req, res) => {
     req.query,
   );
   const filter = status ? { status } : {};
-  if (!isLeader(req.user)) filter.requestedBy = req.user._id;
+  const reviewer = can(req.user, 'phe_duyet');
+  if (!reviewer) filter.requestedBy = req.user._id;
   const items = await Extension.find(filter)
     .sort({ createdAt: -1 })
     .limit(200)
     .populate('requestedBy', 'name')
     .populate('decidedBy', 'name')
     .populate({ path: 'task', select: 'title deadline status assignee createdBy' });
-  const visible = items.filter((e) => e.task && (isLeader(req.user) ? canManageTask(req.user, e.task) : true));
+  const visible = items.filter((e) => e.task && (reviewer ? canManageTask(req.user, e.task) || String(e.requestedBy?._id) === String(req.user._id) : true));
   res.json({ items: visible });
 });
 

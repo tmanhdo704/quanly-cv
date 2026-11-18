@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   ACTIVE_STATUSES,
+  DIFFICULTY_TO_LEVEL,
   DIFFICULTY_VALUES,
+  LEVELS,
   EXTENSION_STATUS,
   PRIORITY_VALUES,
   STATUS,
@@ -11,15 +13,17 @@ import {
   UNASSIGNED_STATUSES,
 } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
-import { CatalogItem, Comment, Extension, StoredFile, Submission } from '../models/index.js';
+import { CatalogItem, Comment, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
+import { lateDays, scoreFromLateDays, scoreFromReturns } from '../services/kpi.js';
 import { notify } from '../services/notify.js';
 import {
   canAssignTo,
   canManageTask,
   canViewTask,
-  isLeader,
+  can,
+  usersWithPerm,
   taskPermissions,
   taskVisibilityFilter,
 } from '../services/permissions.js';
@@ -65,6 +69,11 @@ const loadTask = (check) => async (req, _res, next) => {
   next();
 };
 
+/** Ai cần nhận thông báo phía "người giao": người giao việc, hoặc lãnh đạo có quyền phê duyệt nếu việc tự ghi nhận. */
+async function reviewersOf(task) {
+  return task.selfReported ? usersWithPerm('phe_duyet') : [task.createdBy];
+}
+
 async function resolveAssignee(leader, assigneeId) {
   const assignee = await User.findById(assigneeId);
   if (!assignee) throw badRequest('Không tìm thấy người thực hiện.');
@@ -72,6 +81,25 @@ async function resolveAssignee(leader, assigneeId) {
     throw forbidden('Không thể giao việc cho người này (ngoài phạm vi uỷ quyền, là chính bạn hoặc tài khoản đã khoá).');
   }
   return assignee;
+}
+
+/** Đổi tỷ trọng một việc có chủ trì/phối hợp: tổng tỷ trọng của cả nhóm (trừ việc đã huỷ) không quá 100%. */
+async function assertShareTotal(task, share) {
+  const root = task.coordinationOf ?? task._id;
+  const others = await Task.find({ $or: [{ _id: root }, { coordinationOf: root }], _id: { $ne: task._id }, status: { $ne: STATUS.HUY } })
+    .select('share')
+    .lean();
+  if (!others.length) return;
+  const rest = others.reduce((s, t) => s + (t.share ?? 100), 0);
+  if (share + rest > 100) {
+    throw badRequest(`Tổng tỷ trọng của chủ trì và người phối hợp sẽ là ${share + rest}%, không được quá 100%. Phần còn lại cho việc này tối đa ${Math.max(0, 100 - rest)}%.`);
+  }
+}
+
+/** Kỳ KPI chứa hạn của công việc đã chốt thì không sửa phân loại được nữa. */
+async function assertKpiOpen(task) {
+  const closed = await KpiSnapshot.exists({ start: { $lte: task.deadline }, end: { $gt: task.deadline } });
+  if (closed) throw conflict('Kỳ KPI chứa công việc này đã chốt, không sửa phân loại được nữa.');
 }
 
 async function assignTask(task, user, now) {
@@ -160,9 +188,17 @@ export const createSchema = z.object({
   assignee: objectId.nullish(),
   deadline: deadlineSchema,
   priority: z.enum(PRIORITY_VALUES).optional(),
-  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+  level: z.enum(LEVELS).optional(),
+  difficulty: z.enum(DIFFICULTY_VALUES).optional(), // thang cũ, quy sang level nếu không có level
   assignNow: z.boolean().optional(),
   catalogItem: objectId.nullish(),
+  quantity: z.number().min(0.1, 'Số lượng phải lớn hơn 0').max(1000).optional(),
+  share: z.number().int().min(1).max(100).optional(),
+  // Người phối hợp: mỗi người một việc phối hợp riêng, kèm tỷ trọng; tổng tỷ trọng (cả chủ trì) không quá 100%.
+  coordinators: z
+    .array(z.object({ user: objectId, share: z.number().int().min(1, 'Tỷ trọng tối thiểu 1%').max(99) }))
+    .max(10)
+    .optional(),
 });
 
 /**
@@ -184,7 +220,7 @@ export async function prepareTask(user, data, { document = null, now = new Date(
       ),
     };
   }
-  return new Task({
+  const task = new Task({
     catalog,
     document: document?._id,
     title: data.title,
@@ -193,10 +229,14 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     assignee: assignee?._id,
     deadline: data.deadline,
     priority: data.priority,
-    difficulty: data.difficulty,
+    level: data.level ?? (catalog?.complexity && LEVELS.includes(catalog.complexity) ? catalog.complexity : DIFFICULTY_TO_LEVEL[data.difficulty] ?? 'N2'),
     status: STATUS.TAO,
     statusHistory: [{ from: null, to: STATUS.TAO, by: user._id, at: now }],
+    quantity: data.quantity ?? 1,
+    share: data.share ?? 100,
+    role: data.role ?? 'chu_tri',
   });
+  return task;
 }
 
 /** Lưu công việc đã dựng; giao ngay (kèm thông báo) nếu assignNow. */
@@ -207,13 +247,72 @@ export async function commitTask(task, user, assignNow, now = new Date()) {
 }
 
 router.post('/', async (req, res) => {
-  if (!isLeader(req.user)) throw forbidden('Chỉ trưởng phòng hoặc phó phòng được tạo công việc.');
   const data = parse(createSchema, req.body);
   const now = new Date();
-  const task = await prepareTask(req.user, data, { now });
+  // Tự ghi nhận: người thực hiện là chính mình (việc được chuyển qua phần mềm văn bản của tỉnh…).
+  if (sameId(data.assignee, req.user._id)) {
+    if (!can(req.user, 'tu_ghi_nhan')) {
+      throw forbidden(
+        can(req.user, 'giao_viec')
+          ? 'Không giao việc cho chính mình được. Chọn người thực hiện khác.'
+          : 'Nhóm quyền của bạn chưa được bật chức năng tự ghi nhận việc.',
+      );
+    }
+    const task = await createSelfReported(req.user, data, now);
+    return res.status(201).json({ task: serializeTask(task, now) });
+  }
+  if (!can(req.user, 'giao_viec')) throw forbidden('Nhóm quyền của bạn chưa được bật chức năng giao việc.');
+  const coordinators = data.coordinators ?? [];
+  if (coordinators.length) {
+    if (!data.assignee) throw badRequest('Chọn người chủ trì trước khi thêm người phối hợp.');
+    const ids = coordinators.map((c) => String(c.user));
+    if (new Set(ids).size !== ids.length) throw badRequest('Mỗi người phối hợp chỉ chọn một lần.');
+    if (ids.includes(String(data.assignee))) throw badRequest('Người chủ trì không đồng thời là người phối hợp.');
+  }
+  const coordShare = coordinators.reduce((s, c) => s + c.share, 0);
+  const mainShare = data.share ?? (coordinators.length ? 100 - coordShare : 100);
+  if (coordShare > 99) {
+    throw badRequest(`Tổng tỷ trọng của người phối hợp là ${coordShare}%, phải để lại ít nhất 1% cho người chủ trì.`);
+  }
+  if (mainShare < 1 || mainShare + coordShare > 100) {
+    throw badRequest(`Tổng tỷ trọng của chủ trì (${mainShare}%) và người phối hợp (${coordShare}%) là ${mainShare + coordShare}%, không được quá 100%.`);
+  }
+  // Kiểm tra cả loạt trước khi lưu việc nào.
+  const task = await prepareTask(req.user, { ...data, share: mainShare }, { now });
+  const coordTasks = [];
+  for (const c of coordinators) {
+    coordTasks.push(
+      await prepareTask(req.user, { ...data, assignee: c.user, share: c.share, role: 'phoi_hop', coordinators: undefined }, { now }),
+    );
+  }
   await commitTask(task, req.user, data.assignNow, now);
-  res.status(201).json({ task: serializeTask(task, now) });
+  for (const t of coordTasks) {
+    t.coordinationOf = task._id;
+    await commitTask(t, req.user, data.assignNow, now);
+  }
+  res.status(201).json({ task: serializeTask(task, now), coordinationTasks: coordTasks.map((t) => serializeTask(t, now)) });
 });
+
+/** Việc tự ghi nhận: vào thẳng "Đang thực hiện"; báo lãnh đạo; tính KPI khi kết quả được phê duyệt. */
+async function createSelfReported(user, data, now) {
+  if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
+  const task = await prepareTask(user, { ...data, assignee: null, assignNow: false }, { now });
+  task.assignee = user._id;
+  task.selfReported = true;
+  task.assignedAt = now;
+  task.originalDeadline = task.deadline;
+  task.status = STATUS.DANG_LAM;
+  task.statusHistory.push({ from: STATUS.TAO, to: STATUS.DANG_LAM, by: user._id, at: now, note: 'Tự ghi nhận việc' });
+  await task.save();
+  await notify({
+    users: await usersWithPerm('phe_duyet'),
+    actor: user._id,
+    type: 'tu_ghi_nhan',
+    task,
+    message: `${user.name} tự ghi nhận công việc "${task.title}", hạn ${formatDateVN(task.deadline)}.`,
+  });
+  return task;
+}
 
 // ───────────────────────── Chi tiết ─────────────────────────
 
@@ -228,7 +327,7 @@ router.get('/:id', async (req, res) => {
     { path: 'statusHistory.by', select: 'name' },
     { path: 'deadlineHistory.by', select: 'name' },
   ]);
-  const [submissions, extensions] = await Promise.all([
+  const [submissions, extensions, coordination] = await Promise.all([
     Submission.find({ task: task._id })
       .sort({ submittedAt: -1 })
       .populate('submittedBy', 'name')
@@ -238,12 +337,26 @@ router.get('/:id', async (req, res) => {
       .sort({ createdAt: -1 })
       .populate('requestedBy', 'name')
       .populate('decidedBy', 'name'),
+    Task.find({ $or: [{ coordinationOf: task._id }, ...(task.coordinationOf ? [{ _id: task.coordinationOf }] : [])] })
+      .select('title status assignee share role deadline')
+      .populate('assignee', 'name'),
   ]);
+  // Điểm B, C tự tính theo báo cáo kết quả mới nhất: để lãnh đạo xem trước khi phê duyệt.
+  const latest = submissions[0];
+  const days = latest ? lateDays(latest.submittedAt, task.deadline) : null;
+  const scoring = {
+    returns: task.returnCount ?? 0,
+    bAuto: scoreFromReturns(task.returnCount ?? 0),
+    lateDays: days,
+    cAuto: days == null ? null : scoreFromLateDays(days),
+  };
   const hasPendingExtension = extensions.some((e) => e.status === EXTENSION_STATUS.CHO_DUYET);
   res.json({
     task: serializeTask(task),
     submissions,
     extensions,
+    coordination,
+    scoring,
     permissions: taskPermissions(req.user, base, { hasPendingExtension }),
   });
 });
@@ -254,29 +367,57 @@ const updateSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().trim().max(20000).optional(),
   priority: z.enum(PRIORITY_VALUES).optional(),
-  difficulty: z.enum(DIFFICULTY_VALUES).optional(),
+  level: z.enum(LEVELS).optional(),
   deadline: deadlineSchema.optional(),
   assignee: objectId.nullish(),
+  quantity: z.number().min(0.1).max(1000).optional(),
+  quantityDone: z.number().min(0).max(1000).optional(),
+  share: z.number().int().min(1).max(100).optional(),
 });
+
+const CLASSIFY_KEYS = ['quantity', 'quantityDone', 'share', 'level'];
 
 router.patch('/:id', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
-  if (TERMINAL_STATUSES.includes(task.status)) throw conflict('Công việc đã kết thúc, không sửa được nữa.');
   const data = parse(updateSchema, req.body);
+  // Việc đã kết thúc: chỉ sửa được phân loại để chấm KPI (số lượng, tỷ trọng, mức độ), khi kỳ chưa chốt.
+  if (TERMINAL_STATUSES.includes(task.status)) {
+    const other = Object.keys(data).filter((k) => !CLASSIFY_KEYS.includes(k) && data[k] !== undefined);
+    if (other.length) throw conflict('Công việc đã kết thúc: chỉ sửa được phân loại để chấm KPI.');
+  }
+  if (Object.keys(data).some((k) => CLASSIFY_KEYS.includes(k) && data[k] !== undefined)) await assertKpiOpen(task);
+  if (data.quantityDone !== undefined && task.status !== STATUS.HOAN_THANH) {
+    throw badRequest('Số lượng hoàn thành chỉ ghi được cho việc đã hoàn thành.');
+  }
+  if (data.share !== undefined && data.share !== task.share) await assertShareTotal(task, data.share);
+  for (const k of ['quantity', 'quantityDone', 'share']) {
+    if (data[k] !== undefined) task[k] = data[k];
+  }
+  if (task.quantityDone != null && task.quantityDone > task.quantity) throw badRequest('Số lượng hoàn thành không vượt số lượng giao.');
   const now = new Date();
   const earlyStage = UNASSIGNED_STATUSES.includes(task.status);
 
-  for (const k of ['title', 'description', 'priority', 'difficulty']) {
+  for (const k of ['title', 'description', 'priority', 'level']) {
     if (data[k] !== undefined) task[k] = data[k];
   }
 
   if (data.deadline && data.deadline.getTime() !== task.deadline.getTime()) {
-    if (!earlyStage) {
+    // Việc tự ghi nhận: lãnh đạo được chỉnh hạn do người làm tự đặt (có lưu lịch sử).
+    if (!earlyStage && !task.selfReported) {
       throw conflict('Người thực hiện đã tiếp nhận: muốn đổi hạn xử lý phải qua đề nghị gia hạn để lưu lý do.');
     }
     if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
-    if (task.status === STATUS.GIAO) {
+    if (task.selfReported && !earlyStage) {
+      task.deadlineHistory.push({
+        from: task.deadline,
+        to: data.deadline,
+        by: req.user._id,
+        at: now,
+        reason: 'Lãnh đạo điều chỉnh hạn của việc tự ghi nhận',
+      });
+      task.originalDeadline = data.deadline;
+    } else if (task.status === STATUS.GIAO) {
       task.deadlineHistory.push({
         from: task.deadline,
         to: data.deadline,
@@ -290,7 +431,8 @@ router.patch('/:id', async (req, res) => {
   }
 
   let reassignedFrom = null;
-  if (data.assignee !== undefined && !sameId(data.assignee, task.assignee)) {
+  const assigneeChanged = data.assignee !== undefined && !sameId(data.assignee, task.assignee);
+  if (assigneeChanged) {
     if (!earlyStage) throw conflict('Chỉ đổi người thực hiện được khi công việc chưa được tiếp nhận.');
     if (data.assignee === null) {
       if (task.status === STATUS.GIAO) throw badRequest('Công việc đã giao phải có người nhận.');
@@ -336,7 +478,7 @@ function assigneeAction(to, from, type, verb) {
     if (task.status !== from) throw conflict('Trạng thái công việc đã thay đổi, vui lòng tải lại trang.');
     transition(task, to, req.user);
     await task.save();
-    await notify({ users: [task.createdBy], actor: req.user._id, type, task, message: `${req.user.name} ${verb} "${task.title}".` });
+    await notify({ users: await reviewersOf(task), actor: req.user._id, type, task, message: `${req.user.name} ${verb} "${task.title}".` });
     res.json({ task: serializeTask(task) });
   };
 }
@@ -357,7 +499,7 @@ router.post('/:id/decline', async (req, res) => {
   await task.save();
   await rejectPendingExtensions(task, req.user, 'Người thực hiện đã từ chối tiếp nhận');
   await notify({
-    users: [task.createdBy],
+    users: await reviewersOf(task),
     actor: req.user._id,
     type: 'tu_choi_nhan',
     task,
@@ -382,7 +524,9 @@ router.post('/:id/cancel', async (req, res) => {
 // ───────────────────────── Văn bản gốc ─────────────────────────
 
 const requireManageOpen = (user, task) => {
-  if (!canManageTask(user, task)) throw forbidden();
+  // Người tự ghi nhận được đính kèm văn bản gốc cho việc của mình.
+  const selfOwner = task.selfReported && sameId(task.assignee, user._id);
+  if (!canManageTask(user, task) && !selfOwner) throw forbidden();
   if (TERMINAL_STATUSES.includes(task.status)) throw conflict('Công việc đã kết thúc.');
 };
 
@@ -431,7 +575,7 @@ router.post('/:id/submissions', loadTask(requireCanSubmit), uploadFiles('files')
   transition(task, STATUS.NOP, req.user, isResubmit ? 'Báo cáo lại sau khi chỉnh sửa' : null, now);
   await task.save();
   await notify({
-    users: [task.createdBy],
+    users: await reviewersOf(task),
     actor: req.user._id,
     type: 'nop_bai',
     task,
@@ -455,7 +599,7 @@ router.post('/:id/comments', async (req, res) => {
   const comment = await Comment.create({ task: task._id, author: req.user._id, content });
   await comment.populate('author', 'name role');
   await notify({
-    users: [task.assignee, task.createdBy],
+    users: [task.assignee, ...(await reviewersOf(task))],
     actor: req.user._id,
     type: 'trao_doi',
     task,
@@ -487,7 +631,7 @@ router.post('/:id/extensions', async (req, res) => {
     newDeadline: data.newDeadline,
   });
   await notify({
-    users: [task.createdBy],
+    users: await reviewersOf(task),
     actor: req.user._id,
     type: 'xin_gia_han',
     task,

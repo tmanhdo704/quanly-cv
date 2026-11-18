@@ -1,0 +1,112 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { KPI_EXCLUDED_STATUSES, ROLES, STATUS } from '../constants.js';
+import { requirePerm } from '../middleware/auth.js';
+import { Task } from '../models/Task.js';
+import { classifyTask, currentPeriodValue, OUTCOME } from '../services/kpi.js';
+import { getKpi } from '../services/kpiStore.js';
+import { parse, VN_OFFSET_MS } from '../utils.js';
+
+/**
+ * Số liệu cho trang Thống kê (biểu đồ) của lãnh đạo, trong một lần gọi.
+ * Cùng quy tắc với KPI: việc thuộc kỳ theo hạn hiện hành; không tính việc chưa giao, bị từ chối nhận, đã huỷ.
+ */
+const router = Router();
+router.use(requirePerm('xem_thong_ke', 'Nhóm quyền của bạn chưa được xem thống kê của phòng.'));
+
+const querySchema = z.object({
+  period: z.enum(['quarter', 'year']).default('year'),
+  value: z.string().optional(),
+});
+
+
+const monthKey = (d) => new Date(new Date(d).getTime() + VN_OFFSET_MS).toISOString().slice(0, 7);
+const round = (n, f = 10) => Math.round(n * f) / f;
+
+router.get('/', async (req, res) => {
+  const { period, value } = parse(querySchema, req.query);
+  const now = new Date();
+  const kpi = await getKpi(period, value ?? currentPeriodValue(period, now), now);
+  const { start, end } = kpi.period;
+
+  // Các tháng trong kỳ.
+  const months = [];
+  for (let d = new Date(start); d < end; ) {
+    const key = monthKey(d);
+    months.push({ key, label: `T${Number(key.slice(5))}`, assigned: 0, completed: 0, onTime: 0, late: 0, overdue: 0 });
+    const [y, m] = key.split('-').map(Number);
+    d = new Date(Date.UTC(y, m, 1) - VN_OFFSET_MS);
+  }
+  const byMonth = new Map(months.map((m) => [m.key, m]));
+
+  const tasks = await Task.find({
+    assignee: { $ne: null },
+    status: { $nin: KPI_EXCLUDED_STATUSES },
+    $or: [{ assignedAt: { $gte: start, $lt: end } }, { completedAt: { $gte: start, $lt: end } }, { deadline: { $gte: start, $lt: end } }],
+  })
+    .select('status deadline assignedAt completedAt catalog.section')
+    .lean();
+
+  const sections = new Map();
+  for (const t of tasks) {
+    if (t.assignedAt >= start && t.assignedAt < end) {
+      byMonth.get(monthKey(t.assignedAt)).assigned++;
+      const name = t.catalog?.section || 'Việc ngoài danh mục';
+      sections.set(name, (sections.get(name) ?? 0) + 1);
+    }
+    if (t.status === STATUS.HOAN_THANH && t.completedAt >= start && t.completedAt < end) byMonth.get(monthKey(t.completedAt)).completed++;
+    if (t.deadline >= start && t.deadline < end) {
+      const m = byMonth.get(monthKey(t.deadline));
+      const o = classifyTask(t, now);
+      if (o === OUTCOME.DUNG_HAN) m.onTime++;
+      else if (o === OUTCOME.TRE_HAN) m.late++;
+      else if (o === OUTCOME.QUA_HAN) m.overdue++;
+    }
+  }
+  for (const m of months) {
+    const evaluated = m.onTime + m.late + m.overdue;
+    m.onTimeRate = evaluated ? round((m.onTime / evaluated) * 100) : null;
+    m.future = new Date(Date.UTC(+m.key.slice(0, 4), +m.key.slice(5) - 1, 1) - VN_OFFSET_MS) > now;
+    m.partial = !m.future && new Date(Date.UTC(+m.key.slice(0, 4), +m.key.slice(5), 1) - VN_OFFSET_MS) > now;
+  }
+
+  const sectionList = [...sections.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
+
+  const rows = kpi.rows.filter((r) => r.role !== ROLES.ADMIN);
+  const sum = (k) => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
+  const evaluated = sum('onTime') + sum('late') + sum('overdue');
+  // Lãnh đạo được chấm như chuyên viên nhưng chưa có cách tính chuẩn: không tính vào điểm trung bình của phòng.
+  const scored = rows.filter((r) => r.counted > 0 && r.role !== ROLES.LANH_DAO);
+  res.json({
+    period: kpi.period,
+    closed: kpi.closed,
+    summary: {
+      staff: rows.filter((r) => r.role !== ROLES.LANH_DAO).length,
+      leaders: rows.filter((r) => r.role === ROLES.LANH_DAO).length,
+      total: sum('total'),
+      completed: sum('completed'),
+      onTime: sum('onTime'),
+      late: sum('late'),
+      overdue: sum('overdue'),
+      pending: sum('pending'),
+      onTimeRate: evaluated ? round((sum('onTime') / evaluated) * 100) : null,
+      avgPoints: scored.length ? round(scored.reduce((s, r) => s + r.officialPoints, 0) / scored.length, 100) : null,
+    },
+    months,
+    people: rows.map((r) => ({
+      userId: r.userId,
+      name: r.name,
+      leader: r.role === ROLES.LANH_DAO,
+      counted: r.counted ?? 0,
+      onTime: r.onTime,
+      late: r.late,
+      overdue: r.overdue,
+      pending: r.pending,
+      points: r.officialPoints ?? 0,
+      kpi: r.kpi ?? null,
+    })),
+    sections: sectionList,
+  });
+});
+
+export default router;

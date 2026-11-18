@@ -13,13 +13,45 @@ export const forbidden = (msg = 'Bạn không có quyền thực hiện thao tá
 export const notFound = (msg = 'Không tìm thấy dữ liệu.') => new HttpError(404, msg);
 export const conflict = (msg) => new HttpError(409, msg);
 
-/** Kiểm tra dữ liệu đầu vào bằng zod; lỗi trả về 400 với thông báo tiếng Việt. */
+// Tên tiếng Việt của các trường, dùng khi zod trả câu báo mặc định (tiếng Anh).
+const FIELD_LABELS = {
+  title: 'Tên công việc',
+  description: 'Nội dung',
+  deadline: 'Hạn xử lý',
+  assignee: 'Người thực hiện',
+  quantity: 'Số lượng',
+  quantityDone: 'Số lượng hoàn thành',
+  share: 'Tỷ trọng',
+  level: 'Mức độ phức tạp',
+  priority: 'Mức độ ưu tiên',
+  newPassword: 'Mật khẩu mới',
+  currentPassword: 'Mật khẩu hiện tại',
+  password: 'Mật khẩu',
+  username: 'Tên đăng nhập',
+  name: 'Họ tên',
+  email: 'Email',
+  detail: 'Công việc chi tiết',
+  section: 'Lĩnh vực',
+  content: 'Nội dung báo cáo',
+  reason: 'Lý do',
+  comment: 'Ý kiến',
+};
+const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵđèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹ]/i;
+
+/**
+ * Kiểm tra dữ liệu đầu vào bằng zod; lỗi trả về 400 với thông báo tiếng Việt, không lộ tên trường kỹ thuật.
+ * Câu báo tự viết (tiếng Việt) giữ nguyên; câu mặc định của zod đổi thành "<tên trường>: thông tin chưa hợp lệ".
+ */
 export function parse(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
     const first = result.error.issues[0];
-    const field = first.path.join('.');
-    throw badRequest(field ? `${field}: ${first.message}` : first.message, result.error.issues);
+    const key = [...first.path].reverse().find((p) => typeof p === 'string');
+    const label = FIELD_LABELS[key];
+    const message = VIETNAMESE.test(first.message)
+      ? first.message
+      : `${label ?? 'Dữ liệu gửi lên'}: thông tin chưa hợp lệ hoặc còn thiếu.`;
+    throw badRequest(message, result.error.issues);
   }
   return result.data;
 }

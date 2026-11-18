@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
+import { can, getPermissionMatrix, permsFor } from '../services/permissions.js';
 import { forbidden, HttpError } from '../utils.js';
 
 export const COOKIE_NAME = 'qlcv_token';
@@ -39,6 +40,8 @@ export async function requireAuth(req, _res, next) {
   if (!user || !user.active || user.tokenVersion !== payload.v) {
     throw new HttpError(401, 'Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại.');
   }
+  // Nạp quyền theo nhóm (admin cấu hình) để các route kiểm tra bằng can(user, 'quyền').
+  user.$locals.perms = permsFor(user.role, await getPermissionMatrix());
   req.user = user;
   next();
 }
@@ -51,6 +54,15 @@ export function requirePasswordChanged(req, _res, next) {
   next();
 }
 
+/** Yêu cầu một quyền chức năng (do admin bật/tắt cho nhóm). */
+export const requirePerm =
+  (key, message = 'Nhóm quyền của bạn chưa được bật chức năng này.') =>
+  (req, _res, next) => {
+    if (!can(req.user, key)) throw forbidden(message);
+    next();
+  };
+
+/** Admin chỉ quản trị hệ thống, không được xem dữ liệu công việc. */
 export const requireRole =
   (...roles) =>
   (req, _res, next) => {

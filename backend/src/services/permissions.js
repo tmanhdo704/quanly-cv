@@ -1,38 +1,77 @@
-import { ROLES, TERMINAL_STATUSES } from '../constants.js';
+import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, TERMINAL_STATUSES } from '../constants.js';
+import { Setting } from '../models/index.js';
+import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
 
-// Phân quyền đơn giản:
-// - Lãnh đạo (trưởng phòng, phó phòng): giao việc, theo dõi, phê duyệt mọi công việc của phòng.
-//   Chỉ trưởng phòng quản lý tài khoản và danh mục.
-// - Chuyên viên: chỉ thấy và xử lý việc được giao cho mình.
-export const isTruongPhong = (user) => user.role === ROLES.TRUONG_PHONG;
-export const isPhoPhong = (user) => user.role === ROLES.PHO_PHONG;
-export const isLeader = (user) => isTruongPhong(user) || isPhoPhong(user);
+/**
+ * Phân quyền theo nhóm do admin cấu hình:
+ *  - admin: chuyên viên CNTT quản trị hệ thống; có MỌI quyền của lãnh đạo (để hỗ trợ, sửa giúp khi trưởng phòng
+ *    thao tác sai) cộng quản lý tài khoản, phân quyền. Admin không nhận việc và không có trong bảng KPI.
+ *    Mọi thao tác đều ghi tên người làm trong lịch sử công việc.
+ *  - lanh_dao / chuyen_vien: mỗi nhóm có bộ quyền bật/tắt (xem PERMISSIONS trong constants.js).
+ * Quyền của người đăng nhập được nạp vào user.$locals.perms ở middleware requireAuth.
+ */
+const SETTING_KEY = 'permissions';
 
-/** Lãnh đạo quản lý toàn phòng. Giữ hàm này để các nơi gọi không phải đổi. */
-export function inScope(leader) {
-  return isLeader(leader);
+export const isAdmin = (user) => user?.role === ROLES.ADMIN;
+
+export function normalizeMatrix(value) {
+  const out = {};
+  for (const group of PERMISSION_GROUPS) {
+    out[group] = {};
+    for (const p of PERMISSIONS) {
+      const v = value?.[group]?.[p.key];
+      out[group][p.key] = typeof v === 'boolean' ? v : p.defaults[group];
+    }
+  }
+  return out;
 }
 
-export function canAssignTo(leader, assignee) {
-  if (!isLeader(leader) || !assignee || !assignee.active) return false;
-  if (sameId(leader._id, assignee._id)) return false; // không tự giao cho mình
-  return assignee.role !== ROLES.TRUONG_PHONG;
+export async function getPermissionMatrix() {
+  const s = await Setting.findOne({ key: SETTING_KEY }).lean();
+  return normalizeMatrix(s?.value);
+}
+
+export async function setPermissionMatrix(matrix, user) {
+  const value = normalizeMatrix(matrix);
+  await Setting.findOneAndUpdate({ key: SETTING_KEY }, { value, updatedBy: user._id }, { upsert: true });
+  return value;
+}
+
+/** Quyền của một vai trò. Admin luôn có toàn quyền (trừ tự ghi nhận việc, vì admin không nhận việc). */
+export function permsFor(role, matrix) {
+  if (role === ROLES.ADMIN) return Object.fromEntries(PERMISSION_KEYS.map((k) => [k, k !== 'tu_ghi_nhan']));
+  return { ...(matrix[role] ?? {}) };
+}
+
+export const can = (user, key) => Boolean(user?.$locals?.perms?.[key]);
+
+/** Có quyền quản lý công việc của người khác (phê duyệt, sửa, giao lại, huỷ). */
+export const isLeader = (user) => can(user, 'phe_duyet');
+
+export function canAssignTo(user, assignee) {
+  if (!can(user, 'giao_viec') || !assignee || !assignee.active) return false;
+  if (sameId(user._id, assignee._id)) return false; // tự ghi nhận việc của mình đi theo quyền "tu_ghi_nhan"
+  return assignee.role !== ROLES.ADMIN;
 }
 
 export function canViewTask(user, task) {
-  return isLeader(user) || sameId(task.assignee, user._id);
+  if (isAdmin(user)) return true;
+  if (sameId(task.assignee, user._id) || sameId(task.createdBy, user._id)) return true;
+  return can(user, 'xem_toan_phong');
 }
 
-/** Sửa, giao, huỷ, phê duyệt, cho ý kiến gia hạn. Người được giao không tự quản lý việc của mình. */
+/** Sửa, giao lại, huỷ, phê duyệt, cho ý kiến gia hạn. Người được giao không tự quản lý việc của mình. */
 export function canManageTask(user, task) {
   if (sameId(task.assignee, user._id)) return false;
-  return isLeader(user);
+  return isAdmin(user) || can(user, 'phe_duyet');
 }
 
 /** Bộ lọc MongoDB tương ứng với canViewTask. */
 export function taskVisibilityFilter(user) {
-  return isLeader(user) ? {} : { assignee: user._id };
+  if (isAdmin(user)) return {};
+  if (can(user, 'xem_toan_phong')) return {};
+  return { $or: [{ assignee: user._id }, { createdBy: user._id }] };
 }
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
@@ -42,7 +81,7 @@ export function taskPermissions(user, task, { hasPendingExtension = false } = {}
   const open = !TERMINAL_STATUSES.includes(task.status);
   return {
     canEdit: manage && open,
-    canAssign: manage && ['tao', 'tu_choi'].includes(task.status),
+    canAssign: manage && can(user, 'giao_viec') && ['tao', 'tu_choi'].includes(task.status),
     canAccept: isAssignee && task.status === 'giao',
     canDecline: isAssignee && task.status === 'giao',
     canStart: isAssignee && task.status === 'nhan',
@@ -52,6 +91,16 @@ export function taskPermissions(user, task, { hasPendingExtension = false } = {}
     canRequestExtension:
       isAssignee && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status) && !hasPendingExtension,
     canDecideExtension: manage && open,
-    canAttachSource: manage && open,
+    canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
+    // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
+    canClassify: manage && task.status !== 'huy',
   };
+}
+
+/** Những người (đang hoạt động) thuộc nhóm có quyền `key`: để gửi thông báo cần xử lý. */
+export async function usersWithPerm(key) {
+  const matrix = await getPermissionMatrix();
+  const roles = PERMISSION_GROUPS.filter((g) => matrix[g][key]);
+  if (!roles.length) return [];
+  return User.find({ role: { $in: roles }, active: true }).select('_id name');
 }
