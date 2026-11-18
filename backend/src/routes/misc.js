@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Comment, Document, Extension, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { canViewDocument } from '../services/documents.js';
+import { navCounts } from '../services/navCounts.js';
 import { canViewTask } from '../services/permissions.js';
 import { getStorage } from '../services/storage.js';
 import { notFound, objectId, parse } from '../utils.js';
@@ -92,7 +93,7 @@ const latest = (model, field) =>
     .then((d) => d?.[field]?.getTime() ?? 0);
 
 syncRouter.get('/', async (req, res) => {
-  const [tasks, comments, extensions, submissions, documents, mine, unreadCount] = await Promise.all([
+  const [tasks, comments, extensions, submissions, documents, mine, unreadCount, counts] = await Promise.all([
     latest(Task, 'updatedAt'),
     latest(Comment, 'createdAt'),
     latest(Extension, 'updatedAt'),
@@ -100,8 +101,9 @@ syncRouter.get('/', async (req, res) => {
     latest(Document, 'updatedAt'),
     Notification.findOne({ user: req.user._id }).sort({ createdAt: -1 }).select('createdAt').lean(),
     Notification.countDocuments({ user: req.user._id, read: false }),
+    navCounts(req.user),
   ]);
   const version = Math.max(tasks, comments, extensions, submissions, documents, mine?.createdAt?.getTime() ?? 0);
   res.set('Cache-Control', 'no-store');
-  res.json({ version, unreadCount });
+  res.json({ version, unreadCount, counts });
 });

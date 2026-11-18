@@ -1,0 +1,33 @@
+// Các "mục" công việc trên thanh bên và trang Công việc (một định nghĩa dùng chung).
+// `count` là khoá số đếm do máy chủ trả trong /api/sync (backend/src/services/navCounts.js) – phải cùng bộ lọc.
+import { ACTIVE_STATUSES } from './labels.js';
+
+export const STAFF_VIEWS = [
+  { key: 'moi', label: 'Việc mới', count: 'moi', tone: 'warn', params: { status: 'giao', scope: 'assigned' } },
+  { key: 'dang-lam', label: 'Đang làm', count: 'dang-lam', params: { status: 'nhan,dang_lam,tra_lai', scope: 'assigned' } },
+  { key: 'qua-han', label: 'Quá hạn', count: 'qua-han-cua-toi', tone: 'danger', params: { overdue: '1', scope: 'assigned' } },
+  { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet-cua-toi', params: { status: 'nop', scope: 'assigned' } },
+  { key: 'hoan-thanh', label: 'Đã hoàn thành', params: { status: 'hoan_thanh', scope: 'assigned', sort: '-deadline' } },
+];
+
+export const LEADER_VIEWS = [
+  { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet', tone: 'warn', params: { status: 'nop' } },
+  { key: 'tu-choi', label: 'Từ chối tiếp nhận', count: 'tu-choi', tone: 'warn', params: { status: 'tu_choi' } },
+  { key: 'qua-han', label: 'Quá hạn', count: 'qua-han', tone: 'danger', params: { overdue: '1' } },
+  { key: 'dang-xu-ly', label: 'Đang theo dõi', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao', 'tu_choi'].join(',') } },
+  // Lãnh đạo cũng có thể được giao việc (phó phòng): chỉ hiện khi có việc.
+  { key: 'cua-toi', label: 'Việc của tôi', count: ['moi', 'dang-lam'], params: { status: 'giao,nhan,dang_lam,tra_lai,nop', scope: 'assigned' }, optional: true },
+  { key: 'tat-ca', label: 'Tất cả công việc', params: { sort: '-deadline' } },
+];
+
+export const viewsFor = (isLeader) => (isLeader ? LEADER_VIEWS : STAFF_VIEWS);
+
+/** Số đếm của một mục (cộng nhiều khoá nếu cần); null nếu mục không có số. */
+export function viewCount(view, counts) {
+  if (!view.count || !counts) return null;
+  const keys = Array.isArray(view.count) ? view.count : [view.count];
+  return keys.reduce((s, k) => s + (counts[k] ?? 0), 0);
+}
+
+/** Mục mặc định khi mở trang Công việc không kèm ?tab=… */
+export const defaultView = (isLeader) => (isLeader ? 'dang-xu-ly' : 'dang-lam');

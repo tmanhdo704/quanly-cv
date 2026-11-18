@@ -1,34 +1,21 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { Link } from 'react-router-dom';
+import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
+import MonthCalendar, { dayKey, monthDays, todayKey } from '../components/MonthCalendar.jsx';
 import { RespondButtons } from '../components/TaskActions.jsx';
 import { Empty, ErrorBox, Loading, StatusBadge, useApi } from '../components/ui.jsx';
-import {
-  daysUntil,
-  levelOf,
-  formatDate,
-  formatDateTime,
-  num,
-  percent,
-  PRIORITY_LABELS,
-  ROLE_LABELS,
-} from '../labels.js';
+import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, ROLE_LABELS } from '../labels.js';
 import { ExtensionItem } from './TaskDetail.jsx';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
-import { IconAlert, IconDocument, IconDone, IconExtension, IconInbox, IconNext, IconPlus, IconTasks } from '../components/icons.jsx';
+import { IconAlert, IconChart, IconDocument, IconExtension, IconInbox, IconPlus, IconTasks } from '../components/icons.jsx';
 
-const todayLabel = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'numeric',
-  year: 'numeric',
-});
+const dayTitle = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric' });
+const CAL_STATUSES = 'tao,giao,tu_choi,nhan,dang_lam,nop,tra_lai,hoan_thanh';
 
 
-export function Stat({ label, value, to, tone, hint, icon: Icon }) {
+export function Stat({ label, value, to, tone, hint, icon: Icon, onClick, active }) {
   const body = (
     <>
       <span className="stat-top">
@@ -43,6 +30,13 @@ export function Stat({ label, value, to, tone, hint, icon: Icon }) {
       {hint && <span className="stat-hint">{hint}</span>}
     </>
   );
+  if (onClick) {
+    return (
+      <button type="button" className={`stat card ${tone ?? ''} ${active ? 'active' : ''}`} onClick={onClick} aria-pressed={Boolean(active)}>
+        {body}
+      </button>
+    );
+  }
   return to ? (
     <Link to={to} className={`stat card ${tone ?? ''}`}>
       {body}
@@ -58,20 +52,6 @@ function DueText({ task }) {
   if (d === 0) return <span className="warn">Hạn hôm nay</span>;
   if (d === 1) return <span className="warn">Hạn ngày mai</span>;
   return <span>Hạn {formatDate(task.deadline)}</span>;
-}
-
-function Section({ title, count, action, children, tone }) {
-  return (
-    <section className={`card dash-section ${tone ?? ''}`}>
-      <div className="row-between dash-section-head">
-        <h2>
-          {title} {count != null && <span className="count-pill">{count}</span>}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function TaskLine({ t, who = 'assignee', extra }) {
@@ -114,76 +94,119 @@ function NewTaskCard({ t, canExtend, onChanged }) {
   );
 }
 
-function MyWork({ mine, reload, compactTitle }) {
-  const pendingExt = new Set(mine.pendingExtensionTaskIds);
-  const attention = [...mine.overdue, ...mine.dueSoon.filter((t) => t.status !== 'giao')];
+function Requests({ leader, reload }) {
+  const n = leader.declined.length + leader.extensions.length + leader.messages.length;
+  if (!n) return <Empty>Không có đề nghị nào.</Empty>;
   return (
     <>
-      <Section
-        title={compactTitle ? 'Việc tôi mới được giao' : 'Việc mới được giao – cần tiếp nhận'}
-        count={mine.newTasks.length}
-        tone={mine.newTasks.length ? 'highlight' : ''}
-      >
-        {mine.newTasks.length ? (
-          <div className="new-tasks">
-            {mine.newTasks.map((t) => (
-              <NewTaskCard key={t.id} t={t} canExtend={!pendingExt.has(t.id)} onChanged={reload} />
-            ))}
+      {leader.declined.map((t) => (
+        <div key={t.id} className="request-item">
+          <div className="row-between">
+            <span>
+              <span className="badge status-tu_choi">Từ chối tiếp nhận</span> <Link to={`/viec/${t.id}`}>{t.title}</Link>
+            </span>
+            <Link to={`/viec/${t.id}`} className="btn btn-small">
+              Xem và giao lại
+            </Link>
           </div>
-        ) : (
-          <Empty>Không có việc mới. Khi được giao việc, công việc sẽ hiện ở đây để đồng chí tiếp nhận, từ chối hoặc gửi đề nghị.</Empty>
-        )}
-      </Section>
-
-      {attention.length > 0 && (
-        <Section title="Cần chú ý: quá hạn, sắp đến hạn" count={attention.length} tone="warn-section">
-          {attention.map((t) => (
-            <TaskLine key={t.id} t={t} who="creator" />
-          ))}
-        </Section>
-      )}
-
-      <Section title="Đang thực hiện" count={mine.inProgress.length} action={<Link to="/viec" className="more-link">Xem tất cả <IconNext size={16} /></Link>}>
-        {mine.inProgress.length ? (
-          mine.inProgress.map((t) => (
-            <TaskLine
-              key={t.id}
-              t={t}
-              who="creator"
-              extra={t.status === 'tra_lai' ? <span className="danger small">Bị trả lại để chỉnh sửa – mở để xem ý kiến và báo cáo lại</span> : null}
-            />
-          ))
-        ) : (
-          <Empty>Không có công việc đang thực hiện.</Empty>
-        )}
-      </Section>
-
-      {mine.waitingReview.length > 0 && (
-        <Section title="Đã báo cáo kết quả, chờ phê duyệt" count={mine.waitingReview.length}>
-          {mine.waitingReview.map((t) => (
-            <TaskLine key={t.id} t={t} who="creator" />
-          ))}
-        </Section>
-      )}
+          <p className="small">
+            <strong>{t.assignee?.name}</strong>: {t.declineReason}
+          </p>
+        </div>
+      ))}
+      {leader.extensions.map((e) => (
+        <div key={e.id} className="request-item">
+          <span className="badge ext-cho_duyet">Đề nghị gia hạn</span>
+          <ExtensionItem e={e} showTask canDecide onChange={reload} />
+        </div>
+      ))}
+      {leader.messages.map((m) => (
+        <div key={m.id} className="request-item">
+          <div className="row-between">
+            <span>
+              <span className="badge status-giao">Xin ý kiến</span> {m.message}
+            </span>
+            {m.task && (
+              <Link to={`/viec/${m.task.id}`} className="btn btn-small">
+                Xem và trả lời
+              </Link>
+            )}
+          </div>
+          <span className="muted small">{formatDateTime(m.createdAt)}</span>
+        </div>
+      ))}
     </>
   );
 }
 
-function LeaderWork({ leader, reload }) {
-  const requests = leader.declined.length + leader.extensions.length + leader.messages.length;
+function Workload({ rows }) {
+  if (!rows.length) return <Empty>Chưa có cán bộ trong phạm vi quản lý.</Empty>;
   return (
-    <>
-      <Section
-        title="Văn bản đang xử lý"
-        count={leader.documents.length}
-        action={
-          <Link to="/van-ban" className="more-link">
-            Tất cả văn bản <IconNext size={16} />
-          </Link>
-        }
-      >
-        {leader.documents.length ? (
-          leader.documents.map((doc) => (
+    <table className="kpi-table workload">
+      <thead>
+        <tr>
+          <th>Họ tên</th>
+          <th>Chờ nhận</th>
+          <th>Đang làm</th>
+          <th>Chờ duyệt</th>
+          <th>Quá hạn</th>
+          <th title="Hoàn thành trong tháng này">Xong tháng</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.userId}>
+            <td>
+              <Link to={`/viec?tab=tat-ca&assignee=${r.userId}`}>{r.name}</Link>
+            </td>
+            <td>{r.newTasks || <span className="muted">0</span>}</td>
+            <td>{r.inProgress || <span className="muted">0</span>}</td>
+            <td>{r.waitingReview || <span className="muted">0</span>}</td>
+            <td className={r.overdue ? 'danger' : ''}>{r.overdue || <span className="muted">0</span>}</td>
+            <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const list = (items, render, empty) => (items.length ? items.map(render) : <Empty>{empty}</Empty>);
+
+/** Các thẻ "Cần xử lý" theo vai trò. Mỗi thẻ: key, nhãn, số, nội dung. */
+function workTabs({ leader, mine, reload, hasMine }) {
+  const pendingExt = new Set(mine.pendingExtensionTaskIds);
+  const myNew = (t) => <NewTaskCard key={t.id} t={t} canExtend={!pendingExt.has(t.id)} onChanged={reload} />;
+  const myLine = (t) => (
+    <TaskLine
+      key={t.id}
+      t={t}
+      who="creator"
+      extra={t.status === 'tra_lai' ? <span className="danger small">Bị trả lại để chỉnh sửa – mở để xem ý kiến</span> : null}
+    />
+  );
+  if (leader) {
+    const requests = leader.declined.length + leader.extensions.length + leader.messages.length;
+    return [
+      {
+        key: 'duyet',
+        label: 'Chờ duyệt',
+        count: leader.toReview.length,
+        content: list(
+          leader.toReview,
+          (t) => <TaskLine key={t.id} t={t} extra={<span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>} />,
+          'Không có kết quả nào chờ phê duyệt.',
+        ),
+      },
+      { key: 'de-nghi', label: 'Đề nghị', count: requests, content: <Requests leader={leader} reload={reload} /> },
+      { key: 'qua-han', label: 'Quá hạn', count: leader.overdue.length, content: list(leader.overdue, (t) => <TaskLine key={t.id} t={t} />, 'Không có việc quá hạn.') },
+      {
+        key: 'van-ban',
+        label: 'Văn bản',
+        count: leader.documents.length,
+        content: list(
+          leader.documents,
+          (doc) => (
             <Link key={doc.id} to={`/van-ban/${doc.id}`} className={`task-line ${doc.docStatus === 'qua_han' ? 'row-overdue' : ''}`}>
               <span className="cell-title">
                 <strong>{docLabel(doc)}</strong>
@@ -194,333 +217,216 @@ function LeaderWork({ leader, reload }) {
               </span>
               <DocStatus doc={doc} />
             </Link>
-          ))
-        ) : (
-          <Empty>
-            Chưa có văn bản đang xử lý. Bấm <strong>Nhập văn bản đến</strong> để chia việc theo văn bản.
-          </Empty>
-        )}
-      </Section>
-
-      <Section title="Kết quả chờ phê duyệt" count={leader.toReview.length} tone={leader.toReview.length ? 'highlight' : ''}>
-        {leader.toReview.length ? (
-          leader.toReview.map((t) => (
-            <TaskLine key={t.id} t={t} extra={<span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>} />
-          ))
-        ) : (
-          <Empty>Không có kết quả nào chờ phê duyệt.</Empty>
-        )}
-      </Section>
-
-      <Section title="Đề nghị của người thực hiện" count={requests}>
-        {requests === 0 && <Empty>Không có đề nghị nào.</Empty>}
-
-        {leader.declined.map((t) => (
-          <div key={t.id} className="request-item">
-            <div className="row-between">
-              <span>
-                <span className="badge status-tu_choi">Từ chối tiếp nhận</span> <Link to={`/viec/${t.id}`}>{t.title}</Link>
-              </span>
-              <Link to={`/viec/${t.id}`} className="btn btn-small">
-                Xem và giao lại
-              </Link>
-            </div>
-            <p className="small">
-              <strong>{t.assignee?.name}</strong>: {t.declineReason}
-            </p>
-          </div>
-        ))}
-
-        {leader.extensions.map((e) => (
-          <div key={e.id} className="request-item">
-            <span className="badge ext-cho_duyet">Đề nghị gia hạn</span>
-            <ExtensionItem e={e} showTask canDecide onChange={reload} />
-          </div>
-        ))}
-
-        {leader.messages.map((m) => (
-          <div key={m.id} className="request-item">
-            <div className="row-between">
-              <span>
-                <span className="badge status-giao">Xin ý kiến</span> {m.message}
-              </span>
-              {m.task && (
-                <Link to={`/viec/${m.task.id}`} className="btn btn-small">
-                  Xem và trả lời
-                </Link>
-              )}
-            </div>
-            <span className="muted small">{formatDateTime(m.createdAt)}</span>
-          </div>
-        ))}
-      </Section>
-
-      {leader.overdue.length > 0 && (
-        <Section title="Công việc quá hạn" count={leader.overdue.length} tone="warn-section" action={<Link to="/viec?tab=qua-han" className="more-link">Xem tất cả <IconNext size={16} /></Link>}>
-          {leader.overdue.slice(0, 8).map((t) => (
-            <TaskLine key={t.id} t={t} />
-          ))}
-        </Section>
-      )}
-
-      <Section title="Tình hình thực hiện theo người" action={<Link to="/kpi" className="more-link">Xem đánh giá KPI <IconNext size={16} /></Link>}>
-        {leader.workload.length ? (
-          <div className="table-wrap">
-            <table className="kpi-table workload">
-              <thead>
-                <tr>
-                  <th>Họ tên</th>
-                  <th>Chờ nhận</th>
-                  <th>Đang làm</th>
-                  <th>Chờ duyệt</th>
-                  <th>Quá hạn</th>
-                  <th title="Hoàn thành trong tháng này">Xong tháng này</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leader.workload.map((r) => (
-                  <tr key={r.userId}>
-                    <td>
-                      <Link to={`/viec?tab=tat-ca&assignee=${r.userId}`}>{r.name}</Link>
-                    </td>
-                    <td>{r.newTasks || <span className="muted">0</span>}</td>
-                    <td>{r.inProgress || <span className="muted">0</span>}</td>
-                    <td>{r.waitingReview || <span className="muted">0</span>}</td>
-                    <td className={r.overdue ? 'danger' : ''}>{r.overdue || <span className="muted">0</span>}</td>
-                    <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty>Chưa có cán bộ trong phạm vi quản lý.</Empty>
-        )}
-      </Section>
-
-      {leader.drafts.length > 0 && (
-        <Section title="Dự thảo chưa giao" count={leader.drafts.length}>
-          {leader.drafts.map((t) => (
-            <TaskLine key={t.id} t={t} />
-          ))}
-        </Section>
-      )}
-    </>
-  );
+          ),
+          'Chưa có văn bản đang xử lý.',
+        ),
+      },
+      { key: 'theo-nguoi', label: 'Theo người', content: <Workload rows={leader.workload} /> },
+      ...(leader.drafts.length ? [{ key: 'du-thao', label: 'Dự thảo', count: leader.drafts.length, content: leader.drafts.map((t) => <TaskLine key={t.id} t={t} />) }] : []),
+      ...(hasMine
+        ? [
+            {
+              key: 'cua-toi',
+              label: 'Việc của tôi',
+              count: mine.newTasks.length + mine.inProgress.length,
+              content: (
+                <>
+                  {mine.newTasks.length > 0 && <div className="new-tasks">{mine.newTasks.map(myNew)}</div>}
+                  {mine.inProgress.map(myLine)}
+                </>
+              ),
+            },
+          ]
+        : []),
+    ];
+  }
+  const attention = [...mine.overdue, ...mine.dueSoon.filter((t) => t.status !== 'giao')];
+  return [
+    {
+      key: 'moi',
+      label: 'Việc mới',
+      count: mine.newTasks.length,
+      content: mine.newTasks.length ? <div className="new-tasks">{mine.newTasks.map(myNew)}</div> : <Empty>Không có việc mới.</Empty>,
+    },
+    { key: 'chu-y', label: 'Cần chú ý', count: attention.length, content: list(attention, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc quá hạn hay sắp đến hạn.') },
+    { key: 'dang-lam', label: 'Đang làm', count: mine.inProgress.length, content: list(mine.inProgress, myLine, 'Không có việc đang thực hiện.') },
+    { key: 'cho-duyet', label: 'Chờ duyệt', count: mine.waitingReview.length, content: list(mine.waitingReview, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc chờ phê duyệt.') },
+  ];
 }
 
-function KpiCard({ title, k, to, team = false }) {
-  const points = team ? k?.avgPoints : k?.counted > 0 ? k.officialPoints : null;
-  return (
-    <section className="card dash-kpi">
-      <div className="row-between">
-        <h2>{title}</h2>
-        <Link to={to} className="more-link">
-          Chi tiết <IconNext size={16} />
-        </Link>
-      </div>
-      {k && (k.total > 0 || k.people) ? (
-        <>
-          <div className="kpi-big">
-            {points == null ? '—' : num(points)}
-            {points != null && <small className="muted">/70</small>}
-          </div>
-          <div className="muted small">
-            {points == null
-              ? 'chưa có việc đến hạn hoặc hoàn thành để chấm điểm'
-              : team
-                ? `điểm trung bình của ${k.scoredPeople} chuyên viên`
-                : 'điểm kết quả nhiệm vụ (tạm tính)'}
-          </div>
-          {points != null && (
-            <span className="meter wide" aria-hidden="true">
-              <span style={{ width: `${(points / 70) * 100}%` }} />
-            </span>
-          )}
-          <dl className="kpi-mini">
-            <div>
-              <dt>Số công việc</dt>
-              <dd>{k.total}</dd>
-            </div>
-            <div>
-              <dt>Đúng hạn</dt>
-              <dd>
-                {k.onTime}
-                {k.onTimeRate != null && <span className="muted small"> ({percent(k.onTimeRate)})</span>}
-              </dd>
-            </div>
-            <div>
-              <dt>Trễ / quá hạn</dt>
-              <dd className={k.late + k.overdue ? 'danger' : ''}>{k.late + k.overdue}</dd>
-            </div>
-            <div>
-              <dt>Lần trả lại</dt>
-              <dd>{k.returns}</dd>
-            </div>
-          </dl>
-        </>
-      ) : (
-        <p className="muted small">Chưa có việc nào đến hạn trong tháng.</p>
-      )}
-    </section>
-  );
-}
-
-function Notifications({ items }) {
-  const navigate = useNavigate();
-  return (
-    <section className="card">
-      <div className="row-between">
-        <h2>Thông báo mới</h2>
-        <Link to="/thong-bao" className="more-link">
-          Tất cả <IconNext size={16} />
-        </Link>
-      </div>
-      {items.length ? (
-        <ul className="dash-notes">
-          {items.map((n) => (
-            <li key={n.id}>
-              <button
-                className={`notif ${n.read ? '' : 'unread'} type-${n.type}`}
-                onClick={async () => {
-                  if (!n.read) await api.post(`/notifications/${n.id}/read`).catch(() => {});
-                  window.dispatchEvent(new Event('notifications:changed'));
-                  if (n.task) navigate(`/viec/${n.task.id}`);
-                }}
-              >
-                <span>{n.message}</span>
-                <span className="muted small">{formatDateTime(n.createdAt)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">Chưa có thông báo.</p>
-      )}
-    </section>
-  );
-}
-
-/** Gợi ý xem hướng dẫn cho người mới; ẩn đi được (nhớ trong trình duyệt). */
-function WelcomeTip() {
-  const KEY = 'qlcv.hideGuideTip';
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return localStorage.getItem(KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  if (hidden) return null;
-  return (
-    <div className="alert alert-info welcome-tip">
-      <span>
-        Lần đầu sử dụng? Xem <Link to="/huong-dan">Hướng dẫn sử dụng</Link> để biết cách tiếp nhận, báo cáo kết quả và theo dõi công việc.
-      </span>
-      <button
-        className="btn btn-small"
-        onClick={() => {
-          try {
-            localStorage.setItem(KEY, '1');
-          } catch {
-            /* trình duyệt chặn lưu trữ: chỉ ẩn trong lần này */
-          }
-          setHidden(true);
-        }}
-      >
-        Đã hiểu, ẩn gợi ý
-      </button>
-    </div>
-  );
-}
-
+/**
+ * Trang chủ gọn trong một màn hình (máy tính): ô số liệu; lịch tháng; việc của ngày đang chọn; các việc cần xử lý theo thẻ.
+ * Các khung tự cuộn bên trong nên cả trang không phải cuộn.
+ */
 export default function Dashboard() {
-  const { user, isLeader, can } = useAuth();
+  const { user, can } = useAuth();
   const d = useApi(() => api.get('/dashboard'), []);
-  useOnDataChange(d.reload);
-  const reload = () => {
+  const team = can('xem_toan_phong');
+  const today = todayKey();
+  const [ym, setYm] = useState(today.slice(0, 7));
+  const [selected, setSelected] = useState(today);
+  const [person, setPerson] = useState(team ? '' : 'toi');
+  const [tab, setTab] = useState(null);
+  const days = monthDays(ym);
+  const cal = useApi(
+    () =>
+      api.get(
+        `/tasks${qs({
+          from: days[0].key,
+          to: days.at(-1).key,
+          limit: 500,
+          status: CAL_STATUSES,
+          ...(person === 'toi' ? { assignee: user.id } : person ? { assignee: person } : {}),
+        })}`,
+      ),
+    [ym, person],
+  );
+  const users = useApi(() => (team ? api.get('/users') : Promise.resolve({ items: [] })), [team]);
+  const reloadAll = () => {
     d.reload();
+    cal.reload();
+  };
+  useOnDataChange(reloadAll);
+  const reload = () => {
+    reloadAll();
     window.dispatchEvent(new Event('notifications:changed'));
   };
 
-
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
-  const { mine, leader, myKpi, teamKpi, notifications, period } = d.data;
+  const { mine, leader, myKpi, teamKpi, period } = d.data;
   const hasMine = mine.newTasks.length + mine.inProgress.length + mine.waitingReview.length > 0;
+  const tabs = workTabs({ leader, mine, reload, hasMine });
+  const activeKey = tab && tabs.some((t) => t.key === tab) ? tab : (tabs.find((t) => t.count > 0) ?? tabs[0]).key;
+  const active = tabs.find((t) => t.key === activeKey);
+  const tile = (key) => ({ onClick: () => setTab(key), active: activeKey === key });
 
+  const kpiPoints = leader ? teamKpi?.avgPoints : myKpi?.counted > 0 ? myKpi.officialPoints : null;
+  const kpiTile = {
+    icon: IconChart,
+    label: `KPI ${period.label.toLowerCase()}`,
+    value: kpiPoints == null ? '—' : `${num(kpiPoints)}/70`,
+    hint: leader ? 'trung bình chuyên viên' : 'của tôi, tạm tính',
+    to: leader ? `/kpi?period=month&value=${period.key}` : `/kpi?period=month&value=${period.key}&user=${user.id}`,
+  };
+  const requests = leader ? leader.declined.length + leader.extensions.length + leader.messages.length : 0;
   const stats = leader
     ? [
-        { icon: IconInbox, label: 'Kết quả chờ phê duyệt', value: leader.toReview.length, to: '/viec?tab=cho-duyet', tone: leader.toReview.length ? 'tone-warn' : '' },
-        {
-          icon: IconExtension,
-          label: 'Đề nghị chờ xử lý',
-          value: leader.declined.length + leader.extensions.length + leader.messages.length,
-          hint: `${leader.declined.length} từ chối tiếp nhận · ${leader.extensions.length} gia hạn`,
-          tone: leader.declined.length + leader.extensions.length ? 'tone-warn' : '',
-        },
-        { icon: IconAlert, label: 'Công việc quá hạn', value: leader.overdue.length, to: '/viec?tab=qua-han', tone: leader.overdue.length ? 'tone-danger' : '' },
-        { icon: IconTasks, label: 'Đang xử lý', hint: 'gồm cả việc chờ tiếp nhận', value: leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0), to: '/viec' },
-        { icon: IconDone, label: 'Hoàn thành tháng này', value: leader.workload.reduce((s, r) => s + r.doneThisMonth, 0), tone: 'tone-ok' },
+        { icon: IconInbox, label: 'Chờ phê duyệt', value: leader.toReview.length, tone: leader.toReview.length ? 'tone-warn' : '', ...tile('duyet') },
+        { icon: IconExtension, label: 'Đề nghị chờ xử lý', value: requests, tone: requests ? 'tone-warn' : '', ...tile('de-nghi') },
+        { icon: IconAlert, label: 'Quá hạn', value: leader.overdue.length, tone: leader.overdue.length ? 'tone-danger' : '', ...tile('qua-han') },
+        { icon: IconTasks, label: 'Đang xử lý', value: leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0), ...tile('theo-nguoi') },
+        kpiTile,
       ]
     : [
-        { icon: IconDocument, label: 'Việc mới chờ tiếp nhận', value: mine.newTasks.length, tone: mine.newTasks.length ? 'tone-warn' : '' },
-        { icon: IconTasks, label: 'Đang thực hiện', value: mine.inProgress.length, to: '/viec' },
-        { icon: IconAlert, label: 'Quá hạn', value: mine.overdue.length, tone: mine.overdue.length ? 'tone-danger' : '' },
-        { icon: IconInbox, label: 'Chờ phê duyệt', value: mine.waitingReview.length, to: '/viec?tab=cho-duyet' },
-        { icon: IconDone, label: 'Hoàn thành tháng này', value: mine.completedThisMonth, tone: 'tone-ok' },
+        { icon: IconDocument, label: 'Việc mới', value: mine.newTasks.length, tone: mine.newTasks.length ? 'tone-warn' : '', ...tile('moi') },
+        { icon: IconAlert, label: 'Quá hạn', value: mine.overdue.length, tone: mine.overdue.length ? 'tone-danger' : '', ...tile('chu-y') },
+        { icon: IconTasks, label: 'Đang làm', value: mine.inProgress.length, ...tile('dang-lam') },
+        { icon: IconInbox, label: 'Chờ phê duyệt', value: mine.waitingReview.length, ...tile('cho-duyet') },
+        kpiTile,
       ];
 
+  const calTasks = cal.data?.items ?? [];
+  const dayTasks = calTasks.filter((t) => dayKey(t.deadline) === selected);
+  const staff = (users.data?.items ?? []).filter((u) => u.role !== 'admin' && u.active !== false && u.id !== user.id);
+
   return (
-    <div className="dashboard">
-      <div className="page-head">
-        <div>
-          <h1>Xin chào, {user.name}</h1>
-          <p className="muted small">
-            {ROLE_LABELS[user.role]} · {todayLabel.format(new Date())}
-          </p>
-        </div>
+    <div className="dashboard dash-one">
+      <div className="dash-head">
+        <h1>
+          Xin chào, {user.name} <span className="muted small">· {ROLE_LABELS[user.role]}</span>
+        </h1>
         <div className="row" style={{ marginTop: 0 }}>
           {can('giao_viec') && (
-            <Link to="/viec/moi" className="btn">
+            <Link to="/viec/moi" className="btn btn-small">
               <IconPlus size={16} />
               Giao việc lẻ
             </Link>
           )}
           {can('tu_ghi_nhan') && (
-            <Link to="/viec/moi?self=1" className="btn">
+            <Link to="/viec/moi?self=1" className="btn btn-small">
               <IconPlus size={16} />
               Ghi nhận việc của tôi
             </Link>
           )}
           {can('giao_viec') && (
-            <Link to="/danh-muc" className="btn">
+            <Link to="/danh-muc" className="btn btn-small">
               Giao từ danh mục
             </Link>
           )}
         </div>
       </div>
 
-      <WelcomeTip />
-
-      <div className="stats">
-        {stats.map((s) => (
-          <Stat key={s.label} {...s} />
+      <div className="stats compact">
+        {stats.map((st) => (
+          <Stat key={st.label} {...st} />
         ))}
       </div>
 
-      <div className="dash-grid">
-        <div className="dash-main">
-          {leader ? <LeaderWork leader={leader} reload={reload} /> : <MyWork mine={mine} reload={reload} />}
-          {leader && hasMine && <MyWork mine={mine} reload={reload} compactTitle />}
+      <div className="dash-body">
+        <section className="card dash-cal">
+          <ErrorBox error={cal.error} />
+          <MonthCalendar
+            ym={ym}
+            tasks={calTasks}
+            selected={selected}
+            onSelect={setSelected}
+            onMonth={(next, day) => {
+              setYm(next);
+              setSelected(day);
+            }}
+            toolbar={
+              team && (
+                <select className="cal-person" value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Xem lịch của">
+                  <option value="">Cả phòng</option>
+                  <option value="toi">Việc của tôi</option>
+                  {staff.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              )
+            }
+          />
+        </section>
+
+        <div className="dash-side">
+          <section className="card dash-panel" aria-live="polite">
+            <div className="dash-panel-head">
+              <h2>{dayTitle.format(new Date(`${selected}T00:00:00Z`)).replace(/^./, (c) => c.toUpperCase())}</h2>
+              <span className="muted small">{dayTasks.length ? `${dayTasks.length} việc đến hạn` : 'không có việc đến hạn'}</span>
+            </div>
+            <div className="dash-panel-body">
+              {dayTasks.length ? (
+                dayTasks.map((t) => <TaskLine key={t.id} t={t} who={person === 'toi' || !team ? 'creator' : 'assignee'} />)
+              ) : (
+                <p className="muted small">Bấm một ngày trên lịch để xem các việc đến hạn ngày đó.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="card dash-panel">
+            <div className="tabs dash-tabs" role="tablist" aria-label="Việc cần xử lý">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={t.key === activeKey}
+                  className={`tab ${t.key === activeKey ? 'active' : ''}`}
+                  onClick={() => setTab(t.key)}
+                >
+                  {t.label}
+                  {t.count > 0 && <span className="count-pill">{t.count}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="dash-panel-body" role="tabpanel">
+              {active.content}
+            </div>
+          </section>
         </div>
-        <aside className="dash-aside">
-          {leader && <KpiCard title={`KPI của phòng · ${period.label}`} k={teamKpi} team to={`/kpi?period=month&value=${period.key}`} />}
-          {(!leader || myKpi?.total > 0) && (
-            <KpiCard title={`KPI của tôi · ${period.label}`} k={myKpi} to={`/kpi?period=month&value=${period.key}&user=${user.id}`} />
-          )}
-          <Notifications items={notifications} />
-        </aside>
       </div>
     </div>
   );

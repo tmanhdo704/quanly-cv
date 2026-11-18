@@ -42,7 +42,10 @@ async function request(method, url, body, { onWaking } = {}) {
   const deadline = Date.now() + 90_000;
   for (;;) {
     try {
-      return await once(method, url, body);
+      const data = await once(method, url, body);
+      // Thao tác ghi (giao, tiếp nhận, phê duyệt…) xong thì cập nhật ngay số đếm trên thanh bên.
+      if (!retry && !url.startsWith('/auth/')) window.dispatchEvent(new Event('counts:refresh'));
+      return data;
     } catch (err) {
       if (err.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event('auth:expired'));
       if (err.status === 428) window.dispatchEvent(new Event('auth:must-change-password'));

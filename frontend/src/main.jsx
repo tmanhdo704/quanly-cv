@@ -90,6 +90,7 @@ function App() {
         <Route path="gia-han" element={<Extensions />} />
         <Route path="danh-muc" element={<Catalog />} />
         <Route path="danh-muc/vi-tri" element={<Positions />} />
+        <Route path="lich" element={<Navigate to="/" replace />} />
         <Route path="kpi" element={<Kpi />} />
         <Route
           path="thong-ke"

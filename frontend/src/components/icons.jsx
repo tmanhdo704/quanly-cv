@@ -14,9 +14,12 @@ import {
   Clock,
   Download,
   FileText,
+  Eye,
+  Hourglass,
   Inbox,
   KeyRound,
   LayoutDashboard,
+  ListChecks,
   Library,
   LogOut,
   Menu,
@@ -28,6 +31,7 @@ import {
   ShieldCheck,
   TrendingUp,
   UserCheck,
+  UserX,
   Users,
   X,
   XCircle,
@@ -60,6 +64,10 @@ export const IconMenu = wrap(Menu);
 export const IconMessage = wrap(MessageSquare);
 export const IconAttach = wrap(Paperclip);
 export const IconPlus = wrap(Plus);
+export const IconWatch = wrap(Eye);
+export const IconWaiting = wrap(Hourglass);
+export const IconAll = wrap(ListChecks);
+export const IconDeclined = wrap(UserX);
 export const IconStats = wrap(TrendingUp);
 export const IconEdit = wrap(Pencil);
 export const IconSend = wrap(Send);

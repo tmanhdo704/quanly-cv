@@ -9,7 +9,7 @@ import { api } from './api/client.js';
 const POLL_MS = 20_000;
 
 export function useLiveSync() {
-  const [state, setState] = useState({ unreadCount: 0, checkedAt: null });
+  const [state, setState] = useState({ unreadCount: 0, checkedAt: null, counts: null });
   const last = useRef(null);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useLiveSync() {
           window.dispatchEvent(new CustomEvent('data:changed', { detail: d }));
         }
         last.current = d.version;
-        setState({ unreadCount: d.unreadCount, checkedAt: new Date() });
+        setState({ unreadCount: d.unreadCount, counts: d.counts ?? null, checkedAt: new Date() });
       } catch {
         /* mất mạng hoặc máy chủ đang khởi động: thử lại lần sau */
       }
@@ -37,14 +37,16 @@ export function useLiveSync() {
     schedule();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
-    // Sau một thao tác của chính người dùng (đọc thông báo...) thì kiểm tra lại ngay.
+    // Sau một thao tác của chính người dùng (đọc thông báo, tiếp nhận việc...) thì kiểm tra lại ngay.
     window.addEventListener('notifications:changed', check);
+    window.addEventListener('counts:refresh', check);
     return () => {
       alive = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
       window.removeEventListener('notifications:changed', check);
+      window.removeEventListener('counts:refresh', check);
     };
   }, []);
 

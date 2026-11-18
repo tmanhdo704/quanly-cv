@@ -116,12 +116,24 @@ export default function Guide() {
               <strong>Lãnh đạo</strong>: văn bản đang xử lý kèm tiến độ, kết quả chờ phê duyệt, đề nghị của người thực hiện, công việc quá hạn, tình hình thực hiện của từng người, KPI của phòng.
             </li>
             <li>
-              Biểu tượng <strong>chuông</strong> ở góc trên bên phải báo số thông báo chưa đọc. Menu chính nằm bên trái (trên điện thoại: bấm nút ba gạch ở góc trên).
+              <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Quá hạn, Chờ phê duyệt,
+              Đã hoàn thành; lãnh đạo thấy Chờ phê duyệt, Đề nghị gia hạn, Từ chối tiếp nhận, Quá hạn, Đang theo dõi, Tất cả công việc, Văn bản đến. Số màu
+              đỏ là việc quá hạn, màu vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên báo mọi thông báo chung. Trên điện thoại:
+              bấm nút ba gạch ở góc trên để mở thanh bên.
             </li>
             <li>
               Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần (chữ "Đã đồng bộ" có chấm xanh ở thanh trên): không cần bấm tải lại để thấy việc mới hay kết quả mới.
             </li>
+            <li>
+              <strong>Đồng hồ</strong> ở thanh trên cùng (giờ Việt Nam, thứ, ngày); bấm vào để về Trang chủ.
+            </li>
           </ul>
+          <h3>Lịch công việc trên Trang chủ</h3>
+          <p>
+            Trang chủ gói trong một màn hình: hàng ô số liệu ở trên; <strong>lịch tháng</strong> bên trái; bên phải là các việc đến hạn của ngày đang chọn và
+            các việc cần xử lý chia theo thẻ (bấm ô số liệu để mở thẻ tương ứng). Mỗi việc nằm trên lịch ở ngày <strong>hạn xử lý</strong>, tô màu: đỏ quá
+            hạn, vàng chờ duyệt, xanh dương đang làm, xám chờ nhận, xanh lá hoàn thành. Lãnh đạo xem lịch cả phòng hoặc chọn từng người.
+          </p>
         </section>
 
         <section className="card" id="chuyen-vien">
@@ -228,7 +240,7 @@ export default function Guide() {
               mức độ và người phụ trách được điền sẵn.
             </li>
             <li>
-              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao việc mới</B> ở trang Công việc.
+              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao việc mới</B> ở đầu các trang danh sách công việc.
             </li>
           </ul>
           <ol className="steps">
@@ -277,7 +289,7 @@ export default function Guide() {
           <h3>5.4. Theo dõi tiến độ</h3>
           <ul>
             <li>
-              Trang <Link to="/viec">Công việc</Link>: bảng danh sách có lọc theo trạng thái (Đang theo dõi, Chờ phê duyệt, Quá hạn…) và theo người thực hiện.
+              Các mục công việc ở thanh bên (Đang theo dõi, Chờ phê duyệt, Quá hạn, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
             </li>
             <li>
               Bảng <strong>Tình hình thực hiện theo người</strong> trên Trang chủ: mỗi người đang có bao nhiêu việc, quá hạn bao nhiêu.

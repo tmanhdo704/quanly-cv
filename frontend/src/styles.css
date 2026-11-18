@@ -2242,3 +2242,514 @@ th.num {
     display: none;
   }
 }
+
+/* ───────────── Đồng hồ (thanh trên cùng) ───────────── */
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.clock:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.clock-time {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.clock-date {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .clock-date {
+    display: none;
+  }
+}
+/* Điện thoại đã có đồng hồ riêng: ẩn để thanh trên cùng không bị tràn. */
+@media (max-width: 600px) {
+  .clock {
+    display: none;
+  }
+}
+
+/* ───────────── Lịch công việc ───────────── */
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-3);
+}
+.cal-toolbar select {
+  width: auto;
+  min-width: 220px;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.cal-nav h2 {
+  margin: 0;
+  min-width: 140px;
+  text-align: center;
+  font-size: 1.125rem;
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Màu theo trạng thái việc; luôn đi kèm chữ (chú thích, danh sách ngày). */
+.kind-overdue {
+  --kind: var(--status-critical);
+  --kind-bg: #fde8e8;
+}
+.kind-review {
+  --kind: var(--status-warning);
+  --kind-bg: #fef6dd;
+}
+.kind-doing {
+  --kind: var(--series-1);
+  --kind-bg: #e6f0fb;
+}
+.kind-new {
+  --kind: #7c8796;
+  --kind-bg: #eef1f4;
+}
+.kind-done {
+  --kind: var(--status-good);
+  --kind-bg: #e5f5e5;
+}
+.cal-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--kind);
+  flex-shrink: 0;
+}
+.cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--sp-4);
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .cal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cal-card {
+  margin: 0;
+  padding: var(--sp-2);
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.cal-weekday {
+  padding: var(--sp-2) var(--sp-1);
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 108px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.cal-day:hover {
+  border-color: var(--line-strong);
+  background: #fbfcfd;
+}
+.cal-day.weekend {
+  background: #f8fafc;
+}
+.cal-day.out {
+  opacity: 0.45;
+}
+.cal-day.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cal-date {
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day.today .cal-date {
+  background: var(--accent);
+  color: #fff;
+}
+.cal-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cal-chip {
+  display: block;
+  padding: 1px 6px;
+  border-left: 3px solid var(--kind);
+  border-radius: 3px;
+  background: var(--kind-bg);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-more {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.cal-dots {
+  display: none;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.cal-dots .cal-key {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+@media (max-width: 720px) {
+  .cal-day {
+    min-height: 56px;
+    padding: 4px;
+  }
+  .cal-items {
+    display: none;
+  }
+  .cal-dots {
+    display: flex;
+  }
+  .cal-weekday {
+    font-size: 0.6875rem;
+    padding: var(--sp-1) 0;
+  }
+  .cal-toolbar select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+.cal-agenda {
+  margin: 0;
+}
+.cal-agenda h2 {
+  font-size: 1rem;
+  margin-bottom: 2px;
+}
+.cal-day-list {
+  list-style: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.cal-day-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--kind);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* ───────────── Trang chủ một màn hình ───────────── */
+.dash-one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+.dash-head h1 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+.stats.compact {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+}
+.stats.compact .stat {
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.stats.compact .stat-icon {
+  width: 26px;
+  height: 26px;
+}
+.stats.compact .stat-value {
+  font-size: 1.5rem;
+}
+.stats.compact .stat-hint {
+  font-size: 0.75rem;
+}
+button.stat:hover {
+  border-color: #94a3b8;
+}
+.stat.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.dash-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+  gap: var(--sp-3);
+  align-items: stretch;
+}
+.dash-cal {
+  margin: 0;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.dash-panel {
+  margin: 0;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dash-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.dash-panel-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.dash-panel-body {
+  overflow-y: auto;
+  min-height: 0;
+}
+.dash-panel-body {
+  overflow-x: hidden;
+}
+.dash-panel-body .task-line {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-1);
+  align-items: flex-start;
+}
+.dash-panel-body .task-line .badges {
+  flex-shrink: 0;
+  max-width: 45%;
+  justify-content: flex-end;
+}
+.dash-tabs {
+  margin-bottom: var(--sp-2);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 0;
+}
+.dash-tabs .tab {
+  padding: var(--sp-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dash-panel-body .workload th,
+.dash-panel-body .workload td {
+  padding: 6px 8px;
+  font-size: 0.8125rem;
+}
+.mcal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  flex: 1;
+}
+.mcal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.mcal-toolbar h2 {
+  font-size: 1rem;
+  min-width: 112px;
+}
+.cal-person {
+  width: auto;
+  min-width: 180px;
+  min-height: 36px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.mcal .cal-legend {
+  margin: 0;
+  font-size: 0.75rem;
+}
+.mcal-grid .cal-day {
+  min-height: 84px;
+  overflow: hidden;
+}
+.cal-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.mcal-grid .cal-weekday {
+  padding: 2px;
+}
+
+/* Màn hình máy tính đủ cao: cả trang vừa một màn hình, các khung tự cuộn bên trong. */
+@media (min-width: 1100px) and (min-height: 680px) {
+  .container:has(.dash-one) {
+    padding-bottom: var(--sp-4);
+  }
+  .dash-one {
+    height: calc(100vh - var(--topbar-h) - var(--sp-5) - var(--sp-4));
+  }
+  .dash-body {
+    flex: 1;
+    min-height: 0;
+  }
+  .dash-side > .dash-panel:first-child {
+    flex: 0 1 38%;
+  }
+  .dash-side > .dash-panel:last-child {
+    flex: 1 1 62%;
+  }
+  .mcal-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto repeat(var(--weeks), minmax(0, 1fr));
+  }
+  .mcal-grid .cal-day {
+    min-height: 0;
+  }
+}
+@media (max-width: 1099px) {
+  .dash-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-panel-body {
+    max-height: 420px;
+  }
+}
+@media (max-width: 720px) {
+  .mcal-grid .cal-day {
+    min-height: 48px;
+  }
+  .cal-day-head .cal-more {
+    display: none;
+  }
+  .cal-person {
+    width: 100%;
+  }
+}
+
+/* Số đếm trên thanh bên */
+.nav-item .nav-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #334155;
+  color: #e2e8f0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nav-item .nav-count.warn {
+  background: #f59e0b;
+  color: #111827;
+}
+.nav-item .nav-count.danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.task-subline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--sp-2);
+  margin-top: 2px;
+}
+.task-table .col-status {
+  white-space: nowrap;
+}
+
+/* Màn hình thấp (laptop 768px): thu gọn thanh bên để thấy đủ các mục. */
+@media (max-height: 820px) {
+  .nav-item {
+    min-height: 36px;
+  }
+  .nav-group-title {
+    padding-top: var(--sp-1);
+  }
+}

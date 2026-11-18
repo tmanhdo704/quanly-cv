@@ -77,3 +77,19 @@ describe('Sửa lỗi sau kiểm thử', () => {
     assert.equal((await an.get('/api/stats')).status, 403);
   });
 });
+
+describe('Số đếm trên thanh bên', () => {
+  it('khớp với danh sách của từng mục', async () => {
+    const t = await ld.post('/api/tasks').send({ title: 'Việc mới cho An', assignee: u.an.id, deadline: inDays(4), assignNow: true });
+    assert.equal(t.status, 201);
+    const mine = (await an.get('/api/sync')).body.counts;
+    const list = await an.get('/api/tasks?status=giao&scope=assigned');
+    assert.equal(mine.moi, list.body.total);
+    assert.ok(mine.moi >= 1);
+    assert.equal(mine['cho-duyet'], undefined); // chuyên viên không có số của lãnh đạo
+    const lead = (await ld.get('/api/sync')).body.counts;
+    assert.equal(lead['dang-xu-ly'], (await ld.get('/api/tasks?status=giao,nhan,dang_lam,tra_lai,tao,tu_choi&limit=1')).body.total);
+    assert.equal(lead['qua-han'], (await ld.get('/api/tasks?overdue=1&limit=1')).body.total);
+    assert.equal(typeof lead['gia-han'], 'number');
+  });
+});
