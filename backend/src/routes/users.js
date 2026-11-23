@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLE_VALUES, ROLES } from '../constants.js';
+import { ROLE_VALUES, ROLES, STAFF_TYPES } from '../constants.js';
 import { requireRole } from '../middleware/auth.js';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
@@ -34,7 +34,7 @@ router.get('/', async (req, res) => {
     return res.json({ items: users });
   }
   // Người dùng thường: danh sách tên để hiển thị, chọn người thực hiện (không gồm tài khoản quản trị).
-  const users = await User.find({ active: true, role: { $ne: ROLES.ADMIN } }).select('name role position').sort({ role: 1, name: 1 });
+  const users = await User.find({ active: true, role: { $ne: ROLES.ADMIN } }).select('name role position staffType').sort({ role: 1, name: 1 });
   res.json({ items: users });
 });
 
@@ -44,6 +44,7 @@ const createSchema = z.object({
   email: emailSchema,
   role: z.enum(ROLE_VALUES),
   position: z.string().trim().max(200).optional(),
+  staffType: z.enum(STAFF_TYPES).optional(),
   password: z.string().optional(),
 });
 
@@ -58,6 +59,7 @@ router.post('/', onlyAdmin, async (req, res) => {
     email: data.email,
     role: data.role,
     position: data.position,
+    staffType: data.staffType ?? 'cong_chuc',
     passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
     mustChangePassword: env.forcePasswordChange,
   });
@@ -71,6 +73,7 @@ const updateSchema = z.object({
   email: emailSchema.or(z.null()),
   role: z.enum(ROLE_VALUES).optional(),
   position: z.string().trim().max(200).optional(),
+  staffType: z.enum(STAFF_TYPES).optional(),
   active: z.boolean().optional(),
 });
 
@@ -88,7 +91,7 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
 
   const roleChanged = role !== user.role;
   const deactivated = data.active === false && user.active;
-  for (const k of ['name', 'username', 'role', 'position', 'active']) {
+  for (const k of ['name', 'username', 'role', 'position', 'staffType', 'active']) {
     if (data[k] !== undefined) user[k] = data[k];
   }
   if ('email' in req.body) user.email = data.email ?? undefined;

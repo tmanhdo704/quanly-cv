@@ -13,7 +13,7 @@ const SECTIONS = [
   ['lanh-dao', 'Dành cho lãnh đạo phòng'],
   ['quan-tri', 'Dành cho quản trị hệ thống'],
   ['trang-thai', 'Ý nghĩa các trạng thái'],
-  ['kpi', 'Đánh giá KPI được tính thế nào'],
+  ['kpi', 'Điểm đánh giá được tính thế nào'],
   ['hoi-dap', 'Câu hỏi thường gặp'],
 ];
 
@@ -26,7 +26,7 @@ const STATUS_ROWS = [
   ['nop', 'Đã báo cáo kết quả, chờ lãnh đạo phê duyệt.'],
   ['tra_lai', 'Lãnh đạo trả lại kèm ý kiến; người thực hiện chỉnh sửa và báo cáo lại.'],
   ['hoan_thanh', 'Kết quả đã được phê duyệt. Công việc kết thúc.'],
-  ['huy', 'Công việc bị huỷ, không tính vào KPI.'],
+  ['huy', 'Công việc bị huỷ, không tính vào đánh giá (trừ việc đã chuyển giao: vẫn tính vào khối lượng giao của người cũ).'],
 ];
 
 export default function Guide() {
@@ -62,7 +62,7 @@ export default function Guide() {
           <p>
             Quy trình chính: lãnh đạo nhận <strong>văn bản đến</strong> (ví dụ công văn của Thành uỷ) → <strong>chia thành công việc</strong> cho từng người → người
             được giao <strong>tiếp nhận</strong>, từ chối hoặc xin ý kiến → làm xong <strong>báo cáo kết quả</strong> → lãnh đạo <strong>phê duyệt</strong>. Mọi thao tác đều
-            được ghi lại thời điểm, làm căn cứ <strong>đánh giá KPI</strong> theo tháng, quý, năm.
+            được ghi lại thời điểm, làm căn cứ <strong>đánh giá, xếp loại chất lượng</strong> theo quý và năm (Nghị định 335/2025/NĐ-CP).
           </p>
           <div className="table-wrap">
             <table className="data-table">
@@ -75,15 +75,15 @@ export default function Guide() {
               <tbody>
                 <tr>
                   <td>Lãnh đạo (trưởng phòng, phó phòng)</td>
-                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, cho ý kiến gia hạn, theo dõi công việc và KPI cả phòng, chốt KPI, quản lý danh mục.</td>
+                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, cho ý kiến gia hạn, theo dõi công việc và kết quả đánh giá cả phòng, chấm tiêu chí chung, xếp loại, chốt kỳ, quản lý danh mục.</td>
                 </tr>
                 <tr>
                   <td>Chuyên viên</td>
-                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, đề nghị gia hạn, xin ý kiến, xem KPI của bản thân.</td>
+                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, đề nghị gia hạn, xin ý kiến, tự chấm tiêu chí chung và xem kết quả đánh giá của bản thân.</td>
                 </tr>
                 <tr>
                   <td>Quản trị hệ thống</td>
-                  <td>Chuyên viên CNTT của phòng. Có mọi quyền của lãnh đạo để hỗ trợ, sửa giúp trưởng phòng khi thao tác sai; thêm quản lý tài khoản, phân quyền. Không nhận việc, không có trong bảng KPI.</td>
+                  <td>Chuyên viên CNTT của phòng. Có mọi quyền của lãnh đạo để hỗ trợ, sửa giúp trưởng phòng khi thao tác sai; thêm quản lý tài khoản, phân quyền. Không nhận việc, không có trong bảng đánh giá.</td>
                 </tr>
               </tbody>
             </table>
@@ -110,10 +110,10 @@ export default function Guide() {
               Các <strong>ô số liệu</strong> ở trên cùng (việc mới, đang thực hiện, quá hạn…). Bấm vào ô để mở danh sách tương ứng.
             </li>
             <li>
-              <strong>Chuyên viên</strong>: việc mới được giao (có nút tiếp nhận ngay), việc cần chú ý, việc đang thực hiện, KPI tháng của mình.
+              <strong>Chuyên viên</strong>: việc mới được giao (có nút tiếp nhận ngay), việc cần chú ý, việc đang thực hiện, điểm quý (tạm tính) của mình.
             </li>
             <li>
-              <strong>Lãnh đạo</strong>: văn bản đang xử lý kèm tiến độ, kết quả chờ phê duyệt, đề nghị của người thực hiện, công việc quá hạn, tình hình thực hiện của từng người, KPI của phòng.
+              <strong>Lãnh đạo</strong>: văn bản đang xử lý kèm tiến độ, kết quả chờ phê duyệt, đề nghị của người thực hiện, công việc quá hạn, tình hình thực hiện của từng người, điểm trung bình quý của phòng.
             </li>
             <li>
               <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Quá hạn, Chờ phê duyệt,
@@ -193,19 +193,19 @@ export default function Guide() {
 
           <h3>4.6. Tự ghi nhận việc (được chuyển văn bản qua phần mềm của tỉnh)</h3>
           <p>
-            Khi trưởng phòng chuyển văn bản cho đồng chí qua phần mềm văn bản của tỉnh, hãy ghi lại việc đó vào hệ thống để được tính KPI:
+            Khi trưởng phòng chuyển văn bản cho đồng chí qua phần mềm văn bản của tỉnh, hãy ghi lại việc đó vào hệ thống để được tính vào kết quả thực hiện nhiệm vụ:
           </p>
           <ol className="steps">
             <li>
               Bấm <B primary>Ghi nhận việc</B> ở thanh trên cùng (hoặc ở Trang chủ). Nếu việc có trong danh mục, vào <Link to="/danh-muc">Danh mục sản phẩm</Link>{' '}
               tìm mục tương ứng để điền sẵn.
             </li>
-            <li>Nhập tên công việc, số/ký hiệu văn bản ở phần nội dung, hạn xử lý và chọn mức độ N1–N5.</li>
+            <li>Nhập tên công việc, số/ký hiệu văn bản ở phần nội dung, hạn xử lý; chọn nhóm N1–N5 và điểm chấm (hoặc chọn từ danh mục để có sẵn điểm).</li>
             <li>
-              Bấm <B primary>Ghi nhận việc</B>. Việc chuyển ngay sang "Đang thực hiện"; lãnh đạo nhận được thông báo và có thể điều chỉnh hạn, mức độ nếu chưa phù hợp.
+              Bấm <B primary>Ghi nhận việc</B>. Việc chuyển ngay sang "Đang thực hiện"; lãnh đạo nhận được thông báo và có thể điều chỉnh hạn, nhóm, điểm nếu chưa phù hợp.
             </li>
             <li>
-              Làm xong thì <B primary>Gửi báo cáo kết quả</B>; lãnh đạo phê duyệt thì việc mới được tính vào KPI.
+              Làm xong thì <B primary>Gửi báo cáo kết quả</B>; lãnh đạo phê duyệt thì việc mới được tính hoàn thành.
             </li>
           </ol>
         </section>
@@ -237,7 +237,7 @@ export default function Guide() {
           <ul>
             <li>
               <strong>Giao việc từ danh mục</strong> (khuyến nghị): vào <Link to="/danh-muc">Danh mục sản phẩm</Link>, tìm công việc, bấm <B>Giao việc</B>. Tên việc,
-              mức độ và người phụ trách được điền sẵn.
+              nhóm, điểm chấm theo Phụ lục III và người phụ trách (gợi ý) được điền sẵn.
             </li>
             <li>
               <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao việc mới</B> ở đầu các trang danh sách công việc.
@@ -245,7 +245,7 @@ export default function Guide() {
           </ul>
           <ol className="steps">
             <li>Nhập tên công việc, nội dung yêu cầu, chọn người thực hiện và hạn xử lý.</li>
-            <li>Chọn mức độ ưu tiên và mức độ phức tạp N1–N5 (hệ số quy đổi khối lượng khi chấm KPI).</li>
+            <li>Chọn mức độ ưu tiên, nhóm sản phẩm N1–N5 và <strong>điểm chấm</strong> (không vượt điểm tối đa của nhóm: N1 100, N2 200, N3 300, N4 400, N5 500). Hệ số quy đổi = điểm ÷ 5. Việc phát sinh ngoài kế hoạch thì đánh dấu <strong>Nhiệm vụ đột xuất</strong>.</li>
             <li>
               Nhập <strong>số lượng</strong> hồ sơ/sản phẩm nếu giao nhiều cái một lần (mặc định 1).
             </li>
@@ -299,35 +299,57 @@ export default function Guide() {
           <h3>5.4b. Thống kê bằng biểu đồ</h3>
           <p>
             Mục <Link to="/thong-ke">Thống kê</Link> (nhóm được bật quyền "Xem thống kê", mặc định là lãnh đạo) cho xem nhanh theo năm hoặc theo quý: số việc giao
-            và hoàn thành từng tháng, tỷ lệ đúng hạn, tiến độ và điểm KPI của từng người, việc theo lĩnh vực. Rê chuột vào biểu đồ để xem số; bấm{' '}
-            <B>Xem bảng số liệu</B> dưới mỗi biểu đồ để xem dạng bảng; bấm tên một người để mở bảng KPI của người đó.
+            và hoàn thành từng tháng, tỷ lệ đúng hạn, tiến độ và điểm đánh giá của từng người, việc theo lĩnh vực. Rê chuột vào biểu đồ để xem số; bấm{' '}
+            <B>Xem bảng số liệu</B> dưới mỗi biểu đồ để xem dạng bảng; bấm tên một người để mở bảng điểm của người đó.
           </p>
 
-          <h3>5.5. Đánh giá KPI</h3>
+          <h3>5.5. Đánh giá, xếp loại</h3>
           <ol className="steps">
             <li>
-              <strong>Khi phê duyệt kết quả</strong>: ghi số lượng hoàn thành (chỉ tính sản phẩm đạt) và chấm <strong>D – trách nhiệm, phối hợp</strong>. Điểm B (chất
-              lượng) và C (tiến độ) hệ thống tự tính theo số lần trả lại và số ngày chậm; muốn điều chỉnh thì đánh dấu "Điều chỉnh điểm B, C" và ghi lý do.
+              <strong>Khi phê duyệt kết quả</strong>: ghi số lượng hoàn thành (chỉ tính sản phẩm đạt). Nếu báo cáo sau hạn vì nguyên nhân khách quan (cơ quan khác chậm
+              cung cấp số liệu dù đã đề nghị đúng hạn, cấp trên đổi yêu cầu…), đánh dấu <strong>Chậm do nguyên nhân khách quan</strong> và ghi rõ để không bị trừ
+              tiến độ.
             </li>
             <li>
-              Vào <Link to="/kpi">Đánh giá KPI</Link>, chọn quý. Mỗi người một dòng: A, B, C, D, KPI và điểm (tối đa 70). Bấm vào tên một người để xem từng
-              công việc tạo nên số điểm đó.
+              <strong>Khi trả lại</strong>: chọn <strong>Sai sót lớn về nội dung</strong> (sai căn cứ, thẩm quyền, số liệu, thiếu nội dung bắt buộc… – trừ 25% chất
+              lượng của sản phẩm đó) hoặc <strong>Chỉnh sửa nhỏ</strong> (câu chữ, thể thức, theo chỉ đạo mới – không trừ).
             </li>
             <li>
-              Bấm <B>Tải Excel</B> trong phần chi tiết của từng người, hoặc <B>Tải bảng tổng hợp (CSV)</B> cho cả phòng.
+              Người đang làm không hoàn thành được: mở việc, bấm <B>Chuyển giao…</B>, chọn người nhận. Việc cũ vẫn tính vào khối lượng giao của người cũ; người nhận được
+              tính là nhiệm vụ nhận thêm.
             </li>
             <li>
-              Sửa số lượng, mức độ, tỷ trọng của một việc (kể cả đã hoàn thành): mở việc, bấm <B>Sửa thông tin KPI</B>. Kỳ đã chốt thì không sửa được.
+              Vào <Link to="/kpi">Đánh giá, xếp loại</Link> → <strong>Theo quý</strong>. Mỗi người một dòng: tiêu chí chung (/30), a, b, c, kết quả (/70), tổng (/100),
+              mức tương ứng. Bấm vào tên để mở chi tiết.
             </li>
             <li>
-              Trưởng phòng bấm <B primary>Chốt số liệu kỳ</B> khi kỳ đã kết thúc; số liệu kỳ đã chốt không thay đổi về sau.
+              Trong chi tiết từng người, mục <strong>Tiêu chí chung</strong>: chuyên viên tự chấm, tự nhận xét ưu điểm, hạn chế; lãnh đạo thêm{' '}
+              <strong>mức trừ có minh chứng</strong> theo bảng mức trừ (Phụ lục I), ghi nhận xét rồi bấm <B primary>Lưu và xác nhận</B>. Với lãnh đạo phòng: chọn đ, e
+              (100% hoặc 50%); với hợp đồng/người lao động: chấm chất lượng, tuân thủ, hiệu quả. Người nghỉ dài ngày thì đánh dấu{' '}
+              <strong>Không theo dõi, đánh giá kỳ này</strong>.
+            </li>
+            <li>
+              Bấm <B>Tải phiếu đánh giá (Excel)</B> để có Phụ biểu 01A, 01B, (01C cho lãnh đạo) và Mẫu 01 đã điền sẵn; <B>Tải bảng tổng hợp (Excel)</B> cho cả phòng.
+            </li>
+            <li>
+              Hoàn thành đánh giá quý trước ngày làm việc thứ 5 của tháng đầu quý sau. Trưởng phòng bấm <B primary>Chốt số liệu kỳ</B>; nếu quên, hệ thống tự chốt ngày
+              10. Kỳ đã chốt thì điểm, phiếu đánh giá không đổi.
+            </li>
+            <li>
+              Cuối năm (trước 15/12), vào thẻ <strong>Xếp loại năm</strong>: hệ thống tính điểm trung bình các quý, mức theo điểm và mức đề xuất sau khi áp tỷ lệ
+              Hoàn thành xuất sắc (20%, chỉ lấy phần nguyên). Lãnh đạo bấm <strong>Xếp loại</strong> để chọn mức chính thức (khác đề xuất phải ghi lý do); mỗi người
+              tự xếp loại ở dòng của mình. Tải Mẫu 02 cho từng người.
+            </li>
+            <li>
+              Thẻ <strong>Tập thể phòng</strong>: chấm phiếu tự đánh giá của phòng (30 + 70 điểm), ghi tài liệu kiểm chứng, giải thích, rồi tải phiếu Excel để nộp hồ sơ
+              trước 05/12.
             </li>
           </ol>
         </section>
 
         <section className="card" id="quan-tri">
           <h2>6. Dành cho quản trị hệ thống</h2>
-          <p>Tài khoản quản trị dùng được mọi chức năng của lãnh đạo (giao việc, sửa, phê duyệt, chốt KPI…) để hỗ trợ trưởng phòng. Mọi thao tác đều ghi tên người làm trong mục Quá trình xử lý của công việc.</p>
+          <p>Tài khoản quản trị dùng được mọi chức năng của lãnh đạo (giao việc, sửa, phê duyệt, chấm điểm, chốt kỳ…) để hỗ trợ trưởng phòng. Mọi thao tác đều ghi tên người làm trong mục Quá trình xử lý của công việc.</p>
           <h3>6.1. Quản lý tài khoản</h3>
           <ol className="steps">
             <li>
@@ -342,12 +364,12 @@ export default function Guide() {
           <h3>6.2. Phân quyền</h3>
           <p>
             Vào <Link to="/phan-quyen">Phân quyền</Link>: tick bật/tắt từng chức năng cho nhóm Lãnh đạo và nhóm Chuyên viên (giao việc, tự ghi nhận việc, nhập văn bản,
-            phê duyệt, xem cả phòng, xem KPI cả phòng, chốt KPI, quản lý danh mục), rồi bấm <B primary>Lưu phân quyền</B>. Có hiệu lực ngay.
+            phê duyệt, xem cả phòng, xem kết quả đánh giá cả phòng, chấm tiêu chí chung/xếp loại/chốt kỳ, quản lý danh mục), rồi bấm <B primary>Lưu phân quyền</B>. Có hiệu lực ngay.
           </p>
           <h3>6.3. Danh mục sản phẩm</h3>
           <p>
             Vào <Link to="/danh-muc">Danh mục sản phẩm</Link>: bấm <B primary>Thêm mục</B> để thêm công việc mới vào danh mục, hoặc <B>Sửa</B> ở từng mục để cập nhật
-            (người thực hiện, tần suất, mức độ…). Xoá mục không ảnh hưởng tới công việc đã giao.
+            (nhóm, điểm chấm, người thực hiện…). Xoá mục không ảnh hưởng tới công việc đã giao.
           </p>
         </section>
 
@@ -385,33 +407,39 @@ export default function Guide() {
         </section>
 
         <section className="card" id="kpi">
-          <h2>8. Đánh giá KPI được tính thế nào</h2>
+          <h2>8. Điểm đánh giá được tính thế nào</h2>
+          <p className="muted small">
+            Theo Nghị định 335/2025/NĐ-CP, QĐ 2935/QĐ-UBND ngày 22/9/2026 của UBND TP Đồng Nai và Hướng dẫn đánh giá, xếp loại của UBND xã Lộc Quang.
+          </p>
           <ul>
+            <li>
+              <strong>Tổng điểm (thang 100)</strong> = tiêu chí chung (tối đa 30) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung
+              bình các quý.
+            </li>
+            <li>
+              <strong>Tiêu chí chung</strong>: 3 nhóm, mỗi nhóm 10 điểm. Chấm từ điểm tối đa, chỉ trừ khi có minh chứng (ví dụ vi phạm nội quy có biên bản: trừ 0,5
+              điểm/lần; báo cáo không trung thực: trừ 2 điểm/lần).
+            </li>
             <li>Mỗi công việc được tính vào kỳ có <strong>hạn xử lý</strong> (đã cộng gia hạn được đồng ý) rơi vào kỳ đó.</li>
             <li>
-              <strong>Đúng hạn</strong> khi người thực hiện báo cáo kết quả (bản được phê duyệt) không muộn hơn hạn xử lý. Lãnh đạo phê duyệt chậm không làm người thực
-              hiện bị trừ.
+              <strong>Khối lượng quy đổi</strong> = số lượng × hệ số × tỷ lệ tham gia; <strong>hệ số = điểm chấm ÷ 5</strong> (ví dụ báo cáo 110 điểm có hệ số 22).
+              Việc đột xuất, nhận thêm không cộng vào khối lượng giao nhưng được cộng vào khối lượng hoàn thành.
             </li>
             <li>
-              Lấy ý tưởng từ <strong>Bộ tiêu chí đánh giá theo vị trí việc làm</strong> nhưng chấm chung một bảng: tối đa <strong>70 điểm</strong> kết quả nhiệm
-              vụ, kỳ đánh giá là quý.
+              <strong>a – số lượng</strong> = khối lượng hoàn thành ÷ khối lượng giao. <strong>b – chất lượng</strong>: mỗi lần trả lại do sai sót lớn trừ 25% sản phẩm
+              đó. <strong>c – tiến độ</strong>: sản phẩm chậm hạn trừ 25% (trừ nguyên nhân khách quan đã xác nhận). Mỗi tỷ lệ tối đa 100%.
             </li>
             <li>
-              <strong>Khối lượng</strong> của một việc = số lượng × hệ số mức độ (N1 = 0,8; N2 = 1,0; N3 = 1,2; N4 = 1,5; N5 = 1,8) × tỷ trọng (chủ trì/phối hợp).
+              Công chức: điểm kết quả = (a + b + c) ÷ 3 × 70. Lãnh đạo phòng: (a + b + c + d + đ + e) ÷ 6 × 70, trong đó a, b, c gộp khối lượng của cả người được
+              phụ trách; d = 100% nếu không ai dưới 50 điểm. Hợp đồng/người lao động: (chất lượng + tuân thủ + hiệu quả) ÷ 3 × 70.
             </li>
             <li>
-              Mỗi việc đã xong có <strong>B</strong> – chất lượng (đạt ngay 100; trả lại 1 lần 95; 2 lần 85; từ 3 lần 70), <strong>C</strong> – tiến độ (đúng hạn
-              100; chậm 1–2 ngày 95; 3–5 ngày 85; 6–10 ngày 70; trên 10 ngày 50), <strong>D</strong> – trách nhiệm (lãnh đạo chấm).
+              <strong>Xếp loại</strong>: từ 90 điểm Hoàn thành xuất sắc; 70 đến dưới 90 Hoàn thành tốt; 50 đến dưới 70 Hoàn thành; dưới 50 hoặc bị kỷ luật trong
+              năm: Không hoàn thành. Số người xuất sắc không quá 20% số người đạt từ Hoàn thành tốt trong cùng nhóm, chỉ lấy phần nguyên.
             </li>
-            <li>
-              <strong>A</strong> = khối lượng hoàn thành ÷ khối lượng giao. B, C, D là trung bình của các việc (việc nặng ảnh hưởng nhiều hơn).{' '}
-              <strong>KPI</strong> = (A + B + C + D) ÷ 4; <strong>điểm</strong> = KPI × 70 ÷ 100.
-            </li>
-            <li>30 điểm tiêu chí chung (phẩm chất, đạo đức…) do cá nhân tự đánh giá, sẽ bổ sung ở giai đoạn sau.</li>
-            <li>Công việc bị huỷ, chưa giao hoặc bị từ chối tiếp nhận không được tính.</li>
           </ul>
           <p>
-            Xem đầy đủ ở cuối trang <Link to="/kpi">Đánh giá KPI</Link>, mục <strong>Cách tính KPI</strong>.
+            Xem đầy đủ ở cuối trang <Link to="/kpi">Đánh giá, xếp loại</Link>, mục <strong>Cách tính điểm</strong>.
           </p>
         </section>
 

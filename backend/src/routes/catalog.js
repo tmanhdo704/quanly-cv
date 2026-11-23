@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { can, isAdmin } from '../services/permissions.js';
 import { CatalogItem } from '../models/index.js';
+import { coefOf, LEVEL_MAX_POINTS } from '../constants.js';
 import {
   buildSearchText,
   foldVietnamese,
   TIME_RANGE_MINUTES,
   TIME_RANGES,
 } from '../services/catalog.js';
-import { escapeRegex, forbidden, notFound, objectId, parse } from '../utils.js';
+import { badRequest, escapeRegex, forbidden, notFound, objectId, parse } from '../utils.js';
 
 // Danh mục sản phẩm/công việc. Mọi người đã đăng nhập đều xem được; admin hoặc nhóm được bật quyền thì thêm/sửa/xoá.
 // Danh mục được quản lý trong ứng dụng; file Excel ban đầu chỉ dùng để nhập lần đầu và lưu trữ.
@@ -21,7 +22,7 @@ const canManageCatalog = (req, _res, next) => {
 
 const withSuggestion = (item) => {
   const { searchText, ...json } = item.toJSON();
-  return { ...json, suggestedLevel: json.complexity ?? null };
+  return { ...json, suggestedLevel: json.complexity ?? null, coef: json.points != null ? coefOf(json.points) : null };
 };
 
 router.get('/meta', async (_req, res) => {
@@ -45,6 +46,7 @@ router.get('/meta', async (_req, res) => {
     performers: performers.map((p) => ({ name: p._id, count: p.count })),
     complexities: complexities.map((c) => ({ level: c._id, count: c.count })),
     timeRanges: TIME_RANGES.map(([label, minutes]) => ({ label, minutes })),
+    levelMax: LEVEL_MAX_POINTS,
     updatedAt: lastChange?.updatedAt ?? null,
   });
 });
@@ -96,6 +98,9 @@ const itemSchema = z.object({
   frequency: text(300).optional().default(''),
   performerNames: z.array(text(120).min(1)).max(20).optional().default([]),
   complexity: z.enum(['N1', 'N2', 'N3', 'N4', 'N5']).nullable().optional().default(null),
+  points: z.number().positive('Điểm chấm phải lớn hơn 0').max(500).nullable().optional().default(null),
+  ref2935: text(50).optional().default(''),
+  note: text(1000).optional().default(''),
   timeRange: text(200).optional().default(''),
 });
 
@@ -110,6 +115,9 @@ function applyFields(item, data) {
     performerNames: names,
     performer: names.join(', '),
     complexity: data.complexity,
+    points: data.points,
+    ref2935: data.ref2935,
+    note: data.note,
     timeRange: data.timeRange,
   });
   // Mức thời gian chuẩn thì lấy số phút theo bảng; nhãn khác (từ file cũ) giữ số phút đang có.
@@ -118,8 +126,13 @@ function applyFields(item, data) {
   item.searchText = buildSearchText(item);
 }
 
+function checkPoints(data) {
+  if (data.points != null && !data.complexity) throw badRequest('Chọn nhóm sản phẩm (N1–N5) khi nhập điểm chấm.');
+}
+
 router.post('/', canManageCatalog, async (req, res) => {
   const data = parse(itemSchema, req.body);
+  checkPoints(data);
   // Mục mới xếp cuối lĩnh vực của nó.
   const last = await CatalogItem.findOne({ section: data.section }).sort({ order: -1 }).select('order');
   const max = last ? last.order : ((await CatalogItem.findOne().sort({ order: -1 }).select('order'))?.order ?? 0);
@@ -133,6 +146,7 @@ router.patch('/:id', canManageCatalog, async (req, res) => {
   const item = await CatalogItem.findById(parse(objectId, req.params.id)).select('+searchText');
   if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
   const data = parse(itemSchema, req.body);
+  checkPoints(data);
   applyFields(item, data);
   item.updatedBy = req.user._id;
   await item.save();

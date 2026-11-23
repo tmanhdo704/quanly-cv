@@ -94,6 +94,8 @@ export function taskPermissions(user, task, { hasPendingExtension = false } = {}
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
     // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
     canClassify: manage && task.status !== 'huy',
+    // Chuyển giao cho người khác khi người đang làm không hoàn thành được (việc cũ vẫn tính vào khối lượng giao của họ).
+    canTransfer: manage && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
   };
 }
 

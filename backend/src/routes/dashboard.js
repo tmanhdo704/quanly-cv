@@ -141,7 +141,7 @@ router.get('/', async (req, res) => {
   const [mine, leader, kpi, notifications, unreadCount] = await Promise.all([
     mineSection(user, now, monthStart),
     can(user, 'phe_duyet') || can(user, 'xem_toan_phong') ? leaderSection(user, now, monthStart) : null,
-    getKpi('month', month, now),
+    getKpi('quarter', currentPeriodValue('quarter', now), now),
     Notification.find({ user: user._id }).sort({ createdAt: -1 }).limit(6).populate('task', 'title'),
     Notification.countDocuments({ user: user._id, read: false }),
   ]);
@@ -153,10 +153,10 @@ router.get('/', async (req, res) => {
     const rows = kpi.rows;
     const sum = (k) => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
     const evaluated = sum('evaluatedWeight');
-    // Điểm trung bình chỉ tính chuyên viên có việc trong kỳ (lãnh đạo chưa có cách tính chuẩn).
-    const scored = rows.filter((r) => r.role !== ROLES.LANH_DAO && r.counted > 0);
+    // Điểm trung bình (thang 100) của những người đã có tổng điểm trong quý.
+    const scored = rows.filter((r) => r.totalPoints != null);
     teamKpi = {
-      avgPoints: scored.length ? Math.round((scored.reduce((s, r) => s + r.officialPoints, 0) / scored.length) * 100) / 100 : null,
+      avgPoints: scored.length ? Math.round((scored.reduce((s, r) => s + r.totalPoints, 0) / scored.length) * 100) / 100 : null,
       scoredPeople: scored.length,
       people: rows.length,
       total: sum('total'),

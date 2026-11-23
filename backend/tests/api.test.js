@@ -185,10 +185,13 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal((await cv2.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 404);
     assert.equal((await cv1.post(`/api/submissions/${subId}/review`).send({ result: 'dat' })).status, 403);
 
-    const res = await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai', comment: 'Bổ sung bảng số liệu' });
+    // Phải chọn trả lại do sai sót lớn (trừ điểm chất lượng) hay chỉnh sửa nhỏ.
+    assert.equal((await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai', comment: 'Bổ sung bảng số liệu' })).status, 400);
+    const res = await tp.post(`/api/submissions/${subId}/review`).send({ result: 'tra_lai', comment: 'Bổ sung bảng số liệu', majorError: true });
     assert.equal(res.status, 200);
     assert.equal(res.body.task.status, 'tra_lai');
     assert.equal(res.body.task.returnCount, 1);
+    assert.equal(res.body.task.majorReturns, 1);
   });
 
   it('nộp lại và được duyệt đạt → hoàn thành, completedAt = lúc nộp', async () => {
@@ -279,17 +282,21 @@ describe('KPI', () => {
     const item = res.body.tasks.find((x) => x.taskId === t.id);
     assert.equal(item.outcome, 'dung_han');
     assert.equal(item.returns, 1);
-    assert.equal(item.weight, 1.2); // việc mức N3 (trước là "khó")
-    assert.equal(item.level, 'N3');
+    assert.equal(item.majorReturns, 1);
+    assert.equal(item.level, 'N3'); // trước là "khó"
+    assert.deepEqual([item.points, item.coef], [220, 44]); // điểm gợi ý nhóm N3, hệ số = điểm ÷ 5
+    assert.equal(item.klCL, item.klHT * 0.75); // trả lại 1 lần do sai sót lớn
     assert.equal(res.body.row.returns, 1);
   });
 
-  it('chỉ người có quyền chốt KPI sửa hệ số và chốt kỳ; không chốt kỳ chưa kết thúc', async () => {
-    const w = { N1: 1, N2: 1, N3: 1.1, N4: 1.2, N5: 2 };
-    assert.equal((await cv1.put('/api/kpi/weights').send(w)).status, 403);
-    assert.equal((await tp.put('/api/kpi/weights').send(w)).status, 200);
-    assert.equal((await tp.get('/api/kpi/formula')).body.weights.N5, 2);
-    await tp.put('/api/kpi/weights').send({ ...w, N5: 1.3 });
+  it('chỉ người có quyền chốt kỳ sửa điểm gợi ý theo nhóm, tỷ lệ xuất sắc và chốt kỳ; không chốt kỳ chưa kết thúc', async () => {
+    const gp = { N1: 40, N2: 100, N3: 200, N4: 300, N5: 400 };
+    assert.equal((await cv1.put('/api/kpi/settings').send({ groupPoints: gp })).status, 403);
+    assert.equal((await tp.put('/api/kpi/settings').send({ groupPoints: { ...gp, N1: 120 } })).status, 400); // N1 tối đa 100
+    assert.equal((await tp.put('/api/kpi/settings').send({ groupPoints: gp, excellentPercent: 25 })).status, 200);
+    const f = (await tp.get('/api/kpi/formula')).body;
+    assert.deepEqual([f.groupPoints.N5, f.excellentPercent], [400, 25]);
+    await tp.put('/api/kpi/settings').send({ groupPoints: { N1: 50, N2: 110, N3: 220, N4: 320, N5: 420 }, excellentPercent: 20 });
 
     const future = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 7);
     assert.equal((await tp.post('/api/kpi/snapshots').send({ period: 'month', value: future })).status, 400);

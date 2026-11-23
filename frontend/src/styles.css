@@ -2753,3 +2753,63 @@ button.stat:hover {
     padding-top: var(--sp-1);
   }
 }
+
+/* ───────────── Đánh giá, xếp loại (NĐ 335) ───────────── */
+.rating-htxs {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.rating-htt {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.rating-ht {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.rating-kht {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.outcome-chuyen_giao {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.criteria-table td {
+  vertical-align: top;
+}
+.criteria-table tr.group-row td {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.criteria-table tr.subgroup-row td {
+  font-weight: 600;
+}
+.criteria-table tr.total-row td {
+  font-weight: 700;
+  border-top: 2px solid var(--line-strong);
+}
+.criteria-table input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 10rem;
+}
+.criteria-table input.input-score,
+.input-score {
+  width: 5rem;
+  min-width: 0;
+  text-align: right;
+}
+.criteria-table details summary {
+  cursor: pointer;
+}
+.catalog-points {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.score-summary .badge {
+  align-self: flex-start;
+}
+.field-hint.danger {
+  color: var(--danger);
+}

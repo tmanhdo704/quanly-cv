@@ -301,13 +301,13 @@ export default function Dashboard() {
   const active = tabs.find((t) => t.key === activeKey);
   const tile = (key) => ({ onClick: () => setTab(key), active: activeKey === key });
 
-  const kpiPoints = leader ? teamKpi?.avgPoints : myKpi?.counted > 0 ? myKpi.officialPoints : null;
+  const kpiPoints = leader ? teamKpi?.avgPoints : (myKpi?.totalPoints ?? null);
   const kpiTile = {
     icon: IconChart,
-    label: `KPI ${period.label.toLowerCase()}`,
-    value: kpiPoints == null ? '—' : `${num(kpiPoints)}/70`,
-    hint: leader ? 'trung bình chuyên viên' : 'của tôi, tạm tính',
-    to: leader ? `/kpi?period=month&value=${period.key}` : `/kpi?period=month&value=${period.key}&user=${user.id}`,
+    label: `Điểm ${period.label.toLowerCase()}`,
+    value: kpiPoints == null ? '—' : `${num(kpiPoints)}/100`,
+    hint: leader ? 'trung bình của phòng, tạm tính' : 'của tôi, tạm tính',
+    to: leader ? `/kpi?period=quarter&value=${period.key}` : `/kpi?period=quarter&value=${period.key}&user=${user.id}`,
   };
   const requests = leader ? leader.declined.length + leader.extensions.length + leader.messages.length : 0;
   const stats = leader

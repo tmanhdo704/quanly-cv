@@ -71,8 +71,9 @@ function vnStartOfDay(date) {
 }
 
 /**
- * Chốt KPI các kỳ vừa kết thúc: tháng trước; quý trước (nếu đang ở tháng đầu quý); năm trước (nếu đang tháng 1).
- * Kỳ đã chốt thì bỏ qua, nên chạy hằng ngày hay hằng tháng đều được.
+ * Chốt số liệu các kỳ vừa kết thúc: tháng trước; quý trước (nếu đang ở tháng đầu quý); năm trước (nếu đang tháng 1).
+ * Kỳ đã chốt thì bỏ qua. Lịch chạy ngày 10 hằng tháng (vercel.json), sau hạn hoàn thành đánh giá quý (ngày làm việc thứ 5
+ * của tháng đầu quý sau), để lãnh đạo kịp chấm tiêu chí chung trước khi số liệu bị khoá. Chốt sớm hơn thì bấm "Chốt số liệu kỳ".
  */
 export async function runMonthlyCloseJob(now = new Date()) {
   const vnMonth = new Date(now.getTime() + VN_OFFSET_MS).getUTCMonth() + 1;

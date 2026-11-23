@@ -126,7 +126,8 @@ describe('Chuyên viên tự ghi nhận việc', () => {
     assert.equal(item.outcome, 'dung_han');
     assert.equal(item.level, 'N2');
     assert.ok(kpi.body.row.byLevel.N2 >= 1);
-    assert.ok(kpi.body.row.points >= 1);
+    assert.ok(kpi.body.row.completed >= 1);
+    assert.ok(kpi.body.row.klHT > 0);
   });
 
   it('admin tắt quyền tự ghi nhận thì chuyên viên không tạo được', async () => {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
-import { ROLE_LABELS } from '../labels.js';
+import { ROLE_LABELS, STAFF_TYPE_LABELS } from '../labels.js';
 import { IconPlus } from '../components/icons.jsx';
 
 function TempPassword({ result, onClose }) {
@@ -33,6 +33,7 @@ function UserForm({ initial, onClose, onSaved }) {
     email: initial?.email ?? '',
     role: initial?.role ?? 'chuyen_vien',
     position: initial?.position ?? '',
+    staffType: initial?.staffType ?? 'cong_chuc',
     active: initial?.active ?? true,
   });
   const { busy, error, run } = useAction();
@@ -40,7 +41,7 @@ function UserForm({ initial, onClose, onSaved }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const body = { name: form.name, username: form.username, email: form.email, role: form.role, position: form.position };
+    const body = { name: form.name, username: form.username, email: form.email, role: form.role, position: form.position, staffType: form.staffType };
     if (!isNew) body.active = form.active;
     run(async () => {
       const data = isNew ? await api.post('/users', body) : await api.patch(`/users/${initial.id}`, body);
@@ -79,9 +80,20 @@ function UserForm({ initial, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Chức vụ / lĩnh vực phụ trách" hint="Ví dụ: Trưởng phòng, Phó phòng, Chuyên viên văn hóa…">
+          <Field label="Chức vụ / lĩnh vực phụ trách" hint="Ví dụ: Trưởng phòng, Phó Trưởng phòng, Chuyên viên văn hóa… (chữ “Phó” để tính là cấp phó)">
             <input value={form.position} onChange={set('position')} />
           </Field>
+          {form.role !== 'admin' && (
+            <Field label="Loại khi đánh giá" hint="Hợp đồng NĐ 173, người lao động chấm kết quả theo chất lượng, tuân thủ, hiệu quả.">
+              <select value={form.staffType} onChange={set('staffType')}>
+                {Object.entries(STAFF_TYPE_LABELS).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
         {!isNew && (
           <label className="check">

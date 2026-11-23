@@ -51,7 +51,7 @@ export default function Stats() {
   const staff = d ? d.people.filter((p) => !p.leader) : [];
   const leaders = d ? d.people.filter((p) => p.leader) : [];
   const restSections = d ? d.sections.slice(SECTION_TOP) : [];
-  const kpiLink = (userId) => `/kpi${qs({ period, value, user: userId })}`;
+  const kpiLink = (userId) => (period === 'year' ? '/kpi?tab=nam' : `/kpi${qs({ period, value, user: userId })}`);
 
   return (
     <div>
@@ -110,7 +110,7 @@ export default function Stats() {
               tone={d.summary.overdue ? 'tone-danger' : ''}
               to={d.summary.overdue ? '/viec?tab=qua-han' : undefined}
             />
-            <Stat label="Điểm KPI trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="của chuyên viên, thang 70 điểm" />
+            <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100 (tiêu chí chung + kết quả)" />
           </div>
 
           <div className="chart-grid">
@@ -193,26 +193,27 @@ export default function Stats() {
             </ChartCard>
 
             <ChartCard
-              title="Điểm KPI theo người"
-              subtitle={`Chuyên viên, thang 70 điểm. Bấm tên để xem từng công việc.${leaders.length ? ' Điểm lãnh đạo (tạm tính) xem ở trang Đánh giá KPI.' : ''}`}
+              title="Điểm theo người"
+              subtitle="Thang 100 = tiêu chí chung (30) + kết quả thực hiện nhiệm vụ (70). Theo năm là trung bình các quý. Bấm tên để xem chi tiết."
               table={
                 <DataTable
                   columns={[
                     { key: 'name', label: 'Họ tên' },
-                    { key: 'kpi', label: 'KPI', num: true, format: (v) => num(v, 1) },
-                    { key: 'points', label: 'Điểm /70', num: true, format: (v, r) => (r.counted ? num(v) : 'chưa có việc') },
+                    { key: 'generalPoints', label: 'Chung /30', num: true, format: (v) => num(v) },
+                    { key: 'taskPoints', label: 'Kết quả /70', num: true, format: (v) => num(v) },
+                    { key: 'points', label: 'Tổng /100', num: true, format: (v) => (v == null ? 'chưa có số liệu' : num(v)) },
                   ]}
-                  rows={staff}
+                  rows={[...leaders, ...staff]}
                 />
               }
             >
               <BarList
-                items={[...staff]
-                  .sort((a, b) => Number(b.counted > 0) - Number(a.counted > 0) || b.points - a.points)
-                  .map((p) => ({ key: p.userId, label: p.name, value: p.counted ? p.points : null }))}
-                max={70}
-                valueFormat={(v) => (v == null ? 'chưa có việc' : num(v))}
-                suffix="/70"
+                items={[...leaders, ...staff]
+                  .sort((a, b) => Number(b.points != null) - Number(a.points != null) || (b.points ?? 0) - (a.points ?? 0))
+                  .map((p) => ({ key: p.userId, label: p.leader ? `${p.name} (lãnh đạo)` : p.name, value: p.points }))}
+                max={100}
+                valueFormat={(v) => (v == null ? 'chưa có số liệu' : num(v))}
+                suffix="/100"
                 renderLabel={(it) => <Link to={kpiLink(it.key)}>{it.label}</Link>}
               />
             </ChartCard>

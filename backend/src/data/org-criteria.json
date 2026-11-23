@@ -1,0 +1,781 @@
+[
+ {
+  "code": "A",
+  "title": "TIÊU CHÍ CHUNG",
+  "max": 30.0,
+  "rules": [],
+  "depth": 0,
+  "leaf": false
+ },
+ {
+  "code": "A.1",
+  "title": "Chấp hành nghiêm đường lối, chủ trương của Đảng, chính sách, pháp luật của Nhà nước; thực hiện sự chỉ đạo, điều hành của cấp trên; khả năng xây dựng và tổ chức thực hiện chiến lược, kế hoạch phát triển của đơn vị gắn với mục tiêu quốc gia, ngành, địa phương; năng lực nhận diện, dự báo xu hướng phát triển, chủ động thích ứng với thay đổi môi trường.",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "A.1.1",
+  "title": "Chấp hành nghiêm đường lối, chủ trương của Đảng, chính sách, pháp luật của Nhà nước",
+  "max": 2.0,
+  "rules": [
+   "- Chấp hành nghiêm đường lối, chủ trương của Đảng, chính sách, pháp luật của Nhà nước: 02 điểm.",
+   "- Mỗi lượt văn bản kết luận, phê bình của UBND thành phố, Lãnh đạo UBND xã hoặc của cơ quan có thẩm quyền về việc thực hiện chưa đúng chính sách, pháp luật của Nhà nước: trừ 0,2 điểm, trừ tối đa 01 điểm.",
+   "- Có văn bản kết luận của UBND xã, Lãnh đạo UBND xã hoặc của cơ quan có thẩm quyền về việc chưa thực hiện nghiêm đường lối, chủ trương của Đảng: 0 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.1.2",
+  "title": "Thực hiện sự chỉ đạo, điều hành của UBND xã, Chủ tịch UBND xã",
+  "max": 3.0,
+  "rules": [
+   "- Thực hiện nghiêm sự chỉ đạo, điều hành của UBND, Chủ tịch UBND xã: 03 điểm.",
+   "- Mỗi nội dung, nhiệm vụ chậm tiến độ để UBND, Chủ tịch UBND xã ban hành văn bản nhắc nhở: trừ 0,2 điểm.",
+   "- Có văn bản kết luận, phê bình của cơ quan có thẩm quyền về việc chưa thực hiện kịp thời sự chỉ đạo, điều hành của cấp trên hoặc để xảy ra hậu quả nghiêm trọng do không chấp hành chỉ đạo, điều hành của cấp trên: 0,5 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.1.3",
+  "title": "Khả năng xây dựng và tổ chức thực hiện kế hoạch phát triển của đơn vị gắn với mục tiêu quốc gia, ngành, địa phương",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "A.1.3.1",
+  "title": "Xây dựng, ban hành kế hoạch phát triển ngành, kế hoạch phát triển kinh tế xã hội, chương trình công tác năm của địa phương giai đoạn và hằng năm, kế hoạch/chương trình công tác năm",
+  "max": 1.5,
+  "rules": [],
+  "depth": 3,
+  "leaf": false
+ },
+ {
+  "code": "A.1.3.1.1",
+  "title": "Ban hành đầy đủ, đúng thời hạn",
+  "max": 0.5,
+  "rules": [],
+  "depth": 4,
+  "leaf": true
+ },
+ {
+  "code": "A.1.3.1.2",
+  "title": "Cụ thể hóa các mục tiêu, chỉ tiêu của cấp trên thành các chỉ tiêu định lượng, có lộ trình thực hiện và phân công trách nhiệm rõ ràng",
+  "max": 1.0,
+  "rules": [],
+  "depth": 4,
+  "leaf": true
+ },
+ {
+  "code": "A.1.3.2",
+  "title": "Tổ chức thực hiện kế hoạch phát triển ngành, đơn vị, địa phương giai đoạn và hằng năm, kế hoạch/chương trình công tác năm",
+  "max": 1.5,
+  "rules": [],
+  "depth": 3,
+  "leaf": false
+ },
+ {
+  "code": "A.1.3.2.1",
+  "title": "Thường xuyên chỉ đạo, đôn đốc, kiểm tra việc thực hiện của các cơ quan, đơn vị trực thuộc (định kỳ mỗi quý có ít nhất 01 văn bản chỉ đạo, đôn đốc hoặc thông báo kết luận kiểm tra việc thực hiện)",
+  "max": 1.0,
+  "rules": [],
+  "depth": 4,
+  "leaf": true
+ },
+ {
+  "code": "A.1.3.2.2",
+  "title": "Ứng dụng CNTT trong theo dõi tiến độ thực hiện các nhiệm vụ, mục tiêu, chỉ tiêu",
+  "max": 0.5,
+  "rules": [],
+  "depth": 4,
+  "leaf": true
+ },
+ {
+  "code": "A.1.4",
+  "title": "Năng lực nhận diện, dự báo xu hướng phát triển, chủ động thích ứng với thay đổi môi trường",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "A.1.4.1",
+  "title": "Chủ động đề xuất, kiến nghị cơ quan có thẩm quyền ban hành các cơ chế mô hình thí điểm và chính sách đột phá, đón đầu xu hướng phát triển",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.1.4.2",
+  "title": "Có giải pháp, biện pháp ứng dụng tiến bộ khoa học - kỹ thuật, công nghệ vào hoạt động cơ quan, tổ chức mang lại hiệu quả cụ thể",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.2",
+  "title": "Hiệu quả trong việc quản lý, sử dụng công chức theo vị trí việc làm; xây dựng môi trường làm việc chuyên nghiệp, hiện đại, minh bạch, tạo điều kiện cho công chức phát huy năng lực; hiệu quả phối hợp công tác và xây dựng đoàn kết nội bộ; mức độ chấp hành kỷ luật, kỷ cương hành chính và tinh thần phục vụ của công chức.",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "A.2.1",
+  "title": "Hiệu quả trong việc quản lý, sử dụng công chức theo vị trí việc làm",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.2.2",
+  "title": "Xây dựng môi trường làm việc chuyên nghiệp, hiện đại, minh bạch, tạo điều kiện cho công chức phát huy năng lực",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "A.2.2.1",
+  "title": "100% công chức được tham gia ít nhất 01 khóa đào tạo bồi dưỡng kỹ năng chuyên môn, kỹ năng số hoặc kỹ năng mềm trong năm",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.2.2.2",
+  "title": "Thực hiện đầy đủ quy định về công khai thông tin, những nội dung công chức được bàn, quyết định, tham gia ý kiến, kiểm tra, giám sát theo Luật Thực hiện dân chủ ở cơ sở và những quy định liên quan",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.2.3",
+  "title": "Hiệu quả phối hợp công tác và xây dựng đoàn kết nội bộ",
+  "max": 3.0,
+  "rules": [
+   "- Nội bộ đoàn kết, thống nhất, phối hợp hiệu quả trong thực hiện chức năng, nhiệm vụ: 03 điểm.",
+   "- Mỗi vụ việc phát sinh đơn thư khiếu nại, tố cáo nội bộ đã cơ quan có thẩm quyền xác minh: trừ 0,2 điểm, trừ tối đa 1 điểm.",
+   "- Có văn bản kết luận, phê bình của cơ quan có thẩm quyền về việc mất đoàn kết nội bộ: 0 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.2.4",
+  "title": "Mức độ chấp hành kỷ luật, kỷ cương hành chính và tinh thần phục vụ của công chức",
+  "max": 3.0,
+  "rules": [
+   "- 100% công chức chấp hành nghiêm kỷ luật, kỷ cương hành chính và có tinh thần phục vụ tốt: 03 điểm.",
+   "- Mỗi lượt công chức bị kỷ luật từ hình thức khiển trách trở lên hoặc mỗi lượt công chức bị phản ánh về tinh thần phục vụ đã được cơ quan có thẩm quyền kết luận/xác minh là đúng: trừ 0,5 điểm, trừ tối đa 1,5 điểm.",
+   "- Có công chức bị kỷ luật ở mức cách chức, buộc thôi việc; hoặc có hành vi vi phạm pháp luật dẫn đến bị truy cứu trách nhiệm hình sự; hoặc vụ việc vi phạm được cơ quan có thẩm quyền kết luận là gây hậu quả nghiêm trọng: 0 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.3",
+  "title": "Kết quả thực hiện các giải pháp cải cách hành chính, ứng dụng công nghệ thông tin, chuyển đổi số trong hoạt động nội bộ và cung cấp dịch vụ công; mức độ thường xuyên rà soát, cải tiến các quy chế làm việc, quy trình nội bộ, đảm bảo hoạt động hiệu năng, hiệu lực; việc xây dựng và tổ chức thực hiện các biện pháp khắc phục những tồn tại, hạn chế về tổ chức, quản lý, quy trình nội bộ đã được chỉ ra qua đánh giá, kiểm tra, thanh tra, kiểm toán (nếu có).",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "A.3.1",
+  "title": "Kết quả thực hiện các giải pháp cải cách hành chính, ứng dụng công nghệ thông tin, chuyển đổi số trong hoạt động nội bộ và cung cấp dịch vụ công",
+  "max": 4.0,
+  "rules": [
+   "Sử dụng kết quả xếp hạng cải cách hành chính để chấm điểm (nếu chưa có kết quả xếp hạng năm đánh giá thì lấy kết quả của năm trước liền kề)"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "A.3.2",
+  "title": "Mức độ thường xuyên rà soát, cải tiến các quy chế làm việc, quy trình nội bộ, đảm bảo hoạt động hiệu năng, hiệu lực",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "A.3.2.1",
+  "title": "Thường xuyên rà soát, điều chỉnh, bổ sung kịp thời quy chế làm việc, văn bản phân công nhiệm vụ lãnh đạo cơ quan khi có sự thay đổi về căn cứ pháp lý, nhân sự, yêu cầu nhiệm vụ quản lý điều hành tại cơ quan",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.3.2.2",
+  "title": "Thường xuyên rà soát, điều chỉnh, bổ sung, cập nhật kịp thời quy trình nội bộ giải quyết TTHC khi có sự thay đổi về quy định TTHC của cơ quan có thẩm quyền",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.3.2.3",
+  "title": "Thường xuyên rà soát, điều chỉnh, bổ sung, cập nhật, cải tiến kịp thời Hệ thống quản lý chất lượng khi phát sinh điểm không phù hợp với các yêu cầu của Tiêu chuẩn quốc gia",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "A.3.3",
+  "title": "Việc xây dựng và tổ chức thực hiện các biện pháp khắc phục những tồn tại, hạn chế về tổ chức, quản lý, quy trình nội bộ đã được chỉ ra qua đánh giá, kiểm tra, thanh tra, kiểm toán (nếu có).",
+  "max": 3.0,
+  "rules": [
+   "- Khắc phục đầy đủ, kịp thời những tồn tại, hạn chế đã được chỉ ra hoặc không có tồn tại, hạn chế qua đánh giá, kiểm tra, thanh tra, kiểm toán: 03 điểm.",
+   "- Mỗi tồn tại, hạn chế chưa được khắc phục trừ: 0.2 điểm, trừ tối đa 1.5 điểm.",
+   "- Không tổ chức thực hiện các biện pháp khắc phục hoặc đã tổ chức thực hiện nhưng không có kết quả: 0 điểm.",
+   "Ghi chú:",
+   "- Chỉ áp dụng đánh giá đối với các tồn tại, hạn chế yêu cầu thời hạn khắc phục nằm trong năm đánh giá (gồm tồn tại, hạn chế chưa khắc phục của năm trước chuyển sang và tồn tại, hạn chế phát sinh và phải khắc phục trong năm đánh giá).",
+   "- Đối với các tồn tại, hạn chế tại các thông báo, kết luận ban hành trong năm đánh giá nhưng chưa hết thời hạn thực hiện sẽ chuyển sang theo dõi, chấm điểm vào kỳ đánh giá của năm kế tiếp."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B",
+  "title": "TIÊU CHÍ VỀ KẾT QUẢ THỰC HIỆN NHIỆM VỤ",
+  "max": 70.0,
+  "rules": [],
+  "depth": 0,
+  "leaf": false
+ },
+ {
+  "code": "B.1",
+  "title": "Kết quả thể chế hóa chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước thành chiến lược, quy hoạch, kế hoạch, đề án, văn bản quy phạm pháp luật",
+  "max": 5.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.1.1",
+  "title": "Mức độ kịp thời trong công tác tham mưu HĐND xã, UBND xã, Chủ tịch UBND xã ban hành văn bản quy phạm pháp luật để thể chế hóa, cụ thể hóa chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước",
+  "max": 2.0,
+  "rules": [
+   "- 100% văn bản được ban hành đúng thời hạn theo quy định hoặc theo chương trình, kế hoạch: 02 điểm.",
+   "- Mỗi văn bản ban hành chậm so với thời hạn theo quy định hoặc theo chương trình, kế hoạch: trừ 0,2 điểm, trừ tối đa 1,5 điểm.",
+   "- Chậm tham mưu ban hành văn bản thể chế hóa, cụ thể hóa các chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước có tính chất trọng tâm: 0 điểm (việc xác định tính chất trọng tâm căn cứ trên danh mục nhiệm vụ trọng tâm được giao tại chương trình công tác năm hoặc các văn bản chỉ đạo trực tiếp của cấp có thẩm quyền)"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.1.2",
+  "title": "Chất lượng công tác tham mưu UBND xã, Chủ tịch UBND xã thể chế hóa, cụ thể hóa chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước",
+  "max": 1.0,
+  "rules": [
+   "- Không có văn bản bị bãi bỏ, hủy bỏ, sửa đổi, bổ sung, đính chính do lỗi chủ quan trong vòng 12 tháng kể từ khi ban hành: 02 điểm.",
+   "- Mỗi văn bản bị bãi bỏ, hủy bỏ, sửa đổi, bổ sung, đính chính do lỗi chủ quan trong vòng 12 tháng kể từ khi ban hành: trừ 0.2 điểm"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.1.3",
+  "title": "Mức độ tuân thủ trình tự, thủ tục trong công tác tham mưu UBND xã, Chủ tịch UBND xã thể chế hóa, cụ thể hóa chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước",
+  "max": 1.0,
+  "rules": [
+   "- 100% văn bản được ban hành đúng trình tự, thủ tục quy định: 01 điểm.",
+   "- Mỗi lượt hồ sơ trình bị trả lại do chưa thực đúng trình tự, thủ tục hoặc mỗi lượt chỉ ra của cơ quan có thẩm quyền/đoàn kiểm tra về việc chưa thực hiện đúng trình tự, thủ tục: trừ 0,2 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.1.4",
+  "title": "Thực hiện sơ kết, tổng kết và báo cáo kết quả triển khai đúng thời hạn, bảo đảm chất lượng",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.2",
+  "title": "Tỷ lệ hoàn thành các nhiệm vụ trong chương trình, kế hoạch công tác của năm và các nhiệm vụ phát sinh",
+  "max": 15.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.2.1",
+  "title": "Tỷ lệ hoàn thành nhiệm vụ trong Chương trình công tác của UBND xã, Chủ tịch UBND xã",
+  "max": 7.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "B.2.1.1",
+  "title": "Tỷ lệ nhiệm vụ hoàn thành",
+  "max": 4.0,
+  "rules": [
+   "Tính điểm theo công thức: (b/a) * điểm tối đa. Trong đó:",
+   "a là tổng số nhiệm vụ trong chương trình, kế hoạch công tác năm;",
+   "b là tổng số nhiệm vụ đã hoàn thành đúng và trước thời hạn, bảo đảm chất lượng, hiệu quả."
+  ],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.2.1.2",
+  "title": "Tỷ lệ nhiệm vụ hoàn thành vượt mức yêu cầu so với tổng số nhiệm vụ được giao trong chương trình công tác năm",
+  "max": 3.0,
+  "rules": [
+   "- Từ 30% trở lên: 03 điểm.",
+   "- Từ 20% đến dưới 30%: 02 điểm.",
+   "- Từ 10% đến dưới 20%: 01 điểm.",
+   "- Từ 5% đến dưới 10%: 0,5 điểm.",
+   "- Dưới 5%: 0 điểm.",
+   "Nhiệm vụ được xem là hoàn thành vượt mức yêu cầu khi đảm bảo các điều kiện sau:",
+   "(1) Điều kiện cần: Hoàn thành đúng thời hạn trở lên, bảo đảm chất lượng, hiệu quả",
+   "(2) Điều kiện đủ: Đạt được ít nhất một trong các kết quả sau:",
+   "+ Hoàn thành vượt tiến độ;",
+   "+ Hoàn thành vượt sản lượng, quy mô được giao (nếu có);",
+   "+ Hoàn thành với chi phí thực tế thấp hơn so với dự toán được duyệt do tiết kiệm hoặc có giải pháp đổi mới, cải tiến quy trình."
+  ],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.2.2",
+  "title": "Tỷ lệ hoàn thành các nhiệm vụ do UBND xã, Chủ tịch UBND xã giao phát sinh trong năm",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "B.2.2.1",
+  "title": "Tỷ lệ nhiệm vụ hoàn thành",
+  "max": 2.0,
+  "rules": [
+   "Tính điểm theo công thức: (b/a) * điểm tối đa. Trong đó:",
+   "a là tổng số nhiệm vụ giao phát sinh trong năm;",
+   "b là tổng số nhiệm vụ đã hoàn thành đúng và trước thời hạn, bảo đảm chất lượng, hiệu quả."
+  ],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.2.2.2",
+  "title": "Tỷ lệ nhiệm vụ hoàn thành vượt mức yêu cầu so với tổng số nhiệm vụ được giao phát sinh trong năm",
+  "max": 1.0,
+  "rules": [
+   "- Từ 30% trở lên: 01 điểm.",
+   "- Từ 20% đến dưới 30%: 0,7 điểm.",
+   "- Từ 10% đến dưới 20%: 0,5 điểm.",
+   "- Từ 5% đến dưới 10%: 0,3 điểm.",
+   "- Dưới 5%: 0 điểm.",
+   "Nhiệm vụ được xem là hoàn thành vượt mức yêu cầu khi đảm bảo các điều kiện sau:",
+   "(1) Điều kiện cần: Hoàn thành đúng thời hạn trở lên, bảo đảm chất lượng, hiệu quả",
+   "(2) Điều kiện đủ: Đạt được ít nhất một trong các kết quả sau:",
+   "+ Hoàn thành vượt tiến độ;",
+   "+ Hoàn thành vượt sản lượng, quy mô được giao (nếu có);",
+   "+ Hoàn thành với chi phí thực tế thấp hơn so với dự toán được duyệt do tiết kiệm hoặc có giải pháp đổi mới, cải tiến quy trình."
+  ],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.2.3",
+  "title": "Ước thực hiện giải ngân vốn đầu tư công đến ngày 31/12 đạt tỷ lệ 100% (nếu có)",
+  "max": 5.0,
+  "rules": [
+   "- Đạt 100% trở lên: 05 điểm.",
+   "- Từ 80% đến dưới 100%: 3 điểm.",
+   "- Từ 70% đến dưới 80%: 2 điểm.",
+   "- Dưới 70%: 0 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3",
+  "title": "Kết quả hoạt động quản lý, điều hành của tổ chức; tháo gỡ điểm nghẽn thể chế (nếu có); không để xảy ra sai phạm trong ban hành chính sách, văn bản",
+  "max": 5.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.3.1",
+  "title": "Chủ động, sâu sát trong quản lý, chỉ đạo, điều hành; kịp thời xử lý hoặc hướng dẫn xử lý khó khăn, vướng mắc thuộc phạm vi quản lý",
+  "max": 0.5,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.2",
+  "title": "Không xảy ra tình trạng đùn đẩy, né tránh trách nhiệm hoặc đùn đẩy lên cấp trên",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.3",
+  "title": "Thực hiện tốt quy chế dân chủ ở cơ sở",
+  "max": 1.0,
+  "rules": [
+   "- Tham mưu Kế hoạch, Báo cáo đầy đủ, đúng thời hạn: 0,5 điểm",
+   "- Công khai đầy đủ các nội dung theo Luật thực hiện dân chủ : 0,5 điểm"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.4",
+  "title": "Thực hiện đầy đủ, chính xác, kịp thời chế độ thông tin, báo cáo theo yêu cầu, quy định; không bị nhắc nhở bằng văn bản về công tác thông tin, báo cáo",
+  "max": 1.0,
+  "rules": [
+   "- 01 Văn bản phê bình, rút kinh nghiệm: Trừ 0,5 điểm, tối đa trừ 1 điểm"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.5",
+  "title": "Kết quả rà soát, đề xuất cấp có thẩm quyền tháo gỡ vướng mắc về cơ chế, chính sách hoặc bất cập, chồng chéo của quy định pháp luật phát sinh trong quá trình quản lý trong các đợt rà soát chuyên đề theo yêu cầu của cấp có thẩm quyền (mỗi đề xuất tháo gỡ được 0,2 điểm, tối đa 0,5 điểm)",
+  "max": 0.5,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.6",
+  "title": "Không có chính sách, văn bản bị cơ quan có thẩm quyền kiểm tra kết luận là trái pháp luật (mỗi văn bản bị cơ quan có thẩm quyền kết luận là trái pháp luật: trừ 0,2 điểm, trừ tối đa 0,5 điểm)",
+  "max": 0.5,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.3.7",
+  "title": "Không để phát sinh vụ việc phức tạp, gây dư luận xấu đến hoạt động quản lý và uy tín của cơ quan, đơn vị, tổ chức",
+  "max": 0.5,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.4",
+  "title": "Kết quả phối hợp với các cơ quan liên quan, điều phối chính sách liên ngành, liên vùng; có sáng kiến, mô hình điều phối được ghi nhận (nếu có)",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.4.1",
+  "title": "Chủ động phối hợp rà soát, đề xuất xử lý các điểm nghẽn, chồng chéo, mâu thuẫn về quy định pháp luật trong quá trình phối hợp thực hiện nhiệm vụ liên quan",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.4.2",
+  "title": "Thực hiện đầy đủ việc kết nối, chia sẻ thông tin, dữ liệu phục vụ phối hợp, điều phối theo quy định",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.4.3",
+  "title": "Có ít nhất 01 sáng kiến, mô hình điều phối liên vùng đã được triển khai",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.4.4",
+  "title": "100% báo cáo chuyên đề, báo cáo phối hợp định kỳ hoặc đột xuất theo yêu cầu của cơ quan chủ trì được gửi đúng thời hạn và đảm bảo chất lượng",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.4.5",
+  "title": "100% nhiệm vụ yêu cầu phối hợp đột xuất khác (sự cố, thiên tai, cứu nạn...) được triển khai thực hiện kịp thời, hiệu quả",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.5",
+  "title": "Kết quả thực hiện chuyển đổi số, đơn giản hóa thủ tục hành chính, giảm thời gian, chi phí cho người dân, doanh nghiệp; có sáng kiến cụ thể áp dụng hiệu quả (nếu có)",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.5.1",
+  "title": "Chỉ số chuyển đổi số đạt mức theo yêu cầu của cấp có thẩm quyền",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "B.5.1.1",
+  "title": "100% nhiệm vụ quản lý, vận hành hệ thống thông tin, hạ tầng số tại cơ quan, đơn vị được thực hiện nghiêm túc, thông suốt, không để xảy ra sự gián đoạn công việc",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.5.1.2",
+  "title": "100% các nguồn dữ liệu chuyên ngành được chuẩn hóa, cập nhật liên tục vào hệ thống cơ sở dữ liệu để phục vụ việc khai thác, chia sẻ mà không cần yêu cầu cung cấp bằng văn bản giấy",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.5.2",
+  "title": "Phương án rà soát kiến nghị đơn giản hóa và triển khai thực thi phương án đơn giản hóa TTHC",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.5.3",
+  "title": "Có sáng kiến được công nhận hiệu quả áp dụng, khả năng nhân rộng về chuyển đổi số, đơn giản hóa thủ tục hành chính, giảm thời gian, chi phí cho người dân, doanh nghiệp đã áp dụng hiệu quả (01 sáng kiến: 0,5 điểm, 02 sáng kiến: 0,8 điểm, từ 03 sáng kiến trở lên: 01 điểm”.",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.5.4",
+  "title": "100% thủ tục hành chính được tiếp nhận, giải quyết phi địa giới hành chính giữa Trung ương và địa phương, giữa các cấp chính quyền",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.5.5",
+  "title": "100% dịch vụ công trực tuyến toàn trình trên tổng số thủ tục hành chính có đủ điều kiện",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.5.6",
+  "title": "Kết quả thực hiện chuyển đổi số",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": false
+ },
+ {
+  "code": "B.5.6.1",
+  "title": "100% văn bản trao đổi giữa các cơ quan nhà nước (trừ văn bản mật) được thực hiện dưới dạng văn bản điện tử, ký số và luân chuyển khép kín trên Hệ thống Quản lý văn bản và điều hành.",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.5.6.2",
+  "title": "100% hồ sơ công việc được tạo lập, xử lý và lưu trữ điện tử theo đúng quy định (không in ấn, lưu trữ hồ sơ giấy song song với hồ sơ điện tử, hồ sơ đã số hóa). Trừ trường hợp pháp luật có quy định phải lưu trữ hồ sơ giấy.",
+  "max": 1.0,
+  "rules": [],
+  "depth": 3,
+  "leaf": true
+ },
+ {
+  "code": "B.6",
+  "title": "Kết quả thực hiện chính sách, chương trình khoa học - công nghệ, đổi mới sáng tạo tác động rõ rệt đến hiệu quả hoạt động của cơ quan, tổ chức, đơn vị",
+  "max": 5.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.6.1",
+  "title": "Ban hành kế hoạch phát động phong trào thi đua sáng kiến, đề tài nghiên cứu khoa học, cải tiến kỹ thuật năm 2026; bố trí nguồn lực thực hiện (nếu có)",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.6.2",
+  "title": "Sáng tạo cải tiến phương pháp làm việc, nâng cao hiệu quả công việc hoặc có mô hình, giải pháp khoa học, công nghệ đổi mới sáng tạo tác động rõ rệt đến hiệu quả hoạt động của cơ quan, tổ chức,đơn vị hoặc được cơ quan chuyên môn ngành dọc cấp trên ghi nhận.",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7",
+  "title": "Kết quả giải quyết hồ sơ thủ tục hành chính; tỷ lệ xử lý hồ sơ trực tuyến (nếu có)",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.7.1",
+  "title": "Bảo đảm điều kiện hạ tầng, trang thiết bị phục vụ tiếp nhận, giải quyết thủ tục hành chính theo quy định",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.2",
+  "title": "Kịp thời cập nhật, công khai danh mục thủ tục hành chính và danh mục dịch vụ công trực tuyến theo quy định",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.3",
+  "title": "Tỷ lệ khai thác sử dụng lại thông tin, dữ liệu số hóa",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.4",
+  "title": "Thực hiện thanh toán trực tuyến đối với phí, lệ phí và nghĩa vụ tài chính khác theo yêu cầu của cấp có thẩm quyền (nếu có)",
+  "max": 1.0,
+  "rules": [
+   "Trường hợp đơn vị không phát sinh hoặc không thuộc chức năng, nhiệm vụ thì đạt được 01 điểm"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.5",
+  "title": "Đồng bộ đầy đủ thông tin, trạng thái và kết quả giải quyết thủ tục hành chính với hệ thống, cổng dịch vụ công theo quy định",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.6",
+  "title": "Tỷ lệ xử lý hồ sơ trực tuyến",
+  "max": 1.0,
+  "rules": [
+   "a = Tổng số hồ sơ TTHC trong năm của cơ quan;",
+   "b = Tổng số hồ sơ trực tuyến một phần;",
+   "c = Tổng số hồ sơ trực tuyến toàn trình;",
+   "- Tỷ lệ = (b+c)/a",
+   "- Điểm = Tỷ lệ * Điểm tối đa",
+   "Không tính các TTHC không có phát sinh hồ sơ trực tiếp"
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.7",
+  "title": "Tỷ lệ hồ sơ TTHC tiếp nhận trong năm được giải quyết đúng và sớm hạn",
+  "max": 2.0,
+  "rules": [
+   "- Từ 99%-100%: 02 điểm.",
+   "- Từ 95% - dưới 99%: 1.5 điểm.",
+   "- Từ 85% - dưới 95%: 01 điểm.",
+   "- Dưới 85%: 0 điểm."
+  ],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.8",
+  "title": "Tỷ lệ số hóa hồ sơ kết quả giải quyết TTHC",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.7.9",
+  "title": "100% kết quả đánh giá từ mức độ hài lòng trở lên của tổ chức, cá nhân",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.8",
+  "title": "Kết quả giải quyết đơn thư, khiếu nại, tố cáo, phản ánh, kiến nghị của người dân, doanh nghiệp",
+  "max": 10.0,
+  "rules": [],
+  "depth": 1,
+  "leaf": false
+ },
+ {
+  "code": "B.8.1",
+  "title": "Thực hiện tốt quy định về tiếp công dân thường xuyên, định kỳ và đột xuất",
+  "max": 1.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.8.2",
+  "title": "100% đơn thư được tiếp nhận, phân loại và xử lý đúng quy định",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.8.3",
+  "title": "100% vụ việc khiếu nại, tố cáo thuộc thẩm quyền được thụ lý, xác minh, giải quyết đúng trình tự, thủ tục, thời hạn; thực hiện đầy đủ các quy định liên quan; thực hiện đầy đủ quy trình tổ chức đối thoại và bảo vệ người tố cáo",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.8.4",
+  "title": "100% các quyết định, kết luận, kiến nghị xử lý đã có hiệu lực được tổ chức thực hiện đầy đủ, đúng quy định",
+  "max": 2.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ },
+ {
+  "code": "B.8.5",
+  "title": "100% thông tin, nội dung phản ánh trên Cổng tiếp nhận và giải đáp thông tin cho người dân, doanh nghiệp và tổ chức trên địa bàn thành phố được tiếp nhận và xử lý kịp thời, đúng quy định",
+  "max": 3.0,
+  "rules": [],
+  "depth": 2,
+  "leaf": true
+ }
+]

@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import {
-  LEVEL_LABELS,
   levelOf,
   EXTENSION_LABELS,
   formatDate,
@@ -16,8 +15,8 @@ import {
   todayInput,
 } from '../labels.js';
 import { DeclineModal, RequestModal } from '../components/TaskActions.jsx';
-import { QuantityField, ScoreSelect } from '../components/KpiFields.jsx';
-import { num, SCORE_NAMES, TASK_ROLE_LABELS } from '../labels.js';
+import { PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
+import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
 import { IconAccept, IconAttach, IconBack, IconCheck, IconNext } from '../components/icons.jsx';
@@ -85,9 +84,9 @@ export default function TaskDetail() {
             </dd>
           </div>
           <div>
-            <dt>Ưu tiên · Mức độ</dt>
+            <dt>Ưu tiên · Nhóm</dt>
             <dd>
-              {PRIORITY_LABELS[task.priority]} · {levelOf(task)}
+              {PRIORITY_LABELS[task.priority]} · Nhóm {levelOf(task)}
               {task.selfReported && <div className="muted small">Việc tự ghi nhận</div>}
             </dd>
           </div>
@@ -111,6 +110,17 @@ export default function TaskDetail() {
             </div>
           )}
         </dl>
+        {task.transferredTo && (
+          <div className="alert alert-info">
+            Công việc đã được chuyển giao: <Link to={`/viec/${task.transferredTo}`}>xem việc của người nhận</Link>. Việc này vẫn tính vào khối lượng giao của{' '}
+            {task.assignee?.name ?? 'người thực hiện cũ'} (không tính hoàn thành).
+          </div>
+        )}
+        {task.transferredFrom && (
+          <div className="alert alert-info">
+            Việc nhận chuyển giao từ người khác (<Link to={`/viec/${task.transferredFrom}`}>xem việc gốc</Link>): tính là nhiệm vụ nhận thêm.
+          </div>
+        )}
         {task.status === 'tu_choi' && (
           <div className="alert alert-error">
             <strong>{task.assignee?.name} từ chối tiếp nhận:</strong> {task.declineReason}
@@ -141,8 +151,9 @@ export default function TaskDetail() {
               Sản phẩm đầu ra: {task.catalog.output || '—'} · Tần suất: {task.catalog.frequency || '—'}
             </div>
             <div className="small">
-              Mức độ: <ComplexityBadge level={task.catalog.complexity} />
-              {task.catalog.timeRange && <span className="muted"> · {task.catalog.timeRange}</span>}
+              Nhóm: <ComplexityBadge level={task.catalog.complexity} />
+              {task.catalog.points != null && <span> · Điểm chấm theo danh mục: {num(task.catalog.points)}</span>}
+              {task.catalog.ref2935 && <span className="muted"> · STT QĐ 2935: {task.catalog.ref2935}</span>}
             </div>
           </div>
         )}
@@ -275,9 +286,12 @@ function NextStep({ task, p, extensions }) {
   } else if (task.status === 'hoan_thanh') {
     title = 'Công việc đã hoàn thành';
     body = <>Kết quả đã được phê duyệt. Không cần thao tác thêm.</>;
+  } else if (task.status === 'huy' && task.transferredTo) {
+    title = 'Công việc đã chuyển giao';
+    body = <>Vẫn tính vào khối lượng giao của người thực hiện cũ, không tính hoàn thành.</>;
   } else if (task.status === 'huy') {
     title = 'Công việc đã huỷ';
-    body = <>Không tính vào đánh giá KPI.</>;
+    body = <>Không tính vào đánh giá.</>;
   } else {
     return null;
   }
@@ -340,7 +354,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline || p.canClassify;
+  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline || p.canClassify || p.canTransfer;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -380,7 +394,12 @@ function Actions({ task, p, onChange }) {
         {/* Việc còn sửa được thì số lượng, tỷ trọng nằm luôn trong "Sửa thông tin"; việc đã kết thúc chỉ sửa phần KPI. */}
         {p.canClassify && !p.canEdit && (
           <button className="btn" onClick={() => setModal('classify')}>
-            Sửa thông tin KPI
+            Sửa thông tin chấm điểm
+          </button>
+        )}
+        {p.canTransfer && (
+          <button className="btn" onClick={() => setModal('transfer')}>
+            Chuyển giao…
           </button>
         )}
         {p.canCancel && (
@@ -391,6 +410,7 @@ function Actions({ task, p, onChange }) {
       </div>
       {modal === 'edit' && <EditModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
+      {modal === 'transfer' && <TransferModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'decline' && <DeclineModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
       {modal === 'request' && (
@@ -408,18 +428,20 @@ function EditModal({ task, onClose, onSaved }) {
     title: task.title,
     description: task.description ?? '',
     priority: task.priority,
-    level: levelOf(task),
     deadline: toDateInput(task.deadline),
     assignee: task.assignee?.id ?? '',
     quantity: task.quantity ?? 1,
     share: task.share ?? 100,
+    unplanned: Boolean(task.unplanned),
   });
+  const [score, setScore] = useState({ level: levelOf(task), points: task.points ?? task.catalog?.points ?? '' });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = (e) => {
     e.preventDefault();
-    const body = { title: form.title, description: form.description, priority: form.priority, level: form.level };
+    const body = { title: form.title, description: form.description, priority: form.priority, unplanned: form.unplanned };
+    if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
     if (Number(form.quantity) !== (task.quantity ?? 1)) body.quantity = Number(form.quantity);
     if (Number(form.share) !== (task.share ?? 100)) body.share = Number(form.share);
     if (canEditDeadline && form.deadline !== toDateInput(task.deadline)) body.deadline = form.deadline;
@@ -445,6 +467,8 @@ function EditModal({ task, onClose, onSaved }) {
         <Field label="Mô tả">
           <textarea rows={4} value={form.description} onChange={set('description')} />
         </Field>
+        <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
+        <UnplannedField checked={form.unplanned} onChange={(v) => setForm({ ...form, unplanned: v })} />
         <div className="grid-2">
           <Field label="Ưu tiên">
             <select value={form.priority} onChange={set('priority')}>
@@ -455,19 +479,10 @@ function EditModal({ task, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Mức độ phức tạp">
-            <select value={form.level} onChange={set('level')}>
-              {Object.entries(LEVEL_LABELS).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Field label="Số lượng giao" hint="Số hồ sơ, văn bản, sản phẩm.">
             <input type="number" min="0.1" max="1000" step="0.1" value={form.quantity} onChange={set('quantity')} required />
           </Field>
-          <Field label="Tỷ trọng (%)" hint={task.coordinationOf || task.role === 'chu_tri' ? 'Chủ trì và người phối hợp cộng lại không quá 100%.' : undefined}>
+          <Field label="Tỷ lệ tham gia (%)" hint={task.coordinationOf || task.role === 'chu_tri' ? 'Chủ trì và người phối hợp cộng lại không quá 100%.' : undefined}>
             <input type="number" min="1" max="100" value={form.share} onChange={set('share')} required />
           </Field>
           {early ? (
@@ -507,28 +522,48 @@ function EditModal({ task, onClose, onSaved }) {
   );
 }
 
-/** Thông tin chấm KPI của công việc: khối lượng, điểm B/C/D (khi đã duyệt). */
+/** Thông tin chấm điểm của công việc: điểm, hệ số, khối lượng, các yếu tố trừ điểm. */
 function KpiMeta({ task }) {
+  const points = task.points ?? task.catalog?.points;
+  const qty = task.quantity ?? 1;
+  const share = task.share ?? 100;
+  const late = task.status === 'hoan_thanh' && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   return (
     <>
       <div>
-        <dt>Khối lượng</dt>
+        <dt>Điểm chấm · hệ số</dt>
         <dd>
-          {num(task.quantity ?? 1)} sản phẩm · {TASK_ROLE_LABELS[task.role ?? 'chu_tri']} {task.share ?? 100}%
-          {task.status === 'hoan_thanh' && task.quantityDone != null && (
-            <div className="muted small">Hoàn thành: {num(task.quantityDone)}</div>
+          {points != null ? (
+            <>
+              {num(points)} điểm · hệ số {num(coefOf(points))}
+            </>
+          ) : (
+            '—'
           )}
+          {task.unplanned && <div className="muted small">Nhiệm vụ đột xuất, phát sinh (không cộng vào khối lượng giao)</div>}
         </dd>
       </div>
-      {task.status === 'hoan_thanh' && task.scores && (
+      <div>
+        <dt>Khối lượng</dt>
+        <dd>
+          {num(qty)} sản phẩm · {TASK_ROLE_LABELS[task.role ?? 'chu_tri']} {share}%
+          {points != null && <div className="muted small">Quy đổi: {num(qty * coefOf(points) * (share / 100))}</div>}
+          {task.status === 'hoan_thanh' && task.quantityDone != null && <div className="muted small">Hoàn thành: {num(task.quantityDone)}</div>}
+        </dd>
+      </div>
+      {(task.majorReturns > 0 || late) && (
         <div>
-          <dt>Điểm khi phê duyệt</dt>
+          <dt>Trừ điểm</dt>
           <dd>
-            D = {task.scores.d ?? 100}
-            {task.scores.b != null && ` · B = ${task.scores.b}`}
-            {task.scores.c != null && ` · C = ${task.scores.c}`}
-            {task.scores.note && <div className="muted small">Điều chỉnh: {task.scores.note}</div>}
-            {task.scores.b == null && task.scores.c == null && <div className="muted small">B, C tự tính theo số lần trả lại và số ngày chậm.</div>}
+            {task.majorReturns > 0 && <div>Trả lại do sai sót lớn {task.majorReturns} lần: chất lượng còn {Math.max(0, 100 - 25 * task.majorReturns)}%</div>}
+            {late &&
+              (task.objectiveDelay ? (
+                <div>
+                  Chậm hạn do nguyên nhân khách quan (không trừ): <span className="muted">{task.objectiveDelay.note}</span>
+                </div>
+              ) : (
+                <div>Chậm hạn: tiến độ còn 75%</div>
+              ))}
           </dd>
         </div>
       )}
@@ -536,15 +571,19 @@ function KpiMeta({ task }) {
   );
 }
 
-/** Lãnh đạo sửa thông tin chấm KPI: số lượng, tỷ trọng, mức độ; cả khi việc đã hoàn thành (kỳ chưa chốt). */
+/** Lãnh đạo sửa thông tin chấm điểm: nhóm, điểm, số lượng, tỷ lệ tham gia; cả khi việc đã hoàn thành (kỳ chưa chốt). */
 function ClassifyModal({ task, onClose, onSaved }) {
   const done = task.status === 'hoan_thanh';
+  const late = done && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   const [form, setForm] = useState({
     quantity: task.quantity ?? 1,
     quantityDone: task.quantityDone ?? task.quantity ?? 1,
     share: task.share ?? 100,
-    level: levelOf(task),
+    unplanned: Boolean(task.unplanned),
+    objective: Boolean(task.objectiveDelay),
+    objectiveNote: task.objectiveDelay?.note ?? '',
   });
+  const [score, setScore] = useState({ level: levelOf(task), points: task.points ?? task.catalog?.points ?? '' });
   const { busy, error, run } = useAction();
   const setValue = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const submit = (e) => {
@@ -552,9 +591,13 @@ function ClassifyModal({ task, onClose, onSaved }) {
     const body = {
       quantity: Number(form.quantity),
       share: Number(form.share),
-      level: form.level,
+      unplanned: form.unplanned,
       ...(done ? { quantityDone: Number(form.quantityDone) } : {}),
     };
+    if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
+    if (late && (form.objective !== Boolean(task.objectiveDelay) || (form.objective && form.objectiveNote !== (task.objectiveDelay?.note ?? '')))) {
+      body.objectiveDelay = form.objective ? form.objectiveNote.trim() : null;
+    }
     run(async () => {
       await api.patch(`/tasks/${task.id}`, body);
       onSaved();
@@ -562,22 +605,14 @@ function ClassifyModal({ task, onClose, onSaved }) {
     });
   };
   return (
-    <Modal title="Thông tin chấm KPI" onClose={onClose}>
+    <Modal title="Thông tin chấm điểm" onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
-        <p className="muted small">Kỳ KPI chứa hạn của việc này đã chốt thì không sửa được nữa.</p>
+        <p className="muted small">Kỳ đánh giá chứa hạn của việc này đã chốt thì không sửa được nữa.</p>
+        <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
         <QuantityField value={form.quantity} onChange={(v) => setValue('quantity', v)} />
         <div className="grid-2">
-          <Field label="Mức độ phức tạp">
-            <select value={form.level} onChange={(e) => setValue('level', e.target.value)}>
-              {Object.entries(LEVEL_LABELS).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Tỷ trọng trách nhiệm (%)" hint="Chủ trì 100%; người phối hợp theo phần được giao.">
+          <Field label="Tỷ lệ tham gia (%)" hint="Chủ trì 100%; người phối hợp theo phần được giao.">
             <input type="number" min="1" max="100" value={form.share} onChange={(e) => setValue('share', e.target.value)} />
           </Field>
           {done && (
@@ -586,9 +621,86 @@ function ClassifyModal({ task, onClose, onSaved }) {
             </Field>
           )}
         </div>
+        <UnplannedField checked={form.unplanned} onChange={(v) => setValue('unplanned', v)} />
+        {late && (
+          <fieldset className="fieldset">
+            <legend>Chậm hạn</legend>
+            <label className="check">
+              <input type="checkbox" checked={form.objective} onChange={(e) => setValue('objective', e.target.checked)} /> Chậm do nguyên nhân khách quan đã được xác nhận
+              (không trừ điểm tiến độ)
+            </label>
+            {form.objective && (
+              <Field label="Nguyên nhân khách quan *" hint="Ví dụ: cơ quan khác chậm cung cấp số liệu dù đã đề nghị đúng hạn bằng văn bản; cấp trên thay đổi yêu cầu…">
+                <input value={form.objectiveNote} onChange={(e) => setValue('objectiveNote', e.target.value)} required minLength={5} maxLength={2000} />
+              </Field>
+            )}
+          </fieldset>
+        )}
         <div className="row">
           <button className="btn btn-primary" disabled={busy}>
             Lưu
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Chuyển giao việc đang làm cho người khác (người cũ vẫn bị tính khối lượng giao, không tính hoàn thành). */
+function TransferModal({ task, onClose, onSaved }) {
+  const navigate = useNavigate();
+  const assignable = useAssignableUsers();
+  const [form, setForm] = useState({ assignee: '', deadline: toDateInput(task.deadline), reason: '' });
+  const { busy, error, run } = useAction();
+  const minDate = todayInput();
+  return (
+    <Modal title="Chuyển giao cho người khác" onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            const { task: created } = await api.post(`/tasks/${task.id}/transfer`, {
+              assignee: form.assignee,
+              reason: form.reason,
+              ...(form.deadline && form.deadline !== toDateInput(task.deadline) ? { deadline: form.deadline } : {}),
+            });
+            onSaved();
+            onClose();
+            navigate(`/viec/${created.id}`);
+          });
+        }}
+      >
+        <p className="muted">
+          Dùng khi {task.assignee?.name ?? 'người thực hiện'} không hoàn thành được việc. Theo hướng dẫn, việc này vẫn tính vào khối lượng giao của người cũ (không tính
+          hoàn thành); người nhận được tính là nhiệm vụ nhận thêm.
+        </p>
+        <ErrorBox error={error || assignable.error} />
+        <div className="grid-2">
+          <Field label="Người nhận *">
+            <select value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} required>
+              <option value="">— Chọn —</option>
+              {assignable.items
+                .filter((u) => u.id !== task.assignee?.id)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Hạn xử lý của người nhận">
+            <input type="date" min={minDate} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} required />
+          </Field>
+        </div>
+        <Field label="Lý do chuyển giao *">
+          <textarea rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required minLength={5} maxLength={2000} />
+        </Field>
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy || !form.assignee}>
+            Chuyển giao
           </button>
           <button type="button" className="btn" onClick={onClose}>
             Đóng
@@ -670,19 +782,21 @@ function SubmitForm({ task, onDone }) {
 function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [comment, setComment] = useState('');
   const qty = task.quantity ?? 1;
-  const [score, setScore] = useState({ quantityDone: qty, d: 100, adjust: false, b: scoring?.bAuto ?? 100, c: scoring?.cAuto ?? 100, note: '' });
+  const [quantityDone, setQuantityDone] = useState(qty);
+  const [objective, setObjective] = useState({ on: false, note: '' });
+  // Trả lại: bắt buộc chọn sai sót lớn (trừ 25% chất lượng) hay chỉnh sửa nhỏ (không trừ).
+  const [majorError, setMajorError] = useState(null);
   const { busy, error, run } = useAction();
   const review = (result) =>
     run(async () => {
       const body = { result, comment: comment.trim() || undefined };
       if (result === 'dat') {
-        Object.assign(body, { quantityDone: Number(score.quantityDone), d: score.d });
-        if (score.adjust) Object.assign(body, { b: score.b, c: score.c, scoreNote: score.note.trim() || undefined });
-      }
+        body.quantityDone = Number(quantityDone);
+        if (scoring?.late && objective.on) body.objectiveDelay = objective.note.trim();
+      } else body.majorError = majorError;
       await api.post(`/submissions/${s.id}/review`, body);
       onDone();
     });
-  const adjusted = score.adjust && (score.b !== scoring?.bAuto || score.c !== scoring?.cAuto);
   const r = s.review;
   return (
     <div className="submission">
@@ -692,6 +806,9 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
           {s.submittedBy?.name} · {formatDateTime(s.submittedAt)}
         </span>
         {r?.result && <span className={`badge ${r.result === 'dat' ? 'status-hoan_thanh' : 'status-tra_lai'}`}>{r.result === 'dat' ? 'Đã phê duyệt' : 'Trả lại chỉnh sửa'}</span>}
+        {r?.result === 'tra_lai' && r.majorError != null && (
+          <span className="badge outcome-chua_den_han">{r.majorError ? 'Sai sót lớn (trừ 25% chất lượng)' : 'Chỉnh sửa nhỏ (không trừ)'}</span>
+        )}
       </div>
       {s.content && <div className="prose">{s.content}</div>}
       <FileList files={s.files} />
@@ -710,55 +827,59 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
             <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
           <fieldset className="fieldset">
-            <legend>Chấm điểm khi phê duyệt (Mẫu số 02)</legend>
+            <legend>Khi phê duyệt</legend>
             <div className="score-grid">
               <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}. Chỉ tính sản phẩm đạt yêu cầu.`}>
-                <input
-                  type="number"
-                  min="0"
-                  max={qty}
-                  step="0.1"
-                  value={score.quantityDone}
-                  onChange={(e) => setScore({ ...score, quantityDone: e.target.value })}
-                />
-              </Field>
-              <Field label={`D – ${SCORE_NAMES.D}`} hint="Lãnh đạo chấm.">
-                <ScoreSelect kind="D" value={score.d} onChange={(v) => setScore({ ...score, d: v })} />
+                <input type="number" min="0" max={qty} step="0.1" value={quantityDone} onChange={(e) => setQuantityDone(e.target.value)} />
               </Field>
               <div className="field">
-                <span className="field-label">B, C tự tính</span>
+                <span className="field-label">Tự tính</span>
                 <span>
-                  B = <strong>{scoring?.bAuto}</strong> <span className="muted small">({scoring?.returns ?? 0} lần trả lại)</span>
+                  Chất lượng: <strong>{scoring?.qualityPct ?? 100}%</strong>{' '}
+                  <span className="muted small">({scoring?.majorReturns ? `trả lại do sai sót lớn ${scoring.majorReturns} lần` : 'không có lần trả lại do sai sót lớn'})</span>
                 </span>
                 <span>
-                  C = <strong>{scoring?.cAuto}</strong>{' '}
-                  <span className="muted small">({scoring?.lateDays ? `chậm ${scoring.lateDays} ngày` : 'đúng hạn'})</span>
+                  Tiến độ: <strong>{scoring?.late && !objective.on ? '75%' : '100%'}</strong>{' '}
+                  <span className="muted small">({scoring?.late ? `báo cáo chậm ${scoring.lateDays} ngày` : 'đúng hạn'})</span>
                 </span>
               </div>
             </div>
-            <label className="check">
-              <input type="checkbox" checked={score.adjust} onChange={(e) => setScore({ ...score, adjust: e.target.checked })} /> Điều chỉnh điểm B, C (ghi rõ lý do)
-            </label>
-            {score.adjust && (
-              <div className="score-grid">
-                <Field label={`B – ${SCORE_NAMES.B}`}>
-                  <ScoreSelect kind="B" value={score.b} autoValue={scoring?.bAuto} onChange={(v) => setScore({ ...score, b: v })} />
-                </Field>
-                <Field label={`C – ${SCORE_NAMES.C}`}>
-                  <ScoreSelect kind="C" value={score.c} autoValue={scoring?.cAuto} onChange={(v) => setScore({ ...score, c: v })} />
-                </Field>
-                <Field label="Lý do điều chỉnh *">
-                  <input value={score.note} onChange={(e) => setScore({ ...score, note: e.target.value })} maxLength={2000} />
-                </Field>
-              </div>
+            {scoring?.late && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={objective.on} onChange={(e) => setObjective({ ...objective, on: e.target.checked })} /> Chậm do nguyên nhân khách quan (không trừ điểm
+                  tiến độ)
+                </label>
+                {objective.on && (
+                  <Field label="Nguyên nhân khách quan *" hint="Ví dụ: cơ quan khác chậm cung cấp số liệu dù đã đề nghị đúng hạn bằng văn bản; sự cố hệ thống được xác nhận…">
+                    <input value={objective.note} onChange={(e) => setObjective({ ...objective, note: e.target.value })} maxLength={2000} />
+                  </Field>
+                )}
+              </>
             )}
           </fieldset>
+          <fieldset className="fieldset">
+            <legend>Khi trả lại để chỉnh sửa</legend>
+            <label className="check">
+              <input type="radio" name={`major-${s.id}`} checked={majorError === true} onChange={() => setMajorError(true)} /> Sai sót lớn về nội dung (sai căn cứ, thẩm quyền,
+              số liệu; thiếu nội dung bắt buộc…): trừ 25% điểm chất lượng
+            </label>
+            <label className="check">
+              <input type="radio" name={`major-${s.id}`} checked={majorError === false} onChange={() => setMajorError(false)} /> Chỉnh sửa nhỏ (câu chữ, thể thức, theo chỉ đạo mới):
+              không trừ điểm
+            </label>
+          </fieldset>
           <div className="row">
-            <button className="btn btn-primary" disabled={busy || (adjusted && !score.note.trim())} onClick={() => review('dat')}>
+            <button className="btn btn-primary" disabled={busy || (scoring?.late && objective.on && objective.note.trim().length < 5)} onClick={() => review('dat')}>
               <IconCheck size={16} />
               Phê duyệt
             </button>
-            <button className="btn btn-danger-outline" disabled={busy || !comment.trim()} onClick={() => review('tra_lai')}>
+            <button
+              className="btn btn-danger-outline"
+              disabled={busy || !comment.trim() || majorError == null}
+              title={majorError == null ? 'Chọn loại trả lại (sai sót lớn hay chỉnh sửa nhỏ)' : ''}
+              onClick={() => review('tra_lai')}
+            >
               Trả lại để chỉnh sửa
             </button>
           </div>

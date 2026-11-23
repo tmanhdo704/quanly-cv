@@ -20,23 +20,28 @@ export const PRIORITY_LABELS = { thap: 'Thấp', trung_binh: 'Trung bình', cao:
 // Thang cũ, chỉ để đọc dữ liệu cũ.
 export const DIFFICULTY_LABELS = { de: 'Dễ', trung_binh: 'Trung bình', kho: 'Khó' };
 
-// Mức độ phức tạp N1–N5 và hệ số quy đổi theo Bộ tiêu chí đánh giá theo vị trí việc làm.
+// Nhóm sản phẩm/công việc N1–N5 (Phụ lục II, QĐ 2935). Hệ số quy đổi = điểm chấm ÷ 5.
 export const LEVELS = ['N1', 'N2', 'N3', 'N4', 'N5'];
 export const LEVEL_LABELS = {
-  N1: 'N1 – Đơn giản, lặp lại, quy trình rõ',
-  N2: 'N2 – Nghiệp vụ thông thường, định kỳ',
-  N3: 'N3 – Tổng hợp, phân tích, tham mưu, phối hợp',
-  N4: 'N4 – Phức tạp, liên ngành, trách nhiệm cao',
-  N5: 'N5 – Đặc biệt phức tạp, khẩn cấp, nhạy cảm',
+  N1: 'N1 – Đơn giản, lặp lại, có biểu mẫu; hỗ trợ, phục vụ',
+  N2: 'N2 – Chuyên môn thường xuyên, đã có quy trình',
+  N3: 'N3 – Nghiên cứu, chuyên đề, tình huống tương đối phức tạp',
+  N4: 'N4 – Kế hoạch, quyết định phạm vi rộng, nhiều cơ quan phối hợp',
+  N5: 'N5 – Văn bản quy phạm, chiến lược, chủ trương lớn',
 };
-// Thang chấm từng nhiệm vụ (Mẫu số 02, mục IV).
-export const SCORE_VALUES = [100, 95, 85, 70, 50];
-export const SCORE_SCALES = {
-  B: { 100: 'Đạt ngay, không phải sửa', 95: 'Sửa nhỏ 1 lần', 85: 'Sửa 2 lần', 70: 'Sửa nhiều lần', 50: 'Không đạt, phải làm lại' },
-  C: { 100: 'Đúng hoặc trước hạn', 95: 'Chậm 1–2 ngày', 85: 'Chậm 3–5 ngày', 70: 'Chậm 6–10 ngày', 50: 'Chậm trên 10 ngày' },
-  D: { 100: 'Chủ động, phối hợp tốt', 95: 'Có hạn chế nhỏ', 85: 'Phải nhắc nhở', 70: 'Thiếu chủ động, để tồn đọng', 50: 'Thiếu trách nhiệm, gây hậu quả' },
+export const LEVEL_MAX_POINTS = { N1: 100, N2: 200, N3: 300, N4: 400, N5: 500 };
+export const DEFAULT_LEVEL_POINTS = { N1: 50, N2: 110, N3: 220, N4: 320, N5: 420 };
+export const coefOf = (points) => (points == null || points === '' ? null : Math.round((Number(points) / 5) * 100) / 100);
+
+export const RATING_LABELS = {
+  htxs: 'Hoàn thành xuất sắc nhiệm vụ',
+  htt: 'Hoàn thành tốt nhiệm vụ',
+  ht: 'Hoàn thành nhiệm vụ',
+  kht: 'Không hoàn thành nhiệm vụ',
 };
-export const SCORE_NAMES = { B: 'Chất lượng', C: 'Tiến độ', D: 'Trách nhiệm, phối hợp' };
+export const RATING_SHORT = { htxs: 'Xuất sắc', htt: 'Tốt', ht: 'Hoàn thành', kht: 'Không hoàn thành' };
+export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức', hop_dong: 'Hợp đồng NĐ 173 / người lao động' };
+export const GROUP_LABELS = { lanh_dao: 'Lãnh đạo phòng', cong_chuc: 'Công chức chuyên môn, nghiệp vụ', hop_dong: 'Hợp đồng NĐ 173, người lao động' };
 export const TASK_ROLE_LABELS = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 const OLD_TO_LEVEL = { de: 'N1', trung_binh: 'N2', kho: 'N3' };
 export const levelOf = (t) => t?.level ?? OLD_TO_LEVEL[t?.difficulty] ?? 'N2';
@@ -46,6 +51,7 @@ export const OUTCOME_LABELS = {
   tre_han: 'Trễ hạn',
   qua_han: 'Quá hạn',
   chua_den_han: 'Chưa đến hạn',
+  chuyen_giao: 'Đã chuyển giao',
 };
 
 export const ACTIVE_STATUSES = ['giao', 'nhan', 'dang_lam', 'tra_lai'];

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ROLE_VALUES } from '../constants.js';
+import { ROLE_VALUES, STAFF_TYPES } from '../constants.js';
 
 const { Schema } = mongoose;
 
@@ -19,6 +19,8 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLE_VALUES, required: true },
     position: { type: String, trim: true, maxlength: 200 },
+    // Công chức hay hợp đồng NĐ 173/người lao động: cách tính điểm kết quả công việc khác nhau.
+    staffType: { type: String, enum: STAFF_TYPES, default: 'cong_chuc' },
     active: { type: Boolean, default: true },
     // Tài khoản mới hoặc vừa được cấp lại mật khẩu phải đổi mật khẩu trước khi dùng.
     mustChangePassword: { type: Boolean, default: true },

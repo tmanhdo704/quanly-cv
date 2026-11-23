@@ -11,7 +11,7 @@ import mongoose from 'mongoose';
 import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { ROLES } from '../src/constants.js';
-import { CatalogItem, Comment, Extension, Notification, StoredFile, Submission } from '../src/models/index.js';
+import { Assessment, CatalogItem, Comment, Extension, Notification, StoredFile, Submission } from '../src/models/index.js';
 import { Task } from '../src/models/Task.js';
 import { User } from '../src/models/User.js';
 import { foldVietnamese } from '../src/services/catalog.js';
@@ -113,6 +113,7 @@ async function removeSimulated() {
   out['trao đổi'] = (await Comment.deleteMany({ task: { $in: ids } })).deletedCount;
   out['thông báo'] = (await Notification.deleteMany({ task: { $in: ids } })).deletedCount;
   out.file = (await StoredFile.deleteMany({ task: { $in: ids } })).deletedCount;
+  out['phiếu đánh giá'] = (await Assessment.deleteMany({ seedTag: TAG })).deletedCount;
   // Dọn dữ liệu của bản cũ (khối lượng chuẩn theo quý) nếu còn.
   await mongoose.connection.collection('kpitargets').deleteMany({ seedTag: TAG });
   await Task.deleteMany({ _id: { $in: ids } });
@@ -132,9 +133,8 @@ const byName = new Map(staff.map((u) => [foldVietnamese(u.name), u]));
 // Mỗi người một "độ tin cậy" riêng để KPI giữa các người khác nhau, như thực tế.
 const reliability = new Map(staff.map((u) => [String(u._id), between(0.5, 1.5)]));
 
-const items = await CatalogItem.find().sort({ 'source.row': 1 }).lean();
-const scoreD = (rel) => weighted([[100, 70 / rel], [95, 20], [85, 8 * rel], [70, 2 * rel]]);
-if (!items.length) throw new Error('Chưa có danh mục. Chạy npm run import:catalog trước.');
+const items = await CatalogItem.find().sort({ order: 1, 'source.row': 1 }).lean();
+if (!items.length) throw new Error('Chưa có danh mục. Chạy npm run import:phu-luc-3 trước.');
 
 const tasks = [];
 const submissions = [];
@@ -143,10 +143,11 @@ const notifications = [];
 const stats = { items: items.length, skippedNoPerformer: 0, instances: 0, byStatus: {}, byPerson: {} };
 
 for (const item of items) {
-  const people = (item.performerNames ?? []).map((n) => byName.get(foldVietnamese(n))).filter(Boolean);
+  let people = (item.performerNames ?? []).map((n) => byName.get(foldVietnamese(n))).filter(Boolean);
   if (!people.length) {
+    // Danh mục chưa ghi người thực hiện: giao cho một người bất kỳ (cố định theo SEED).
     stats.skippedNoPerformer++;
-    continue;
+    people = [pick(staff)];
   }
   const rate = timesPerYear(item.frequency);
   // Từ 12 lần/năm trở lên: gộp thành 1 việc mỗi tháng. Dưới 1 lần/năm: năm nay có hay không theo xác suất.
@@ -190,6 +191,8 @@ for (const item of items) {
       originalDeadline: deadline,
       priority: weighted([['thap', 15], ['trung_binh', 60], ['cao', 20], ['khan', 5]]),
       level,
+      points: item.points ?? undefined,
+      unplanned: chance(0.1),
       quantity: 1,
       share: 100,
       catalog: {
@@ -200,6 +203,8 @@ for (const item of items) {
         output: item.output,
         frequency: item.frequency,
         complexity: item.complexity ?? undefined,
+        points: item.points ?? undefined,
+        ref2935: item.ref2935 ?? undefined,
         timeRange: item.timeRange,
         minutes: item.minutes ?? undefined,
       },
@@ -224,7 +229,9 @@ for (const item of items) {
         at = new Date(Math.min(at.getTime() + between(0.5, 2) * DAY, until.getTime() - DAY));
         const back = new Date(at.getTime() + between(0.1, 1) * DAY);
         const comment = pick(RETURN_COMMENTS);
-        addSubmission(at, `Bản nộp lần ${r + 1}.`, { result: 'tra_lai', comment, by: leader._id, at: back });
+        const majorError = chance(0.5);
+        if (majorError) t.majorReturns = (t.majorReturns ?? 0) + 1;
+        addSubmission(at, `Bản nộp lần ${r + 1}.`, { result: 'tra_lai', comment, majorError, by: leader._id, at: back });
         step(prev, 'nop', at, assignee._id);
         step('nop', 'tra_lai', back, leader._id, comment);
         prev = 'tra_lai';
@@ -277,7 +284,8 @@ for (const item of items) {
         addSubmission(completedAt, item.output ? `Đã hoàn thành: ${item.output}.` : 'Đã hoàn thành.', { result: 'dat', comment: 'Đạt.', by: leader._id, at: approvedAt });
         step(prev, 'nop', completedAt, assignee._id);
         step('nop', 'hoan_thanh', approvedAt, leader._id, 'Đạt.');
-        Object.assign(t, { completedAt, approvedAt, approvedBy: leader._id, quantityDone: 1, scores: { d: scoreD(rel), by: leader._id, at: approvedAt } });
+        Object.assign(t, { completedAt, approvedAt, approvedBy: leader._id, quantityDone: 1 });
+        if (completedAt > deadline && chance(0.3)) t.objectiveDelay = { note: pick(EXTENSION_REASONS), by: leader._id, at: approvedAt };
         status = 'hoan_thanh';
       }
     } else {
@@ -332,7 +340,20 @@ for (const item of items) {
 }
 
 console.log(`Khoảng thời gian: ${yearStart.toISOString().slice(0, 10)} → ${yearEnd.toISOString().slice(0, 10)} (giờ VN), người giao: ${leader.name}`);
-console.log(`Danh mục: ${stats.items} mục, bỏ qua ${stats.skippedNoPerformer} mục không xác định được người thực hiện.`);
+console.log(`Danh mục: ${stats.items} mục, ${stats.skippedNoPerformer} mục chưa có người thực hiện (giao ngẫu nhiên).`);
+
+// Một vài mức trừ tiêu chí chung để chạy thử phần đánh giá quý (mỗi người ~15% số quý đã qua).
+const assessments = [];
+for (let q = 0; q < 5; q++) {
+  const d = new Date(Date.UTC(nowVN.getUTCFullYear(), nowVN.getUTCMonth() - 3 * q, 1));
+  const key = `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
+  for (const u of staff) {
+    if (!chance(0.15)) continue;
+    const rule = pick(['noi_quy', 'nhac_nho_nang_luc', 'phan_anh_phuc_vu']);
+    const criterion = { noi_quy: '1.2', nhac_nho_nang_luc: pick(['2.1', '2.2', '2.3']), phan_anh_phuc_vu: '2.4' }[rule];
+    assessments.push({ seedTag: TAG, user: u._id, periodKey: key, deductions: [{ rule, criterion, times: 1, evidence: 'Biên bản nhắc nhở (dữ liệu mô phỏng)', by: leader._id, at: now }] });
+  }
+}
 console.log(`Sinh ${stats.instances} công việc, ${submissions.length} bài nộp, ${extensions.length} yêu cầu gia hạn, ${notifications.length} thông báo.`);
 console.log('Theo trạng thái:', stats.byStatus);
 console.log('Theo người:', Object.fromEntries(Object.entries(stats.byPerson).sort((a, b) => b[1] - a[1])));
@@ -347,6 +368,10 @@ if (dryRun) {
   await Submission.insertMany(submissions.map((s) => ({ ...s, createdAt: s.submittedAt, updatedAt: s.submittedAt })), { timestamps: false });
   if (extensions.length) await Extension.insertMany(extensions.map((e) => ({ ...e, updatedAt: e.decidedAt ?? e.createdAt })), { timestamps: false });
   if (notifications.length) await Notification.insertMany(notifications);
+  for (const a of assessments) {
+    // Không ghi đè phiếu đánh giá thật nếu đã có.
+    if (!(await Assessment.exists({ user: a.user, periodKey: a.periodKey }))) await Assessment.create(a);
+  }
   console.log('\nĐã ghi vào database.');
 }
 await mongoose.disconnect();

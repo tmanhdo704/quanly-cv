@@ -28,31 +28,50 @@ export const PERMISSIONS = [
   { key: 'xem_toan_phong', label: 'Xem công việc của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_kpi_phong', label: 'Xem KPI của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_thong_ke', label: 'Xem thống kê, biểu đồ của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
-  { key: 'chot_kpi', label: 'Chốt số liệu kỳ KPI, sửa hệ số mức độ', defaults: { lanh_dao: true, chuyen_vien: false } },
+  { key: 'chot_kpi', label: 'Chấm tiêu chí chung, xếp loại, chốt số liệu kỳ đánh giá, sửa điểm gợi ý theo nhóm', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'quan_ly_danh_muc', label: 'Thêm, sửa, xoá mục trong danh mục sản phẩm', defaults: { lanh_dao: true, chuyen_vien: false } },
 ];
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 
-// Mức độ phức tạp N1–N5 và hệ số quy đổi khối lượng theo Bộ tiêu chí đánh giá theo vị trí việc làm
-// (Mục V "Thang mức độ, điểm công việc và hệ số quy đổi"). Lãnh đạo có quyền chốt KPI sửa được hệ số.
+// Nhóm sản phẩm/công việc N1–N5 theo QĐ 2935/QĐ-UBND ngày 22/9/2026 của UBND TP Đồng Nai và Phụ lục II
+// của QĐ phê duyệt tiêu chí của UBND xã Lộc Quang. Mỗi sản phẩm có "điểm chấm"; hệ số quy đổi = điểm chấm ÷ 5
+// (5 điểm là một sản phẩm/công việc chuẩn).
 export const LEVELS = ['N1', 'N2', 'N3', 'N4', 'N5'];
 export const LEVEL_LABELS = {
-  N1: 'N1 – Đơn giản, lặp lại, quy trình rõ',
-  N2: 'N2 – Nghiệp vụ thông thường, định kỳ',
-  N3: 'N3 – Tổng hợp, phân tích, tham mưu, phối hợp',
-  N4: 'N4 – Phức tạp, liên ngành, trách nhiệm cao',
-  N5: 'N5 – Đặc biệt phức tạp, khẩn cấp, nhạy cảm',
+  N1: 'N1 – Đơn giản, lặp lại, có biểu mẫu; hỗ trợ, phục vụ',
+  N2: 'N2 – Chuyên môn thường xuyên, đã có quy trình',
+  N3: 'N3 – Nghiên cứu, chuyên đề, tình huống tương đối phức tạp',
+  N4: 'N4 – Kế hoạch, quyết định phạm vi rộng, nhiều cơ quan phối hợp',
+  N5: 'N5 – Văn bản quy phạm, chiến lược, chủ trương lớn',
 };
-export const DEFAULT_LEVEL_WEIGHTS = { N1: 0.8, N2: 1, N3: 1.2, N4: 1.5, N5: 1.8 };
+// Điểm tối đa của mỗi nhóm (Phụ lục II).
+export const LEVEL_MAX_POINTS = { N1: 100, N2: 200, N3: 300, N4: 400, N5: 500 };
+// Điểm gợi ý khi giao việc không có trong danh mục (lãnh đạo sửa được ở từng việc và ở trang Đánh giá).
+export const DEFAULT_LEVEL_POINTS = { N1: 50, N2: 110, N3: 220, N4: 320, N5: 420 };
+export const STANDARD_POINTS = 5; // điểm của một sản phẩm/công việc chuẩn
+export const coefOf = (points) => Math.round((points / STANDARD_POINTS) * 100) / 100;
 
-// Thang chấm B (chất lượng), C (tiến độ), D (trách nhiệm/phối hợp) cho từng nhiệm vụ (Mẫu số 02, mục IV).
-export const SCORE_VALUES = [100, 95, 85, 70, 50];
-export const SCORE_SCALES = {
-  B: { 100: 'Đạt ngay, không phải sửa', 95: 'Sửa nhỏ 1 lần', 85: 'Sửa 2 lần', 70: 'Sửa nhiều lần', 50: 'Không đạt, phải làm lại' },
-  C: { 100: 'Đúng hoặc trước hạn', 95: 'Chậm 1–2 ngày', 85: 'Chậm 3–5 ngày', 70: 'Chậm 6–10 ngày', 50: 'Chậm trên 10 ngày' },
-  D: { 100: 'Chủ động, phối hợp tốt', 95: 'Có hạn chế nhỏ', 85: 'Phải nhắc nhở', 70: 'Thiếu chủ động, để tồn đọng', 50: 'Thiếu trách nhiệm, gây hậu quả' },
+// Mức trừ khi bị trả lại do sai sót lớn và khi chậm tiến độ (Hướng dẫn của UBND xã, mục V).
+export const QUALITY_PENALTY = 0.25;
+export const LATE_PENALTY = 0.25;
+
+export const TASK_POINTS_MAX = 70; // điểm tiêu chí kết quả thực hiện nhiệm vụ
+export const GENERAL_POINTS_MAX = 30; // điểm tiêu chí chung (Phụ lục I)
+
+// Ngưỡng xếp loại chất lượng (thang 100).
+export const RATINGS = ['htxs', 'htt', 'ht', 'kht'];
+export const RATING_LABELS = {
+  htxs: 'Hoàn thành xuất sắc nhiệm vụ',
+  htt: 'Hoàn thành tốt nhiệm vụ',
+  ht: 'Hoàn thành nhiệm vụ',
+  kht: 'Không hoàn thành nhiệm vụ',
 };
-export const TASK_POINTS_MAX = 70; // điểm kết quả nhiệm vụ; 30 điểm còn lại là tiêu chí chung (tự đánh giá)
+export const ratingOf = (total) => (total == null ? null : total >= 90 ? 'htxs' : total >= 70 ? 'htt' : total >= 50 ? 'ht' : 'kht');
+
+// Loại người được đánh giá.
+export const STAFF_TYPES = ['cong_chuc', 'hop_dong'];
+export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức', hop_dong: 'Hợp đồng (NĐ 173) / người lao động' };
+
 export const TASK_ROLES = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 
 // Vòng đời: Tạo → Giao → Nhận → Đang làm → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).

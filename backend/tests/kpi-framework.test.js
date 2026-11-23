@@ -67,31 +67,30 @@ describe('Giao việc, chấm điểm khi duyệt và bảng KPI', () => {
     assert.equal(detail.body.coordination.length, 1);
   });
 
-  it('phê duyệt: ghi số lượng hoàn thành, điểm D; điều chỉnh B/C phải có lý do', async () => {
+  it('phê duyệt: ghi số lượng hoàn thành; xem trước chất lượng, tiến độ tự tính', async () => {
     await an.post(`/api/tasks/${mainId}/accept`);
     await an.post(`/api/tasks/${mainId}/start`);
     const sub = await an.post(`/api/tasks/${mainId}/submissions`).field('content', 'Xong 1/2');
     const preview = await ld.get(`/api/tasks/${mainId}`);
-    assert.deepEqual([preview.body.scoring.bAuto, preview.body.scoring.cAuto], [100, 100]);
-    const noReason = await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', quantityDone: 1, d: 95, b: 85 });
-    assert.equal(noReason.status, 400);
+    assert.deepEqual([preview.body.scoring.majorReturns, preview.body.scoring.qualityPct, preview.body.scoring.late], [0, 100, false]);
     assert.equal((await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', quantityDone: 3 })).status, 400);
-    const ok = await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', quantityDone: 1, d: 95 });
+    // Báo cáo đúng hạn thì không cần xác nhận nguyên nhân khách quan.
+    assert.equal((await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', quantityDone: 1, objectiveDelay: 'Chờ số liệu' })).status, 400);
+    const ok = await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat', quantityDone: 1 });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.task.quantityDone, 1);
-    assert.equal(ok.body.task.scores.d, 95);
+    assert.equal(ok.body.task.scores, undefined);
   });
 
-  it('bảng KPI quý: A = 50% vì mới xong 1/2; KPI và điểm; xuất Excel', async () => {
+  it('bảng điểm quý: a = b = c = 50% vì mới xong 1/2; điểm kết quả, tổng điểm; xuất Excel', async () => {
     const value = quarterOf(inDays(5));
     const kpi = await ld.get(`/api/kpi?period=quarter&value=${value}`);
     const row = kpi.body.rows.find((r) => r.userId === u.an.id);
-    assert.deepEqual([row.A, row.B, row.C, row.D], [50, 100, 100, 95]);
-    assert.equal(row.kpi, 86.3);
-    assert.equal(row.officialPoints, 60.41);
+    assert.deepEqual([row.a, row.b, row.c], [50, 50, 50]);
+    assert.deepEqual([row.taskRate, row.taskPoints, row.generalPoints, row.totalPoints, row.rating], [50, 35, 30, 65, 'ht']);
     const me = await an.get(`/api/kpi/users/${u.an.id}?period=quarter&value=${value}`);
     const t = me.body.tasks.find((x) => x.taskId === mainId);
-    assert.deepEqual([t.klGiao, t.klHT], [1.68, 0.84]); // 2 × 1,2 × 70% ; 1 × 1,2 × 70%
+    assert.deepEqual([t.points, t.coef, t.klGiao, t.klHT], [220, 44, 61.6, 30.8]); // 2 × 44 × 70% ; 1 × 44 × 70%
     const xlsx = await an.get(`/api/kpi/users/${u.an.id}/export?period=quarter&value=${value}`).buffer(true).parse((res, cb) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -107,14 +106,20 @@ describe('Giao việc, chấm điểm khi duyệt và bảng KPI', () => {
     assert.equal((await ld.patch(`/api/tasks/${mainId}`).send({ title: 'Đổi tên' })).status, 409);
     const res = await ld.patch(`/api/tasks/${mainId}`).send({ quantityDone: 2, level: 'N4' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual([res.body.task.quantityDone, res.body.task.level], [2, 'N4']);
+    assert.deepEqual([res.body.task.quantityDone, res.body.task.level, res.body.task.points], [2, 'N4', 320]); // đổi nhóm: lấy điểm gợi ý nhóm mới
+    assert.equal((await ld.patch(`/api/tasks/${mainId}`).send({ points: 450 })).status, 400); // N4 tối đa 400
+    const p = await ld.patch(`/api/tasks/${mainId}`).send({ points: 300 });
+    assert.equal(p.body.task.points, 300);
+    // Báo cáo đúng hạn: không xác nhận nguyên nhân khách quan được.
+    assert.equal((await ld.patch(`/api/tasks/${mainId}`).send({ objectiveDelay: 'Chờ số liệu thôn' })).status, 400);
   });
 
   it('các chức năng đã bỏ không còn', async () => {
     assert.equal((await ld.get('/api/kpi/targets')).status, 404);
     assert.equal((await ld.get('/api/duties')).status, 404);
     const f = await an.get('/api/kpi/formula');
-    assert.equal(f.body.version, 4);
+    assert.equal(f.body.version, 5);
+    assert.equal(f.body.criteria.length, 3);
     assert.equal(f.body.eCaps, undefined);
   });
 });

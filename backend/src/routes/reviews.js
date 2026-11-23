@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { EXTENSION_STATUS, REVIEW_RESULT, SCORE_VALUES, STATUS } from '../constants.js';
+import { EXTENSION_STATUS, REVIEW_RESULT, STATUS } from '../constants.js';
 import { Extension, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
-import { lateDays, scoreFromLateDays, scoreFromReturns } from '../services/kpi.js';
 import { notify } from '../services/notify.js';
 import { can, canManageTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
@@ -14,25 +13,25 @@ import { serializeTask } from './tasks.js';
 
 export const submissionsRouter = Router();
 
-const score = z.number().refine((v) => SCORE_VALUES.includes(v), 'Điểm phải là 100, 95, 85, 70 hoặc 50');
-
 submissionsRouter.post('/:id/review', async (req, res) => {
   const id = parse(objectId, req.params.id);
   const data = parse(
     z.object({
       result: z.enum([REVIEW_RESULT.DAT, REVIEW_RESULT.TRA_LAI]),
       comment: z.string().trim().max(5000).optional(),
-      // Khi phê duyệt đạt: số lượng hoàn thành, điểm D; B và C tự tính, chỉ gửi khi lãnh đạo điều chỉnh (kèm lý do).
+      // Phê duyệt đạt: số lượng hoàn thành được chấp nhận; nếu báo cáo sau hạn, có thể xác nhận chậm do nguyên nhân khách quan.
       quantityDone: z.number().min(0).max(1000).optional(),
-      d: score.optional(),
-      b: score.optional(),
-      c: score.optional(),
-      scoreNote: z.string().trim().max(2000).optional(),
+      objectiveDelay: z.string().trim().min(5, 'Ghi rõ nguyên nhân khách quan').max(2000).optional(),
+      // Trả lại: sai sót lớn về nội dung (trừ 25% điểm chất lượng) hay chỉ chỉnh sửa nhỏ (không trừ).
+      majorError: z.boolean().optional(),
     }),
     req.body,
   );
   if (data.result === REVIEW_RESULT.TRA_LAI && !data.comment) {
     throw badRequest('Khi trả lại cần ghi ý kiến để người thực hiện biết cần chỉnh sửa gì.');
+  }
+  if (data.result === REVIEW_RESULT.TRA_LAI && data.majorError === undefined) {
+    throw badRequest('Chọn loại trả lại: sai sót lớn về nội dung (trừ điểm chất lượng) hay chỉ chỉnh sửa nhỏ (không trừ điểm).');
   }
 
   const submission = await Submission.findById(id);
@@ -46,27 +45,26 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   if (!sameId(latest, submission)) throw conflict('Chỉ phê duyệt được báo cáo kết quả mới nhất.');
 
   // Kiểm tra số liệu chấm điểm trước khi lưu bất cứ thứ gì.
-  let scoring = null;
+  let quantityDone = null;
   if (data.result === REVIEW_RESULT.DAT) {
-    const quantityDone = data.quantityDone ?? task.quantity ?? 1;
+    quantityDone = data.quantityDone ?? task.quantity ?? 1;
     if (quantityDone > (task.quantity ?? 1)) throw badRequest('Số lượng hoàn thành không vượt số lượng giao.');
-    const bAuto = scoreFromReturns(task.returnCount ?? 0);
-    const cAuto = scoreFromLateDays(lateDays(submission.submittedAt, task.deadline));
-    const b = data.b !== undefined && data.b !== bAuto ? data.b : undefined;
-    const c = data.c !== undefined && data.c !== cAuto ? data.c : undefined;
-    if ((b !== undefined || c !== undefined) && !data.scoreNote) {
-      throw badRequest('Điều chỉnh điểm chất lượng hoặc tiến độ so với mức tự tính thì phải ghi lý do.');
-    }
-    scoring = { quantityDone, b, c };
+    if (data.objectiveDelay && submission.submittedAt <= task.deadline) throw badRequest('Báo cáo đúng hạn, không cần xác nhận nguyên nhân khách quan.');
   }
 
   const now = new Date();
-  submission.review = { result: data.result, comment: data.comment, by: req.user._id, at: now };
+  submission.review = {
+    result: data.result,
+    comment: data.comment,
+    ...(data.result === REVIEW_RESULT.TRA_LAI ? { majorError: data.majorError } : {}),
+    by: req.user._id,
+    at: now,
+  };
   await submission.save();
 
   if (data.result === REVIEW_RESULT.DAT) {
-    task.quantityDone = scoring.quantityDone;
-    task.scores = { d: data.d ?? 100, b: scoring.b, c: scoring.c, note: data.scoreNote, by: req.user._id, at: now };
+    task.quantityDone = quantityDone;
+    if (data.objectiveDelay) task.objectiveDelay = { note: data.objectiveDelay, by: req.user._id, at: now };
     transition(task, STATUS.HOAN_THANH, req.user, data.comment, now);
     task.completedAt = submission.submittedAt; // xét đúng hạn theo lúc nộp
     task.approvedAt = now;
@@ -74,6 +72,7 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   } else {
     transition(task, STATUS.TRA_LAI, req.user, data.comment, now);
     task.returnCount += 1;
+    if (data.majorError) task.majorReturns = (task.majorReturns ?? 0) + 1;
   }
   await task.save();
 
@@ -85,7 +84,7 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     message:
       data.result === REVIEW_RESULT.DAT
         ? `Kết quả công việc "${task.title}" đã được phê duyệt.`
-        : `Kết quả công việc "${task.title}" bị trả lại để chỉnh sửa: ${data.comment}`,
+        : `Kết quả công việc "${task.title}" bị trả lại để chỉnh sửa${data.majorError ? ' (sai sót lớn về nội dung)' : ''}: ${data.comment}`,
   });
   res.json({ submission, task: serializeTask(task, now) });
 });

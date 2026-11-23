@@ -1,6 +1,6 @@
 # Quản lý công việc hành chính
 
-Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. KPI theo tháng, quý, năm được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
+Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. Đánh giá, xếp loại chất lượng theo Nghị định 335/2025/NĐ-CP (quý, năm) được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
 
 Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí: **một project Vercel** (giao diện + API) và **MongoDB Atlas**.
 
@@ -117,7 +117,17 @@ Danh mục được **quản lý trong ứng dụng**: trưởng phòng vào tra
 - Xoá một mục không ảnh hưởng đến công việc đã giao từ mục đó, vì mỗi công việc lưu bản sao thông tin của mục.
 - Định lượng thời gian chọn theo 14 mức chuẩn; số phút được lấy tự động theo bảng tiêu chí.
 
-File Excel gốc (`data/PT_XÃ LỘC QUANG_…SPCV….xlsx`) chỉ dùng để **nhập lần đầu** và để lưu trữ:
+**Từ 23/11/2026 danh mục chính thức là Phụ lục III** (QĐ phê duyệt tiêu chí đánh giá công chức của UBND xã Lộc Quang, 11/2026): 210 sản phẩm của Phòng VHXH + 16 nhiệm vụ chung, mỗi sản phẩm có nhóm N1–N5, điểm chấm, STT theo QĐ 2935. Dữ liệu nằm trong `backend/src/data/phu-luc-3-vhxh.json`.
+
+```sh
+cd backend
+npm run import:phu-luc-3 -- --dry-run    # xem trước, kể cả số mục được gợi ý người thực hiện
+npm run import:phu-luc-3 -- --replace    # sao lưu danh mục cũ ra data/, thay bằng Phụ lục III
+```
+
+Người thực hiện của mỗi mục được gợi ý từ danh mục cũ (mục giống nhất trong lĩnh vực tương ứng); trưởng phòng sửa ở trang Danh mục.
+
+File Excel khảo sát cũ (`data/PT_XÃ LỘC QUANG_…SPCV….xlsx`) chỉ dùng để **nhập lần đầu** và để lưu trữ:
 
 - File được đặt chỉ đọc.
 - Lệnh nhập **đã bị khoá**: khi database đã có danh mục, `npm run import:catalog` sẽ từ chối ghi, để không ghi đè các chỉnh sửa làm trong app.
@@ -204,7 +214,7 @@ Mặc định file đính kèm được lưu ngay trong MongoDB Atlas (`STORAGE_
 Không cần cấu hình thêm: Vercel Cron chạy theo lịch trong `vercel.json`:
 
 - **7h00 mỗi sáng:** nhắc các việc sắp đến hạn (trong 2 ngày tới, chỉnh bằng `REMIND_DAYS_BEFORE`). Việc nào quá hạn thì báo cho người nhận, người giao và trưởng phòng.
-- **7h30 ngày 1 hằng tháng:** chốt KPI tháng trước. Đầu quý thì chốt thêm quý trước, tháng 1 thì chốt thêm năm trước.
+- **7h30 ngày 10 hằng tháng:** chốt số liệu tháng trước. Đầu quý thì chốt thêm quý trước (sau hạn đánh giá quý là ngày làm việc thứ 5, để lãnh đạo kịp chấm tiêu chí chung), tháng 1 thì chốt thêm năm trước.
 
 Gói Hobby (miễn phí) chạy mỗi lịch một lần trong ngày và có thể lệch trong vòng một giờ. Muốn chạy tay: gửi `POST /api/cron/daily` kèm header `x-cron-secret: <CRON_SECRET>`, hoặc bấm Run trong Vercel → Settings → Cron Jobs.
 
@@ -228,7 +238,7 @@ Các chức năng bật/tắt theo nhóm (trang **Phân quyền**, có hiệu l�
 | Phê duyệt kết quả, cho ý kiến gia hạn, sửa/giao lại/huỷ việc | ✓ | |
 | Xem công việc của cả phòng | ✓ | |
 | Xem KPI của cả phòng | ✓ | |
-| Chốt kỳ KPI, sửa hệ số mức độ | ✓ | |
+| Chấm tiêu chí chung, xếp loại, chốt kỳ, sửa điểm gợi ý theo nhóm | ✓ | |
 | Quản lý danh mục sản phẩm | ✓ | |
 
 Người được giao việc không tự phê duyệt việc của mình. Chuyển dữ liệu cũ (trưởng/phó phòng) sang mô hình này: `npm run accounts -- migrate-roles`.
@@ -246,16 +256,17 @@ Mỗi lần đổi trạng thái hay đổi hạn đều được lưu lại: ai
 
 Sau khi chuyên viên đã nhận việc, lãnh đạo không sửa hạn trực tiếp được nữa, mà phải qua yêu cầu gia hạn để lý do được lưu lại.
 
-## Cách tính KPI (phiên bản 4 – một bảng A, B, C, D)
+## Cách tính điểm (phiên bản 5 – theo NĐ 335, QĐ 2935 và Hướng dẫn của UBND xã Lộc Quang)
 
-Lấy ý tưởng A/B/C/D của Bộ tiêu chí đánh giá theo vị trí việc làm nhưng **chấm chung một bảng**: không dùng mã công việc, không chia 6 trục, không có chỉ số E. Công thức nằm ở `backend/src/services/kpi.js`, có kiểm thử trong `backend/tests/kpi.test.js`.
+Công thức nằm ở `backend/src/services/kpi.js` (kết quả nhiệm vụ) và `backend/src/services/criteria.js` (tiêu chí chung), có kiểm thử trong `backend/tests/kpi.test.js` và `backend/tests/evaluation.test.js`. Tài liệu gốc trong `KPI-vh-xh/Tài liệu/`.
 
-1. **Khối lượng** của một việc = số lượng × hệ số mức độ (N1 0,8; N2 1,0; N3 1,2; N4 1,5; N5 1,8) × tỷ trọng (chủ trì/phối hợp, tổng ≤ 100%).
-2. Mỗi việc: **B** chất lượng (tự tính theo số lần trả lại), **C** tiến độ (tự tính theo số ngày chậm, xét lúc báo cáo), **D** trách nhiệm (lãnh đạo chấm khi duyệt). Thang 100/95/85/70/50; lãnh đạo điều chỉnh B, C phải ghi lý do. Việc quá hạn chưa xong chỉ có C.
-3. Mỗi người: **A** = KL hoàn thành ÷ KL giao (tối đa 100); B, C, D trung bình có trọng số theo KL giao.
-4. **KPI** = trung bình A, B, C, D; **điểm** = KPI × 70 ÷ 100.
-5. Chỉ tiêu cũ (tỷ lệ đúng hạn, số lần trả lại, số việc theo mức) vẫn hiện để tham khảo.
-6. Chưa có: 30 điểm tiêu chí chung (tự đánh giá, Mẫu 04) và thẩm định (Mẫu 05).
+1. **Tổng điểm (100)** = tiêu chí chung (tối đa 30, Phụ lục I) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung bình các quý (bỏ quý "không đánh giá").
+2. **Tiêu chí chung:** 3 nhóm × 10 điểm; chấm từ tối đa, chỉ trừ theo bảng mức trừ khi có minh chứng. Công chức tự chấm (cột tham khảo trong Mẫu 01); điểm chính thức = tối đa − mức trừ.
+3. **Khối lượng quy đổi** = số lượng × hệ số × tỷ lệ tham gia; **hệ số = điểm chấm ÷ 5**. Điểm chấm lấy theo Phụ lục III, việc ngoài danh mục do lãnh đạo chấm theo nhóm (không vượt 100/200/300/400/500). Việc đột xuất/nhận thêm không cộng vào khối lượng giao nhưng cộng vào khối lượng hoàn thành; việc đã chuyển giao vẫn tính vào khối lượng giao của người cũ.
+4. **a** = KL hoàn thành ÷ KL giao; **b**: mỗi lần trả lại do sai sót lớn trừ 25% sản phẩm đó; **c**: sản phẩm chậm hạn trừ 25% (trừ nguyên nhân khách quan đã xác nhận). Mỗi tỷ lệ tối đa 100%.
+5. Công chức: (a + b + c)/3 × 70. Lãnh đạo: (a + b + c + d + đ + e)/6 × 70, a/b/c gộp khối lượng của người được phụ trách; d = 50% nếu có người dưới 50 điểm. Hợp đồng NĐ 173/NLĐ: (chất lượng + tuân thủ + hiệu quả)/3 × 70.
+6. Xếp loại: ≥ 90 xuất sắc; 70–<90 tốt; 50–<70 hoàn thành; < 50 hoặc bị kỷ luật trong năm: không hoàn thành. Xuất sắc ≤ 20% (hoặc 25%) số người đạt từ tốt trong cùng nhóm, lấy phần nguyên.
+7. Xuất Excel: Phụ biểu 01A, 01B, 01C, Mẫu 01 (theo quý), Mẫu 02 (năm), bảng tổng hợp của phòng, phiếu tự đánh giá của tập thể.
 
 Trang **Danh mục › Khung vị trí việc làm** chỉ để tham khảo; dữ liệu sinh từ bộ tài liệu gốc:
 
@@ -274,13 +285,13 @@ npm run extract:positions -- "<thư mục 02_Khoi_UBND_48_vi_tri_Word>" "<thư m
 | Người dùng | `GET /users`, `POST /users`, `PATCH /users/:id`, `POST /users/:id/reset-password` |
 | Văn bản đến | `GET /documents`, `POST /documents` (kèm danh sách công việc chia cho từng người), `GET /documents/:id`, `PATCH /documents/:id`, `POST /documents/:id/tasks`, `POST /documents/:id/files`, `DELETE /documents/:id/files/:fileId` |
 | Tự cập nhật | `GET /sync` (mốc thay đổi dữ liệu + số thông báo chưa đọc; giao diện hỏi khoảng 20 giây/lần) |
-| Công việc | `GET /tasks`, `POST /tasks`, `GET /tasks/:id`, `PATCH /tasks/:id`, `POST /tasks/:id/assign`, `/accept`, `/start`, `/cancel` |
+| Công việc | `GET /tasks`, `POST /tasks`, `GET /tasks/:id`, `PATCH /tasks/:id`, `POST /tasks/:id/assign`, `/accept`, `/start`, `/cancel`, `/transfer` |
 | Văn bản gốc | `POST /tasks/:id/source-files`, `DELETE /tasks/:id/source-files/:fileId` |
 | Nộp và duyệt | `POST /tasks/:id/submissions`, `POST /submissions/:id/review` |
 | Trao đổi | `GET`, `POST /tasks/:id/comments` |
 | Gia hạn | `POST /tasks/:id/extensions`, `GET /extensions`, `POST /extensions/:id/decide` |
 | File | `GET /files/:id` (kiểm tra quyền rồi mới trả file) |
-| KPI | `GET /kpi?period=month\|quarter\|year&value=…`, `GET /kpi/users/:userId`, `GET /kpi/formula`, `PUT /kpi/weights`, `GET`, `POST /kpi/snapshots`, `DELETE /kpi/snapshots/:id` |
+| Đánh giá | `GET /kpi?period=month\|quarter\|year&value=…`, `GET /kpi/export`, `GET /kpi/users/:userId`, `GET /kpi/users/:userId/export`, `GET /kpi/formula`, `PUT /kpi/settings`, `GET`, `POST /kpi/snapshots`, `DELETE /kpi/snapshots/:id`; phiếu quý: `PUT /kpi/assessments/:userId/:quarter/self`, `POST`, `DELETE …/deductions`, `PUT …/review`; năm: `GET /kpi/year/:year`, `PUT /kpi/year/:year/:userId`, `PUT …/self`, `GET …/export`; tập thể: `GET`, `PUT /kpi/org/:year`, `GET /kpi/org/:year/export` |
 | Thống kê (quyền `xem_thong_ke`) | `GET /stats?period=year\|quarter&value=…` – số liệu cho trang biểu đồ |
 | Thông báo | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all` |
 | Danh mục SP/CV | `GET /catalog?q=&section=&performer=&complexity=`, `GET /catalog/meta`, `GET /catalog/:id`; trưởng phòng: `POST /catalog`, `PATCH /catalog/:id`, `DELETE /catalog/:id`; tạo công việc kèm `catalogItem` |

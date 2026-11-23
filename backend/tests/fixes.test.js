@@ -63,13 +63,13 @@ describe('Sửa lỗi sau kiểm thử', () => {
     assert.match(res.body.error, /Không giao việc cho chính mình/);
   });
 
-  it('lãnh đạo được giao việc: có trong KPI nhưng tách riêng, không tính vào điểm trung bình', async () => {
+  it('lãnh đạo luôn có dòng riêng (chấm theo công thức lãnh đạo, quản lý), kể cả khi được giao việc', async () => {
     const t = await ld.post('/api/tasks').send({ title: 'Việc của phó phòng', assignee: u.pho.id, deadline: inDays(3), assignNow: true });
     assert.equal(t.status, 201);
     const stats = await ld.get('/api/stats');
     const p = stats.body.people.find((x) => x.userId === u.pho.id);
     assert.equal(p.leader, true);
-    assert.equal(stats.body.summary.leaders, 1);
+    assert.equal(stats.body.summary.leaders, 2); // trưởng phòng và phó phòng
     assert.equal(stats.body.summary.staff, 2);
     const dash = await ld.get('/api/dashboard');
     assert.ok('avgPoints' in dash.body.teamKpi);

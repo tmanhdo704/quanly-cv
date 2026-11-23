@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { QuantityField } from '../components/KpiFields.jsx';
+import { PointsFields, pointsPayload, QuantityField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
-import { foldVietnamese, LEVEL_LABELS, PRIORITY_LABELS, todayInput } from '../labels.js';
+import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 
 /** Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị. */
@@ -30,10 +30,18 @@ function CatalogSource({ item, matched, onClear }) {
         {item.task ? ` › ${item.task}` : ''}
       </div>
       <div className="small">
-        Sản phẩm đầu ra: {item.output || '—'} · Tần suất: {item.frequency || '—'}
+        Sản phẩm đầu ra: {item.output || '—'}
+        {item.frequency ? ` · Tần suất: ${item.frequency}` : ''}
       </div>
       <div className="small">
-        Mức độ: <ComplexityBadge level={item.complexity} /> {item.timeRange && <span className="muted">· {item.timeRange}</span>}
+        Nhóm: <ComplexityBadge level={item.complexity} />
+        {item.points != null && (
+          <span>
+            {' '}
+            · Điểm chấm <strong>{num(item.points)}</strong> · hệ số {num(coefOf(item.points))}
+          </span>
+        )}
+        {item.ref2935 && <span className="muted"> · STT QĐ 2935: {item.ref2935}</span>}
       </div>
       {item.performer && (
         <div className="small muted">
@@ -64,10 +72,18 @@ export default function TaskNew() {
     assignee: '',
     deadline: '',
     priority: 'trung_binh',
-    level: 'N2',
     assignNow: true,
     quantity: 1,
+    unplanned: false,
   });
+  const groupPoints = useGroupPoints();
+  const [score, setScore] = useState({ level: 'N2', points: groupPoints.N2 });
+  const [scoreTouched, setScoreTouched] = useState(false);
+  // Điểm gợi ý tải xong sau khi mở trang: cập nhật nếu người dùng chưa sửa.
+  useEffect(() => {
+    if (!scoreTouched && !item) setScore((sc) => ({ ...sc, points: groupPoints[sc.level] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupPoints]);
   // Người phối hợp: mỗi người một tỷ trọng; phần còn lại là của người chủ trì.
   const [coordinators, setCoordinators] = useState([]);
   const [files, setFiles] = useState([]);
@@ -83,9 +99,9 @@ export default function TaskNew() {
     setForm((f) => ({
       ...f,
       title: item.detail,
-      level: item.suggestedLevel ?? f.level,
       assignee: hits.length === 1 ? hits[0].id : f.assignee,
     }));
+    if (item.complexity) setScore({ level: item.complexity, points: item.points ?? groupPoints[item.complexity] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, assignableKey]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -97,7 +113,7 @@ export default function TaskNew() {
     e.preventDefault();
     if (!selfMode && form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
-      const kpi = { quantity: Number(form.quantity) || 1 };
+      const kpi = { quantity: Number(form.quantity) || 1, ...pointsPayload(score, item) };
       const coords = coordinators.filter((c) => c.user).map((c) => ({ user: c.user, share: Number(c.share) }));
       const body = selfMode
         ? { ...form, ...kpi, assignee: user.id, assignNow: false, catalogItem: item?.id ?? null }
@@ -186,17 +202,17 @@ export default function TaskNew() {
             ))}
           </select>
         </Field>
-        <Field label="Mức độ phức tạp" hint={item?.complexity ? `Theo danh mục: ${item.complexity}. Dùng làm hệ số khi chấm KPI.` : 'Theo tiêu chí phân nhóm của phòng; dùng làm hệ số khi chấm KPI.'}>
-          <select value={form.level} onChange={set('level')}>
-            {Object.entries(LEVEL_LABELS).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </Field>
       </div>
+      <PointsFields
+        value={score}
+        catalog={item}
+        onChange={(v) => {
+          setScoreTouched(true);
+          setScore(v);
+        }}
+      />
       <QuantityField value={form.quantity} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
+      <UnplannedField checked={form.unplanned} onChange={(v) => setForm((f) => ({ ...f, unplanned: v }))} />
       {!selfMode && form.assignee && (
         <fieldset className="fieldset">
           <legend>Người phối hợp (nếu có)</legend>

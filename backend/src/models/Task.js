@@ -38,7 +38,7 @@ const taskSchema = new Schema(
     // Hạn lúc giao việc, giữ lại để đối chiếu.
     originalDeadline: Date,
     priority: { type: String, enum: PRIORITY_VALUES, default: 'trung_binh' },
-    // Mức độ phức tạp N1–N5 theo danh mục của phòng: căn cứ chấm KPI.
+    // Nhóm sản phẩm/công việc N1–N5 (Phụ lục II).
     level: { type: String, enum: LEVELS, default: 'N2' },
     // Thang cũ, chỉ giữ để đọc dữ liệu cũ.
     difficulty: { type: String, enum: DIFFICULTY_VALUES },
@@ -59,6 +59,8 @@ const taskSchema = new Schema(
           output: String,
           frequency: String,
           complexity: String,
+          points: Number,
+          ref2935: String,
           timeRange: String,
           minutes: Number,
         },
@@ -80,20 +82,33 @@ const taskSchema = new Schema(
     // Chuyên viên tự ghi nhận (việc được chuyển qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI.
     selfReported: { type: Boolean, default: false },
 
-    // ── Chấm KPI theo vị trí việc làm (Mẫu số 02) ──
-    // Mã công việc trong danh mục của vị trí (NV01, TM03…; DX01 là nhiệm vụ đột xuất) và trục 1–6 tương ứng.
+    // ── Chấm kết quả thực hiện nhiệm vụ (Hướng dẫn của UBND xã Lộc Quang, mục V) ──
+    // Điểm chấm của sản phẩm (theo Phụ lục III, hoặc lãnh đạo chấm theo nhóm N1–N5); hệ số quy đổi = điểm ÷ 5.
+    points: { type: Number, min: 0.5, max: 1000 },
     quantity: { type: Number, min: 0.1, max: 1000, default: 1 }, // số lượng giao (hồ sơ/văn bản/sản phẩm)
     quantityDone: { type: Number, min: 0, max: 1000 }, // số lượng hoàn thành được chấp nhận (ghi khi phê duyệt)
-    share: { type: Number, min: 1, max: 100, default: 100 }, // tỷ trọng trách nhiệm (%)
+    share: { type: Number, min: 1, max: 100, default: 100 }, // tỷ lệ tham gia (%)
     role: { type: String, enum: ['chu_tri', 'phoi_hop'], default: 'chu_tri' },
     coordinationOf: { ...ref('Task'), index: true }, // việc chủ trì mà việc phối hợp này thuộc về
-    // Điểm do lãnh đạo chấm khi phê duyệt: D (trách nhiệm); B, C tự tính, chỉ ghi khi lãnh đạo điều chỉnh (kèm lý do).
+    // Nhiệm vụ nhận thêm, đột xuất, phát sinh ngoài kế hoạch: không cộng vào khối lượng giao, được cộng vào khối lượng hoàn thành.
+    unplanned: { type: Boolean, default: false },
+    // Chuyển giao: việc cũ (đã huỷ) vẫn tính vào khối lượng giao của người cũ; việc mới là việc "nhận thêm" của người mới.
+    transferredTo: ref('Task'),
+    transferredFrom: ref('Task'),
+    // Số lần bị trả lại do sai sót lớn về nội dung (mỗi lần trừ 25% điểm chất lượng của sản phẩm).
+    majorReturns: { type: Number, default: 0 },
+    // Chậm tiến độ do nguyên nhân khách quan đã được người giao việc xác nhận: không trừ điểm tiến độ.
+    objectiveDelay: {
+      type: new Schema({ note: { type: String, maxlength: 2000 }, by: ref('User'), at: Date }, { _id: false }),
+      default: undefined,
+    },
+    // Cách chấm cũ (A/B/C/D, phiên bản 4): chỉ giữ để đọc dữ liệu cũ.
     scores: {
       type: new Schema(
         {
-          d: { type: Number, enum: [100, 95, 85, 70, 50] },
-          b: { type: Number, enum: [100, 95, 85, 70, 50] },
-          c: { type: Number, enum: [100, 95, 85, 70, 50] },
+          d: Number,
+          b: Number,
+          c: Number,
           note: { type: String, maxlength: 2000 },
           by: ref('User'),
           at: Date,

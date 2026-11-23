@@ -3,7 +3,7 @@ import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
-import { COMPLEXITY_LABELS, formatDateTime } from '../labels.js';
+import { coefOf, COMPLEXITY_LABELS, formatDateTime, LEVEL_MAX_POINTS, num } from '../labels.js';
 import { IconEdit, IconPlus } from '../components/icons.jsx';
 
 /** Thẻ chuyển giữa danh mục của phòng và khung vị trí việc làm (tham khảo). */
@@ -52,6 +52,9 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
     frequency: initial?.frequency ?? '',
     performerNames: initial?.performerNames ?? [],
     complexity: initial?.complexity ?? '',
+    points: initial?.points ?? '',
+    ref2935: initial?.ref2935 ?? '',
+    note: initial?.note ?? '',
     timeRange: initial?.timeRange ?? '',
   });
   const { busy, error, run } = useAction();
@@ -75,7 +78,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const body = { ...form, complexity: form.complexity || null };
+    const body = { ...form, complexity: form.complexity || null, points: form.points === '' ? null : Number(form.points) };
     run(async () => {
       if (isNew) await api.post('/catalog', body);
       else await api.patch(`/catalog/${initial.id}`, body);
@@ -126,7 +129,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
               ))}
             </datalist>
           </Field>
-          <Field label="Mức độ phức tạp">
+          <Field label="Nhóm sản phẩm (Phụ lục II)">
             <select value={form.complexity} onChange={set('complexity')}>
               <option value="">Chưa phân nhóm</option>
               {Object.entries(COMPLEXITY_LABELS).map(([k, l]) => (
@@ -135,6 +138,21 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
                 </option>
               ))}
             </select>
+          </Field>
+        </div>
+        <div className="grid-2">
+          <Field
+            label="Điểm chấm"
+            hint={
+              form.points !== ''
+                ? `Hệ số quy đổi = điểm ÷ 5 = ${num(coefOf(form.points))}${form.complexity ? ` · khung nhóm ${form.complexity}: tối đa ${LEVEL_MAX_POINTS[form.complexity]}` : ''}`
+                : 'Theo Phụ lục III. Để trống thì khi giao việc lấy điểm gợi ý của nhóm.'
+            }
+          >
+            <input type="number" min="1" max="500" step="any" value={form.points} onChange={set('points')} />
+          </Field>
+          <Field label="STT tương ứng theo QĐ 2935">
+            <input value={form.ref2935} onChange={set('ref2935')} maxLength={50} />
           </Field>
         </div>
         <Field label="Định lượng thời gian (thời gian tác nghiệp bình quân)">
@@ -229,10 +247,10 @@ export default function Catalog() {
       <CatalogTabs />
       <div className="page-head">
         <div>
-          <h1>Danh mục sản phẩm/công việc</h1>
+          <h1>Danh mục sản phẩm/công việc quy đổi</h1>
           {meta.data && (
             <p className="muted small">
-              {meta.data.total} mục · {meta.data.sections.length} lĩnh vực
+              Theo Phụ lục III (QĐ phê duyệt tiêu chí của UBND xã Lộc Quang). Hệ số quy đổi = điểm chấm ÷ 5. {meta.data.total} mục · {meta.data.sections.length} lĩnh vực
               {meta.data.updatedAt ? ` · cập nhật ${formatDateTime(meta.data.updatedAt)}` : ''}
             </p>
           )}
@@ -269,8 +287,8 @@ export default function Catalog() {
             </option>
           ))}
         </select>
-        <select value={complexity} onChange={(e) => update({ complexity: e.target.value })} aria-label="Mức độ phức tạp">
-          <option value="">Mọi mức độ</option>
+        <select value={complexity} onChange={(e) => update({ complexity: e.target.value })} aria-label="Nhóm sản phẩm">
+          <option value="">Mọi nhóm</option>
           {meta.data?.complexities.map((c) => (
             <option key={c.level ?? 'none'} value={c.level ?? 'none'}>
               {c.level ? `${c.level} – ${COMPLEXITY_LABELS[c.level]}` : 'Chưa phân nhóm'} ({c.count})
@@ -324,6 +342,11 @@ export default function Catalog() {
                       </div>
                       <div className="catalog-side">
                         <ComplexityBadge level={it.complexity} />
+                        {it.points != null && (
+                          <span className="catalog-points" title={`Điểm chấm ${num(it.points)} · hệ số quy đổi ${num(coefOf(it.points))}`}>
+                            {num(it.points)}đ · HS {num(coefOf(it.points))}
+                          </span>
+                        )}
                         {isTP && (
                           <button className="icon-btn" onClick={() => setEditing(it)} title="Sửa mục" aria-label={`Sửa mục: ${it.detail}`}>
                             <IconEdit size={16} />

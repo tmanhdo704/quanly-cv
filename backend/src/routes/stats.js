@@ -75,8 +75,8 @@ router.get('/', async (req, res) => {
   const rows = kpi.rows.filter((r) => r.role !== ROLES.ADMIN);
   const sum = (k) => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
   const evaluated = sum('onTime') + sum('late') + sum('overdue');
-  // Lãnh đạo được chấm như chuyên viên nhưng chưa có cách tính chuẩn: không tính vào điểm trung bình của phòng.
-  const scored = rows.filter((r) => r.counted > 0 && r.role !== ROLES.LANH_DAO);
+  // Điểm trung bình (thang 100) của những người đã có tổng điểm trong kỳ.
+  const scored = rows.filter((r) => r.totalPoints != null);
   res.json({
     period: kpi.period,
     closed: kpi.closed,
@@ -90,7 +90,7 @@ router.get('/', async (req, res) => {
       overdue: sum('overdue'),
       pending: sum('pending'),
       onTimeRate: evaluated ? round((sum('onTime') / evaluated) * 100) : null,
-      avgPoints: scored.length ? round(scored.reduce((s, r) => s + r.officialPoints, 0) / scored.length, 100) : null,
+      avgPoints: scored.length ? round(scored.reduce((s, r) => s + r.totalPoints, 0) / scored.length, 100) : null,
     },
     months,
     people: rows.map((r) => ({
@@ -102,8 +102,11 @@ router.get('/', async (req, res) => {
       late: r.late,
       overdue: r.overdue,
       pending: r.pending,
-      points: r.officialPoints ?? 0,
-      kpi: r.kpi ?? null,
+      points: r.totalPoints ?? null,
+      taskPoints: r.taskPoints ?? null,
+      generalPoints: r.generalPoints ?? null,
+      rating: r.rating ?? null,
+      kpi: r.taskRate ?? null,
     })),
     sections: sectionList,
   });

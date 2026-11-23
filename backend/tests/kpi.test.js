@@ -4,11 +4,15 @@ import {
   classifyTask,
   computeKpi,
   currentPeriodValue,
+  excellentQuota,
   periodRange,
   previousPeriodValue,
-  scoreFromLateDays,
-  scoreFromReturns,
+  qualityFactor,
+  quarterKeyOf,
+  timelyFactor,
 } from '../src/services/kpi.js';
+import { computeGeneral, selfTotal, validateDeduction } from '../src/services/criteria.js';
+import { ratingOf } from '../src/constants.js';
 
 describe('Kỳ báo cáo theo giờ Việt Nam', () => {
   it('tháng bắt đầu lúc 0h giờ VN (17h UTC ngày hôm trước)', () => {
@@ -49,108 +53,167 @@ describe('Phân loại từng công việc', () => {
   });
 });
 
-describe('Tính KPI', () => {
+describe('Chỉ tiêu phụ (thống kê): tỷ lệ đúng hạn theo hệ số', () => {
   const now = new Date('2026-11-30T00:00:00Z');
   const a = { _id: 'u1', name: 'An', role: 'chuyen_vien' };
   const b = { _id: 'u2', name: 'Bình', role: 'chuyen_vien' };
+  const c = { _id: 'u3', name: 'Cường', role: 'chuyen_vien' };
   const d = (s) => new Date(s);
   const tasks = [
-    // An: 1 việc N3 đúng hạn (hệ số 1,2), 1 việc N1 trễ hạn (0,8) → 1,2/2,0 = 0,6
-    { _id: 't1', title: 'Khó', assignee: a, level: 'N3', status: 'hoan_thanh', assignedAt: d('2026-11-01'), deadline: d('2026-11-10'), originalDeadline: d('2026-11-08'), completedAt: d('2026-11-05') },
-    { _id: 't2', title: 'Dễ', assignee: a, level: 'N1', status: 'hoan_thanh', assignedAt: d('2026-11-01'), deadline: d('2026-11-03'), completedAt: d('2026-11-04') },
-    // Bình: 1 việc N2 quá hạn, 1 việc N3 chưa đến hạn (không tính vào tỷ lệ)
+    // An: việc 30 điểm (hệ số 6) đúng hạn, việc 20 điểm (hệ số 4) trễ hạn → 6 / 10 = 0,6
+    { _id: 't1', title: 'Khó', assignee: a, level: 'N2', points: 30, status: 'hoan_thanh', assignedAt: d('2026-11-01'), deadline: d('2026-11-10'), originalDeadline: d('2026-11-08'), completedAt: d('2026-11-05'), returnCount: 2 },
+    { _id: 't2', title: 'Dễ', assignee: a, level: 'N1', points: 20, status: 'hoan_thanh', assignedAt: d('2026-11-01'), deadline: d('2026-11-03'), completedAt: d('2026-11-04') },
     { _id: 't3', title: 'TB', assignee: b, level: 'N2', status: 'dang_lam', assignedAt: d('2026-11-01'), deadline: d('2026-11-20') },
     { _id: 't4', title: 'Sắp tới', assignee: b, level: 'N3', status: 'giao', assignedAt: d('2026-11-25'), deadline: d('2026-12-05') },
   ];
-  const returns = new Map([['t1', 2]]);
-  const c = { _id: 'u3', name: 'Cường', role: 'chuyen_vien' };
-  const { rows, details } = computeKpi({ tasks, returns, users: [a, b, c], now });
+  const { rows, details } = computeKpi({ tasks, users: [a, b, c], now });
   const row = (id) => rows.find((r) => r.userId === id);
 
-  it('tỷ lệ đúng hạn có hệ số theo mức N1–N5', () => {
+  it('tỷ lệ đúng hạn, số việc theo kết quả', () => {
     assert.equal(row('u1').onTimeRate, 0.6);
-    assert.equal(row('u1').onTime, 1);
-    assert.equal(row('u1').late, 1);
+    assert.deepEqual([row('u1').onTime, row('u1').late], [1, 1]);
     assert.equal(row('u2').onTimeRate, 0);
-    assert.equal(row('u2').overdue, 1);
-    assert.equal(row('u2').pending, 1);
+    assert.deepEqual([row('u2').overdue, row('u2').pending], [1, 1]);
   });
-  it('người không có việc vẫn có dòng, tỷ lệ để trống', () => {
+  it('người không có việc vẫn có dòng; số lần trả lại, thời gian xử lý', () => {
     assert.equal(row('u3').total, 0);
-    assert.equal(row('u3').onTimeRate, null);
-  });
-  it('số lần trả lại, thời gian xử lý, khối lượng', () => {
+    assert.equal(row('u3').totalPoints, null);
     assert.equal(row('u1').returns, 2);
-    assert.equal(row('u1').avgProcessingDays, 3.5); // (4 + 3) / 2
-    assert.equal(row('u1').totalWeight, 2);
-    assert.equal(row('u2').totalWeight, 2.2);
-    assert.deepEqual(row('u1').byLevel, { N1: 1, N2: 0, N3: 1, N4: 0, N5: 0 });
-    assert.equal(row('u1').points, 2); // cả 2 việc đã hoàn thành
-    assert.equal(row('u2').points, 0);
-    assert.equal(row('u2').avgProcessingDays, null);
+    assert.equal(row('u1').avgProcessingDays, 3.5);
+    assert.deepEqual(row('u1').byLevel, { N1: 1, N2: 1, N3: 0, N4: 0, N5: 0 });
   });
-  it('truy vết được về từng công việc, đánh dấu việc đã gia hạn', () => {
+  it('truy vết từng công việc; việc cũ không có điểm lấy điểm gợi ý của nhóm; Dễ/TB/Khó quy sang N1–N3', () => {
     assert.deepEqual(details.u1.map((x) => x.taskId), ['t2', 't1']);
     assert.equal(details.u1.find((x) => x.taskId === 't1').extended, true);
-    assert.equal(details.u1.find((x) => x.taskId === 't2').outcome, 'tre_han');
-  });
-  it('hệ số tuỳ chỉnh; dữ liệu cũ (Dễ/TB/Khó) được quy sang N1–N3', () => {
-    const r = computeKpi({ tasks, users: [a], weights: { N1: 1, N2: 1, N3: 1 }, now }).rows[0];
-    assert.equal(r.onTimeRate, 0.5);
-    const old = computeKpi({ tasks: [{ ...tasks[0], level: undefined, difficulty: 'kho' }], users: [a], now }).details.u1[0];
-    assert.equal(old.level, 'N3');
+    const t3 = details.u2.find((x) => x.taskId === 't3');
+    assert.deepEqual([t3.points, t3.coef], [110, 22]);
+    const old = computeKpi({ tasks: [{ ...tasks[2], level: undefined, difficulty: 'kho' }], users: [b], now }).details.u2[0];
+    assert.deepEqual([old.level, old.points], ['N3', 220]);
   });
 });
 
-describe('Chấm A, B, C, D chung một bảng', () => {
+describe('Chấm theo Hướng dẫn của UBND xã: a, b, c; lãnh đạo; hợp đồng; tổng điểm', () => {
   const now = new Date('2026-12-31T00:00:00Z');
-  const u = { _id: 'u1', name: 'An', role: 'chuyen_vien' };
   const dl = new Date('2026-12-10T16:59:59.999Z'); // hết ngày 10/12 giờ VN
-  const late = (days) => new Date(dl.getTime() + days * 86400000 - 3600000);
+  const after = (days) => new Date(dl.getTime() + days * 86400000 - 3600000);
+  const an = { _id: 'an', name: 'An', role: 'chuyen_vien' };
+  const binh = { _id: 'binh', name: 'Bình', role: 'chuyen_vien' };
+  const cuong = { _id: 'cuong', name: 'Cường', role: 'chuyen_vien' };
+  const hoa = { _id: 'hoa', name: 'Hoa', role: 'chuyen_vien', staffType: 'hop_dong' };
+  const tp = { _id: 'tp', name: 'Trưởng', role: 'lanh_dao', position: 'Trưởng phòng' };
+  const done = (extra) => ({ status: 'hoan_thanh', deadline: dl, completedAt: dl, ...extra });
   const tasks = [
-    // 2 hồ sơ N3, đúng hạn, đạt ngay, D 100.
-    { _id: 't1', title: 'Kế hoạch', assignee: u, level: 'N3', quantity: 2, quantityDone: 2, status: 'hoan_thanh', deadline: dl, completedAt: dl, scores: { d: 100 } },
-    // 1 báo cáo N2, chậm 3 ngày (C 85), bị trả lại 1 lần (B 95), D 95.
-    { _id: 't2', title: 'Báo cáo', assignee: u, level: 'N2', status: 'hoan_thanh', deadline: dl, completedAt: late(3), returnCount: 1, scores: { d: 95 } },
-    // Quá hạn 12 ngày chưa xong → chỉ có C = 50, không có khối lượng hoàn thành.
-    { _id: 't3', title: 'Hướng dẫn', assignee: u, level: 'N3', status: 'dang_lam', deadline: new Date('2026-12-18T16:59:59.999Z') },
-    // Phối hợp 50%.
-    { _id: 't4', title: 'Phối hợp', assignee: u, level: 'N2', share: 50, role: 'phoi_hop', status: 'hoan_thanh', deadline: dl, completedAt: dl },
-    // Chưa đến hạn, chưa xong: chưa tính.
-    { _id: 't5', title: 'Sắp tới', assignee: u, level: 'N2', status: 'nhan', deadline: new Date('2027-01-05T00:00:00Z') },
+    // An: báo cáo 110 điểm (hệ số 22), đúng hạn, trả lại 1 lần do sai sót lớn → CL 16,5
+    { _id: 'a1', title: 'Báo cáo', assignee: an, level: 'N2', points: 110, ...done({ majorReturns: 1, returnCount: 2 }) },
+    // 2 văn bản 50 điểm (hệ số 10), chậm hạn 2 ngày → tiến độ 15
+    { _id: 'a2', title: 'Văn bản', assignee: an, level: 'N1', points: 50, quantity: 2, ...done({ completedAt: after(2) }) },
+    // Kế hoạch 160 điểm (hệ số 32) quá hạn chưa xong
+    { _id: 'a3', title: 'Kế hoạch', assignee: an, level: 'N2', points: 160, status: 'dang_lam', deadline: dl },
+    // Việc đột xuất 80 điểm (hệ số 16): không cộng vào khối lượng giao, có cộng vào hoàn thành
+    { _id: 'a4', title: 'Đột xuất', assignee: an, level: 'N1', points: 80, unplanned: true, ...done() },
+    // Chưa đến hạn: chưa tính
+    { _id: 'a5', title: 'Sắp tới', assignee: an, level: 'N2', points: 110, status: 'nhan', deadline: new Date('2027-01-05T00:00:00Z') },
+    // Bình: chậm nhưng nguyên nhân khách quan đã xác nhận → không trừ tiến độ
+    { _id: 'b1', title: 'Hồ sơ', assignee: binh, level: 'N2', ...done({ completedAt: after(3), objectiveDelay: { note: 'Chờ số liệu' } }) },
+    // Cường: việc đã chuyển giao cho người khác → vẫn tính vào khối lượng giao, không tính hoàn thành
+    { _id: 'c1', title: 'Chuyển giao', assignee: cuong, level: 'N1', points: 50, status: 'huy', transferredTo: 'x1', deadline: dl },
+    // Hoa (hợp đồng): 20 điểm (hệ số 4), đúng hạn
+    { _id: 'h1', title: 'Phục vụ', assignee: hoa, level: 'N1', points: 20, ...done() },
   ];
-  const run = () => computeKpi({ tasks, users: [u], now });
+  const assessments = new Map([
+    ['binh', { deductions: [{ rule: 'noi_quy', criterion: '1.2', times: 2, evidence: 'Biên bản' }] }],
+    ['hoa', { contract: { quality: 80 } }],
+    ['tp', { leadership: { dd: 100, e: 50 } }],
+  ]);
+  const { rows, details } = computeKpi({ tasks, users: [an, binh, cuong, hoa, tp], assessments, now });
+  const row = (id) => rows.find((r) => r.userId === id);
 
-  it('thang B, C tự tính', () => {
-    assert.deepEqual([0, 1, 2, 3, 5].map(scoreFromReturns), [100, 95, 85, 70, 70]);
-    assert.deepEqual([0, 1, 2, 3, 5, 6, 10, 11].map(scoreFromLateDays), [100, 95, 95, 85, 85, 70, 70, 50]);
+  it('mức trừ từng sản phẩm', () => {
+    assert.deepEqual([0, 1, 2, 4, 5].map(qualityFactor), [1, 0.75, 0.5, 0, 0]);
+    assert.deepEqual([timelyFactor(false, false), timelyFactor(true, false), timelyFactor(true, true)], [1, 0.75, 1]);
+    const t = Object.fromEntries(details.an.map((x) => [x.taskId, x]));
+    assert.deepEqual([t.a1.klGiao, t.a1.klHT, t.a1.klCL, t.a1.klTD], [22, 22, 16.5, 22]);
+    assert.deepEqual([t.a2.klGiao, t.a2.klTD, t.a2.lateDays], [20, 15, 2]);
+    assert.deepEqual([t.a3.klGiao, t.a3.klHT], [32, 0]);
+    assert.deepEqual([t.a4.klGiao, t.a4.klGiaoRaw, t.a4.klHT], [0, 16, 16]);
+    assert.equal(t.a5.counted, false);
   });
 
-  it('khối lượng = số lượng × hệ số × tỷ trọng; từng việc có B, C, D', () => {
-    const { details } = run();
-    const t = Object.fromEntries(details.u1.map((x) => [x.taskId, x]));
-    assert.equal(t.t1.klGiao, 2.4);
-    assert.equal(t.t1.klHT, 2.4);
-    assert.deepEqual([t.t2.b, t.t2.c, t.t2.d, t.t2.lateDays], [95, 85, 95, 3]);
-    assert.deepEqual([t.t3.klHT, t.t3.b, t.t3.c, t.t3.d], [0, null, 50, null]);
-    assert.equal(t.t4.klGiao, 0.5);
-    assert.equal(t.t5.counted, false);
+  it('công chức: a, b, c, điểm kết quả = (a + b + c)/3 × 70, tổng = chung + kết quả', () => {
+    const r = row('an');
+    assert.deepEqual([r.klGiao, r.klHT, r.klCL, r.klTD, r.klExtra], [74, 58, 52.5, 53, 16]);
+    assert.deepEqual([r.a, r.b, r.c], [78.4, 70.9, 71.6]);
+    assert.equal(r.taskRate, 73.63);
+    assert.equal(r.taskPoints, 51.54);
+    assert.deepEqual([r.generalPoints, r.generalDefault], [30, true]);
+    assert.equal(r.totalPoints, 81.54);
+    assert.equal(r.rating, 'htt');
   });
 
-  it('KPI = trung bình A, B, C, D; điểm = KPI × 70 ÷ 100', () => {
-    const r = run().rows[0];
-    assert.deepEqual([r.counted, r.klGiao, r.klHT], [4, 5.1, 3.9]);
-    assert.equal(r.A, 76.5); // 3,9 ÷ 5,1
-    assert.equal(r.B, 98.7); // (100×2,4 + 95×1 + 100×0,5) ÷ 3,9
-    assert.equal(r.C, 85.3); // (100×2,4 + 85×1 + 50×1,2 + 100×0,5) ÷ 5,1
-    assert.equal(r.D, 98.7);
-    assert.equal(r.kpi, 89.8);
-    assert.equal(r.officialPoints, 62.86);
-    assert.equal(r.axes, undefined);
+  it('nguyên nhân khách quan; trừ điểm tiêu chí chung có minh chứng', () => {
+    const r = row('binh');
+    assert.deepEqual([r.a, r.b, r.c, r.taskPoints], [100, 100, 100, 70]);
+    assert.equal(r.generalPoints, 29);
+    assert.equal(r.generalScores['1.2'], 4);
+    assert.equal(r.totalPoints, 99);
+    assert.equal(r.rating, 'htxs');
   });
 
-  it('không có việc nào được tính thì 0 điểm', () => {
-    const r = computeKpi({ tasks: [tasks[4]], users: [u], now }).rows[0];
-    assert.deepEqual([r.kpi, r.officialPoints], [null, 0]);
+  it('việc đã chuyển giao: tính vào khối lượng giao của người cũ', () => {
+    const r = row('cuong');
+    assert.deepEqual([r.klGiao, r.klHT, r.a, r.taskPoints, r.totalPoints, r.rating], [10, 0, 0, 0, 30, 'kht']);
+    assert.equal(details.cuong[0].outcome, 'chuyen_giao');
+  });
+
+  it('hợp đồng: (chất lượng + tuân thủ + hiệu quả)/3 × 70, chưa chấm thì gợi ý từ b, c, a', () => {
+    const r = row('hoa');
+    assert.equal(r.group, 'hop_dong');
+    assert.deepEqual([r.contract.quality, r.contract.compliance, r.contract.efficiency], [80, 100, 100]);
+    assert.deepEqual([r.taskRate, r.taskPoints, r.totalPoints], [93.33, 65.33, 95.33]);
+  });
+
+  it('lãnh đạo: gộp khối lượng phụ trách, d theo công chức dưới 50 điểm, đ và e', () => {
+    const r = row('tp');
+    assert.deepEqual([r.klGiao, r.klHT, r.klCL, r.klTD], [110, 84, 78.5, 79]);
+    assert.deepEqual([r.a, r.b, r.c, r.d, r.dd, r.e], [76.4, 71.4, 71.8, 50, 100, 50]);
+    assert.deepEqual(r.belowStandard, ['Cường']);
+    assert.equal(r.taskRate, 69.93);
+    assert.equal(r.taskPoints, 48.95);
+    assert.equal(r.totalPoints, 78.95);
+    assert.equal(rows[0].userId, 'tp'); // lãnh đạo xếp đầu bảng
+  });
+
+  it('kỳ không đánh giá: không có tổng điểm', () => {
+    const r = computeKpi({ tasks: tasks.slice(0, 1), users: [an], assessments: new Map([['an', { skip: { reason: 'Đi học tập trung' } }]]), now }).rows[0];
+    assert.deepEqual([r.skipped, r.totalPoints, r.skipReason], [true, null, 'Đi học tập trung']);
+  });
+});
+
+describe('Tiêu chí chung, xếp loại, tỷ lệ', () => {
+  it('mức trừ cộng dồn, không thấp hơn 0; kỷ luật', () => {
+    assert.equal(computeGeneral([]).total, 30);
+    assert.equal(computeGeneral([{ rule: 'khong_trung_thuc', criterion: '1.2', times: 3 }]).scores['1.2'], 0);
+    const kt = computeGeneral([{ rule: 'ky_luat_khien_trach', criterion: '1.2' }]);
+    assert.deepEqual([kt.scores['1.1'], kt.scores['1.2'], kt.discipline], [5, 0, true]);
+    const cc = computeGeneral([{ rule: 'ky_luat_canh_cao', criterion: '1.1' }]);
+    assert.deepEqual([cc.groups['1'], cc.total], [0, 20]);
+    assert.equal(computeGeneral([{ rule: 'ne_tranh_dot_xuat', criterion: '3.2' }, { rule: 'day_trach_nhiem', criterion: '3.3', times: 1 }]).groups['3'], 6.25);
+  });
+  it('kiểm tra tiêu chí phù hợp hành vi; tự chấm', () => {
+    assert.equal(validateDeduction({ rule: 'noi_quy', criterion: '1.2' }), null);
+    assert.ok(validateDeduction({ rule: 'noi_quy', criterion: '2.1' }));
+    assert.ok(validateDeduction({ rule: 'khong_co', criterion: '1.1' }));
+    assert.equal(selfTotal({ '1.1': 5, '1.2': 4.5 }), 9.5);
+    assert.equal(selfTotal({}), null);
+  });
+  it('ngưỡng xếp loại; tỷ lệ Hoàn thành xuất sắc chỉ lấy phần nguyên', () => {
+    assert.deepEqual([90, 89.99, 70, 69.99, 50, 49.99].map(ratingOf), ['htxs', 'htt', 'htt', 'ht', 'ht', 'kht']);
+    assert.deepEqual([excellentQuota(7), excellentQuota(10), excellentQuota(56), excellentQuota(4)], [1, 2, 11, 0]);
+    assert.equal(excellentQuota(8, 25), 2);
+  });
+  it('quý chứa tháng', () => {
+    assert.equal(quarterKeyOf('month', '2026-11'), '2026-Q4');
+    assert.equal(quarterKeyOf('quarter', '2026-Q2'), '2026-Q2');
+    assert.equal(quarterKeyOf('year', '2026'), null);
   });
 });

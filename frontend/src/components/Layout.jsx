@@ -137,7 +137,7 @@ export default function Layout() {
           <div className="nav-group">
             <span className="nav-group-title">{isLeader ? 'Theo dõi, đánh giá' : 'Đánh giá'}</span>
             <Item to="/kpi" icon={IconChart}>
-              {isLeader ? 'Đánh giá KPI' : 'KPI của tôi'}
+              {isLeader ? 'Đánh giá, xếp loại' : 'Đánh giá của tôi'}
             </Item>
             {can('xem_thong_ke') && (
               <Item to="/thong-ke" icon={IconStats}>

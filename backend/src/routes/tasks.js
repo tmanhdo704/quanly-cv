@@ -5,6 +5,7 @@ import {
   DIFFICULTY_TO_LEVEL,
   DIFFICULTY_VALUES,
   LEVELS,
+  LEVEL_MAX_POINTS,
   EXTENSION_STATUS,
   PRIORITY_VALUES,
   STATUS,
@@ -16,7 +17,8 @@ import { uploadFiles } from '../middleware/upload.js';
 import { CatalogItem, Comment, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { lateDays, scoreFromLateDays, scoreFromReturns } from '../services/kpi.js';
+import { lateDays, qualityFactor } from '../services/kpi.js';
+import { getGroupPoints } from '../services/kpiStore.js';
 import { notify } from '../services/notify.js';
 import {
   canAssignTo,
@@ -194,6 +196,10 @@ export const createSchema = z.object({
   catalogItem: objectId.nullish(),
   quantity: z.number().min(0.1, 'Số lượng phải lớn hơn 0').max(1000).optional(),
   share: z.number().int().min(1).max(100).optional(),
+  // Điểm chấm (việc ngoài danh mục): không vượt điểm tối đa của nhóm. Việc theo danh mục lấy điểm của danh mục.
+  points: z.number().positive('Điểm chấm phải lớn hơn 0').max(500).optional(),
+  // Nhiệm vụ nhận thêm, đột xuất, phát sinh ngoài kế hoạch.
+  unplanned: z.boolean().optional(),
   // Người phối hợp: mỗi người một việc phối hợp riêng, kèm tỷ trọng; tổng tỷ trọng (cả chủ trì) không quá 100%.
   coordinators: z
     .array(z.object({ user: objectId, share: z.number().int().min(1, 'Tỷ trọng tối thiểu 1%').max(99) }))
@@ -216,10 +222,12 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     catalog = {
       item: item._id,
       ...Object.fromEntries(
-        ['section', 'task', 'detail', 'output', 'frequency', 'complexity', 'timeRange', 'minutes'].map((k) => [k, item[k] ?? undefined]),
+        ['section', 'task', 'detail', 'output', 'frequency', 'complexity', 'timeRange', 'minutes', 'points', 'ref2935'].map((k) => [k, item[k] ?? undefined]),
       ),
     };
   }
+  const level = data.level ?? (catalog?.complexity && LEVELS.includes(catalog.complexity) ? catalog.complexity : DIFFICULTY_TO_LEVEL[data.difficulty] ?? 'N2');
+  const points = await resolvePoints({ level, points: data.points, catalogPoints: data.level && data.level !== catalog?.complexity ? null : catalog?.points });
   const task = new Task({
     catalog,
     document: document?._id,
@@ -229,7 +237,9 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     assignee: assignee?._id,
     deadline: data.deadline,
     priority: data.priority,
-    level: data.level ?? (catalog?.complexity && LEVELS.includes(catalog.complexity) ? catalog.complexity : DIFFICULTY_TO_LEVEL[data.difficulty] ?? 'N2'),
+    level,
+    points,
+    unplanned: Boolean(data.unplanned),
     status: STATUS.TAO,
     statusHistory: [{ from: null, to: STATUS.TAO, by: user._id, at: now }],
     quantity: data.quantity ?? 1,
@@ -237,6 +247,19 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     role: data.role ?? 'chu_tri',
   });
   return task;
+}
+
+/**
+ * Điểm chấm của công việc: điểm do người giao nhập (không vượt điểm tối đa của nhóm), hoặc điểm của mục danh mục,
+ * hoặc điểm gợi ý của nhóm.
+ */
+async function resolvePoints({ level, points, catalogPoints }) {
+  if (points != null) {
+    if (points > LEVEL_MAX_POINTS[level]) throw badRequest(`Điểm chấm nhóm ${level} tối đa ${LEVEL_MAX_POINTS[level]} điểm.`);
+    return points;
+  }
+  if (catalogPoints != null) return catalogPoints;
+  return (await getGroupPoints())[level];
 }
 
 /** Lưu công việc đã dựng; giao ngay (kèm thông báo) nếu assignNow. */
@@ -341,14 +364,15 @@ router.get('/:id', async (req, res) => {
       .select('title status assignee share role deadline')
       .populate('assignee', 'name'),
   ]);
-  // Điểm B, C tự tính theo báo cáo kết quả mới nhất: để lãnh đạo xem trước khi phê duyệt.
+  // Chất lượng, tiến độ tự tính theo báo cáo kết quả mới nhất: để lãnh đạo xem trước khi phê duyệt.
   const latest = submissions[0];
   const days = latest ? lateDays(latest.submittedAt, task.deadline) : null;
   const scoring = {
     returns: task.returnCount ?? 0,
-    bAuto: scoreFromReturns(task.returnCount ?? 0),
+    majorReturns: task.majorReturns ?? 0,
+    qualityPct: Math.round(qualityFactor(task.majorReturns ?? 0) * 100),
     lateDays: days,
-    cAuto: days == null ? null : scoreFromLateDays(days),
+    late: days != null && days > 0,
   };
   const hasPendingExtension = extensions.some((e) => e.status === EXTENSION_STATUS.CHO_DUYET);
   res.json({
@@ -373,9 +397,13 @@ const updateSchema = z.object({
   quantity: z.number().min(0.1).max(1000).optional(),
   quantityDone: z.number().min(0).max(1000).optional(),
   share: z.number().int().min(1).max(100).optional(),
+  points: z.number().positive().max(500).optional(),
+  unplanned: z.boolean().optional(),
+  // Xác nhận (hoặc bỏ xác nhận) việc chậm do nguyên nhân khách quan: chỉ cho việc đã hoàn thành sau hạn.
+  objectiveDelay: z.string().trim().min(5, 'Ghi rõ nguyên nhân khách quan').max(2000).nullable().optional(),
 });
 
-const CLASSIFY_KEYS = ['quantity', 'quantityDone', 'share', 'level'];
+const CLASSIFY_KEYS = ['quantity', 'quantityDone', 'share', 'level', 'points', 'unplanned', 'objectiveDelay'];
 
 router.patch('/:id', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
@@ -391,8 +419,23 @@ router.patch('/:id', async (req, res) => {
     throw badRequest('Số lượng hoàn thành chỉ ghi được cho việc đã hoàn thành.');
   }
   if (data.share !== undefined && data.share !== task.share) await assertShareTotal(task, data.share);
-  for (const k of ['quantity', 'quantityDone', 'share']) {
+  for (const k of ['quantity', 'quantityDone', 'share', 'unplanned']) {
     if (data[k] !== undefined) task[k] = data[k];
+  }
+  if (data.level !== undefined || data.points !== undefined) {
+    const level = data.level ?? task.level;
+    const catalogPoints = task.catalog?.points != null && level === task.catalog.complexity ? task.catalog.points : null;
+    // Đổi nhóm mà không nhập điểm: lấy điểm của danh mục (nếu đúng nhóm) hoặc điểm gợi ý của nhóm mới.
+    if (data.points !== undefined || level !== task.level) task.points = await resolvePoints({ level, points: data.points, catalogPoints });
+  }
+  if (data.objectiveDelay !== undefined) {
+    if (data.objectiveDelay === null) task.objectiveDelay = undefined;
+    else {
+      if (task.status !== STATUS.HOAN_THANH || !(task.completedAt > task.deadline)) {
+        throw badRequest('Chỉ xác nhận nguyên nhân khách quan cho việc đã hoàn thành sau hạn.');
+      }
+      task.objectiveDelay = { note: data.objectiveDelay, by: req.user._id, at: new Date() };
+    }
   }
   if (task.quantityDone != null && task.quantityDone > task.quantity) throw badRequest('Số lượng hoàn thành không vượt số lượng giao.');
   const now = new Date();
@@ -508,6 +551,65 @@ router.post('/:id/decline', async (req, res) => {
   res.json({ task: serializeTask(task) });
 });
 router.post('/:id/start', assigneeAction(STATUS.DANG_LAM, STATUS.NHAN, 'bat_dau', 'đã bắt đầu thực hiện'));
+
+// Chuyển giao: người đang làm không hoàn thành được, lãnh đạo giao cho người khác. Việc cũ vẫn tính vào khối lượng giao
+// của người cũ (không tính hoàn thành); việc mới là nhiệm vụ nhận thêm của người mới.
+router.post('/:id/transfer', async (req, res) => {
+  const task = await findVisibleTask(req.params.id, req.user);
+  if (!canManageTask(req.user, task)) throw forbidden();
+  if (![STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
+    throw conflict('Chỉ chuyển giao được việc đã tiếp nhận, đang làm hoặc bị trả lại. Việc chưa tiếp nhận thì đổi người thực hiện ở "Sửa thông tin".');
+  }
+  const data = parse(
+    z.object({
+      assignee: objectId,
+      deadline: deadlineSchema.optional(),
+      reason: z.string().trim().min(5, 'Ghi rõ lý do chuyển giao').max(2000),
+    }),
+    req.body,
+  );
+  if (sameId(data.assignee, task.assignee)) throw badRequest('Chọn người nhận khác người đang thực hiện.');
+  const assignee = await resolveAssignee(req.user, data.assignee);
+  const now = new Date();
+  const deadline = data.deadline ?? task.deadline;
+  if (deadline <= now) throw badRequest('Hạn xử lý của người nhận phải sau thời điểm hiện tại.');
+  const previous = await User.findById(task.assignee).select('name');
+  const copy = new Task({
+    title: task.title,
+    description: task.description,
+    createdBy: req.user._id,
+    assignee: assignee._id,
+    deadline,
+    priority: task.priority,
+    level: task.level,
+    points: task.points,
+    catalog: task.catalog,
+    document: task.document,
+    sourceFiles: task.sourceFiles,
+    quantity: task.quantity,
+    share: task.share,
+    role: task.role,
+    coordinationOf: task.coordinationOf,
+    unplanned: true,
+    transferredFrom: task._id,
+    status: STATUS.TAO,
+    statusHistory: [{ from: null, to: STATUS.TAO, by: req.user._id, at: now, note: `Nhận chuyển giao từ ${previous?.name ?? 'người thực hiện trước'}: ${data.reason}` }],
+  });
+  transition(task, STATUS.HUY, req.user, `Chuyển giao cho ${assignee.name}: ${data.reason}`, now);
+  task.cancelReason = `Chuyển giao cho ${assignee.name}: ${data.reason}`;
+  task.transferredTo = copy._id;
+  await assignTask(copy, req.user, now);
+  await task.save();
+  await rejectPendingExtensions(task, req.user, 'Công việc đã chuyển giao cho người khác');
+  await notify({
+    users: [task.assignee],
+    actor: req.user._id,
+    type: 'chuyen_viec',
+    task,
+    message: `Công việc "${task.title}" đã được chuyển giao cho ${assignee.name}: ${data.reason}`,
+  });
+  res.status(201).json({ task: serializeTask(copy, now), from: serializeTask(task, now) });
+});
 
 router.post('/:id/cancel', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
