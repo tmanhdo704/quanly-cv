@@ -71,6 +71,14 @@ describe('Điểm chấm, việc đột xuất, chuyển giao', () => {
     assert.deepEqual([t.body.task.level, t.body.task.points, t.body.task.catalog.points], ['N2', 160, 160]);
   });
 
+  it('lọc danh mục theo nhóm lĩnh vực ("Nội vụ" gồm mọi "Nội vụ: …")', async () => {
+    await ld.post('/api/catalog').send({ section: 'Nội vụ: Thi đua, khen thưởng', detail: 'Tờ trình khen thưởng', complexity: 'N2', points: 110 });
+    await ld.post('/api/catalog').send({ section: 'Nội vụ', detail: 'Việc nội vụ chung' });
+    await ld.post('/api/catalog').send({ section: 'Nội vụ khác', detail: 'Không thuộc nhóm' });
+    const list = (await an.get(`/api/catalog?group=${encodeURIComponent('Nội vụ')}`)).body.items.map((i) => i.detail).sort();
+    assert.deepEqual(list, ['Tờ trình khen thưởng', 'Việc nội vụ chung']);
+  });
+
   it('chuyển giao: việc cũ huỷ nhưng tính vào khối lượng giao của người cũ; người mới nhận việc "nhận thêm"', async () => {
     const t = await ld.post('/api/tasks').send({ title: 'Báo cáo chuyển giao', assignee: u.an.id, deadline: inDays(4), level: 'N2', points: 110, assignNow: true });
     const id = t.body.task.id;

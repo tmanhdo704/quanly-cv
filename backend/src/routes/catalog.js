@@ -54,6 +54,8 @@ router.get('/meta', async (_req, res) => {
 const listSchema = z.object({
   q: z.string().trim().max(200).optional(),
   section: z.string().max(300).optional(),
+  // Nhóm lĩnh vực: "Nội vụ" khớp mọi lĩnh vực "Nội vụ: …" (và lĩnh vực tên đúng "Nội vụ").
+  group: z.string().max(300).optional(),
   performer: z.string().max(200).optional(),
   complexity: z.enum(['N1', 'N2', 'N3', 'N4', 'N5', 'none']).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
@@ -64,6 +66,7 @@ router.get('/', async (req, res) => {
   const q = parse(listSchema, req.query);
   const filter = {};
   if (q.section) filter.section = q.section;
+  else if (q.group) filter.section = { $regex: `^${escapeRegex(q.group)}(:|$)` };
   if (q.performer) filter.performerNames = q.performer;
   if (q.complexity) filter.complexity = q.complexity === 'none' ? null : q.complexity;
   if (q.q) {

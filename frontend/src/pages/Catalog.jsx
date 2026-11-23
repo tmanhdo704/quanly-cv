@@ -38,6 +38,61 @@ function shortTime(t) {
   return m ? m[1].trim().replace(/\s*-\s*/, '–') : t;
 }
 
+/** "Nội vụ: Cải cách hành chính" → nhóm "Nội vụ", mảng "Cải cách hành chính". Lĩnh vực không có dấu ":" là một nhóm riêng. */
+const splitSection = (name) => {
+  const i = (name ?? '').indexOf(': ');
+  return i > 0 ? { group: name.slice(0, i), sub: name.slice(i + 2) } : { group: name ?? '', sub: null };
+};
+
+/** Chọn lĩnh vực bằng các nút hiện sẵn: hàng nhóm lĩnh vực, bấm nhóm có nhiều mảng thì hiện thêm hàng mảng con. */
+function SectionPicker({ sections, total, group, section, onChange }) {
+  const groups = [];
+  for (const s of sections) {
+    const { group: g, sub } = splitSection(s.name);
+    let x = groups.find((y) => y.name === g);
+    if (!x) groups.push((x = { name: g, count: 0, subs: [] }));
+    x.count += s.count;
+    if (sub) x.subs.push({ ...s, sub });
+  }
+  const activeGroup = group || (section ? splitSection(section).group : '');
+  const current = groups.find((g) => g.name === activeGroup);
+  const Chip = ({ active, onClick, children }) => (
+    <button type="button" className={`chip ${active ? 'active' : ''}`} aria-pressed={active} onClick={onClick}>
+      {children}
+    </button>
+  );
+  return (
+    <div className="section-picker" role="group" aria-label="Lĩnh vực">
+      <div className="chips">
+        <Chip active={!activeGroup} onClick={() => onChange({ group: '', section: '' })}>
+          Tất cả <span className="chip-count">{total}</span>
+        </Chip>
+        {groups.map((g) => (
+          <Chip
+            key={g.name}
+            active={activeGroup === g.name}
+            onClick={() => onChange(g.subs.length ? { group: g.name, section: '' } : { group: '', section: g.name })}
+          >
+            {g.name || 'Chưa xếp lĩnh vực'} <span className="chip-count">{g.count}</span>
+          </Chip>
+        ))}
+      </div>
+      {current?.subs.length > 0 && (
+        <div className="chips chips-sub">
+          <Chip active={!section} onClick={() => onChange({ group: current.name, section: '' })}>
+            Tất cả {current.name}
+          </Chip>
+          {current.subs.map((s) => (
+            <Chip key={s.name} active={section === s.name} onClick={() => onChange({ group: '', section: s.name })}>
+              {s.sub} <span className="chip-count">{s.count}</span>
+            </Chip>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const FREQUENCY_SUGGESTIONS = ['1 lần/năm', '2 lần/năm', '4 lần/năm', '1 lần/tháng', '2 lần/tháng', '1 lần/tuần', 'Theo yêu cầu', 'Theo tình hình thực tế'];
 
 /** Form thêm/sửa một mục danh mục (trưởng phòng). */
@@ -209,12 +264,13 @@ export default function Catalog() {
   const [q, setQ] = useState(params.get('q') || '');
   const [editing, setEditing] = useState(null); // null | {} (thêm mới) | item
   const section = params.get('section') || '';
+  const group = params.get('group') || '';
   const performer = params.get('performer') || '';
   const complexity = params.get('complexity') || '';
 
   const meta = useApi(() => api.get('/catalog/meta'), []);
   const list = useApi(
-    () => api.get(`/catalog${qs({ q: params.get('q'), section, performer, complexity })}`),
+    () => api.get(`/catalog${qs({ q: params.get('q'), section, group, performer, complexity })}`),
     [params.toString()],
   );
   const reload = () => {
@@ -227,7 +283,7 @@ export default function Catalog() {
     for (const [k, v] of Object.entries(patch)) (v ? next.set(k, v) : next.delete(k));
     setParams(next, { replace: true });
   };
-  const filtered = Boolean(params.get('q') || section || performer || complexity);
+  const filtered = Boolean(params.get('q') || section || group || performer || complexity);
 
   // Gom theo lĩnh vực (theo thứ tự xuất hiện), mục thêm sau vẫn nằm đúng lĩnh vực của nó.
   const groups = [];
@@ -271,14 +327,6 @@ export default function Catalog() {
         }}
       >
         <input type="search" placeholder="Tìm công việc, sản phẩm…" title="Gõ không dấu cũng được" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={section} onChange={(e) => update({ section: e.target.value })} aria-label="Lĩnh vực">
-          <option value="">Mọi lĩnh vực</option>
-          {meta.data?.sections.map((s) => (
-            <option key={s.name} value={s.name}>
-              {s.name} ({s.count})
-            </option>
-          ))}
-        </select>
         <select value={performer} onChange={(e) => update({ performer: e.target.value })} aria-label="Người thực hiện">
           <option value="">Mọi người thực hiện</option>
           {meta.data?.performers.map((p) => (
@@ -311,6 +359,8 @@ export default function Catalog() {
           </button>
         )}
       </form>
+
+      {meta.data && <SectionPicker sections={meta.data.sections} total={meta.data.total} group={group} section={section} onChange={update} />}
 
       <ErrorBox error={meta.error || list.error} />
       {list.loading && !list.data ? (
