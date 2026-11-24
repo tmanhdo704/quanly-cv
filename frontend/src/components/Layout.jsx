@@ -21,6 +21,7 @@ import {
   IconClose,
   IconDocument,
   IconExtension,
+  IconContact,
   IconGuide,
   IconHome,
   IconKey,
@@ -196,6 +197,10 @@ export default function Layout() {
             <Item to="/huong-dan" icon={IconGuide}>
               Hướng dẫn sử dụng
             </Item>
+            <a href="https://xalocquang.site/#lien-he" target="_blank" rel="noopener" className="nav-item">
+              <IconContact />
+              <span>Liên hệ</span>
+            </a>
           </div>
         </nav>
 

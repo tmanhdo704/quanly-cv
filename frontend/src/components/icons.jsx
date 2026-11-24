@@ -25,6 +25,7 @@ import {
   Menu,
   MessageSquare,
   Paperclip,
+  Phone,
   Pencil,
   Plus,
   Send,
@@ -46,6 +47,7 @@ export const IconAlert = wrap(AlertTriangle);
 export const IconChart = wrap(BarChart3);
 export const IconBell = wrap(Bell);
 export const IconGuide = wrap(BookOpen);
+export const IconContact = wrap(Phone);
 export const IconExtension = wrap(CalendarClock);
 export const IconCheck = wrap(Check);
 export const IconDone = wrap(CheckCircle2);

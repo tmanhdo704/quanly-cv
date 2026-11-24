@@ -280,7 +280,7 @@ App tên **Quản lý công việc**, dùng chung cho nhiều cơ quan, đơn v�
 
 ## Cách tính điểm (phiên bản 5 – theo NĐ 335, QĐ 2935 và Hướng dẫn của UBND xã Lộc Quang)
 
-Công thức nằm ở `backend/src/services/kpi.js` (kết quả nhiệm vụ) và `backend/src/services/criteria.js` (tiêu chí chung), có kiểm thử trong `backend/tests/kpi.test.js` và `backend/tests/evaluation.test.js`. Tài liệu gốc trong thư mục `Tài liệu/` cạnh thư mục `quanly-cv` (`1. Phòng Văn hóa - Xã hội (công chức)`, `2. Trung tâm Dịch vụ tổng hợp (viên chức)`, `3. Cán bộ, lãnh đạo`, `0. Dùng chung`).
+Công thức nằm ở `backend/src/services/kpi.js` (kết quả nhiệm vụ) và `backend/src/services/criteria.js` (tiêu chí chung), có kiểm thử trong `backend/tests/kpi.test.js` và `backend/tests/evaluation.test.js`. Tài liệu gốc ở `~/Documents/Quản lý công việc/Tài liệu/` (`1. Phòng Văn hóa - Xã hội (công chức)`, `2. Trung tâm Dịch vụ tổng hợp (viên chức)`, `3. Cán bộ, lãnh đạo`, `0. Dùng chung`).
 
 1. **Tổng điểm (100)** = tiêu chí chung (tối đa 30, Phụ lục I) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung bình các quý (bỏ quý "không đánh giá").
 2. **Tiêu chí chung:** 3 nhóm × 10 điểm; chấm từ tối đa, chỉ trừ theo bảng mức trừ khi có minh chứng. Công chức tự chấm (cột tham khảo trong Mẫu 01); điểm chính thức = tối đa − mức trừ.
