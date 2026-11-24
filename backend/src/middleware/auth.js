@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { can, getPermissionMatrix, permsFor } from '../services/permissions.js';
+import { resolveUnit } from '../services/units.js';
 import { forbidden, HttpError } from '../utils.js';
 
 export const COOKIE_NAME = 'qlcv_token';
@@ -42,6 +43,8 @@ export async function requireAuth(req, _res, next) {
   }
   // Nạp quyền theo nhóm (admin cấu hình) để các route kiểm tra bằng can(user, 'quyền').
   user.$locals.perms = permsFor(user.role, await getPermissionMatrix());
+  // Đơn vị đang làm việc: của tài khoản, hoặc (quản trị hệ thống) đơn vị chọn ở thanh đầu trang.
+  user.$locals.unit = await resolveUnit(user, req.get('x-unit'));
   req.user = user;
   next();
 }

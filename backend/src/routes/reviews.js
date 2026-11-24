@@ -6,6 +6,7 @@ import { Task } from '../models/Task.js';
 import { notify } from '../services/notify.js';
 import { can, canManageTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
+import { unitFilter, unitIdOf } from '../services/units.js';
 import { badRequest, conflict, forbidden, formatDateVN, notFound, objectId, parse, sameId } from '../utils.js';
 import { serializeTask } from './tasks.js';
 
@@ -98,7 +99,7 @@ extensionsRouter.get('/', async (req, res) => {
     z.object({ status: z.enum(Object.values(EXTENSION_STATUS)).optional() }),
     req.query,
   );
-  const filter = status ? { status } : {};
+  const filter = { ...(status ? { status } : {}), ...unitFilter(unitIdOf(req.user)) };
   const reviewer = can(req.user, 'phe_duyet');
   if (!reviewer) filter.requestedBy = req.user._id;
   const items = await Extension.find(filter)

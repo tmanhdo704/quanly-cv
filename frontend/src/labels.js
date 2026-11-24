@@ -40,7 +40,7 @@ export const RATING_LABELS = {
   kht: 'Không hoàn thành nhiệm vụ',
 };
 export const RATING_SHORT = { htxs: 'Xuất sắc', htt: 'Tốt', ht: 'Hoàn thành', kht: 'Không hoàn thành' };
-export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức', hop_dong: 'Hợp đồng NĐ 173 / người lao động' };
+export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức, viên chức', hop_dong: 'Người làm việc theo hợp đồng (NĐ 173, hợp đồng lao động)' };
 export const GROUP_LABELS = { lanh_dao: 'Lãnh đạo phòng', cong_chuc: 'Công chức chuyên môn, nghiệp vụ', hop_dong: 'Hợp đồng NĐ 173, người lao động' };
 export const TASK_ROLE_LABELS = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 const OLD_TO_LEVEL = { de: 'N1', trung_binh: 'N2', kho: 'N3' };

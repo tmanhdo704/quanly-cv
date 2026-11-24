@@ -19,6 +19,7 @@ import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { lateDays, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints } from '../services/kpiStore.js';
+import { inUnit, unitIdOf } from '../services/units.js';
 import { notify } from '../services/notify.js';
 import {
   canAssignTo,
@@ -73,7 +74,7 @@ const loadTask = (check) => async (req, _res, next) => {
 
 /** Ai cần nhận thông báo phía "người giao": người giao việc, hoặc lãnh đạo có quyền phê duyệt nếu việc tự ghi nhận. */
 async function reviewersOf(task) {
-  return task.selfReported ? usersWithPerm('phe_duyet') : [task.createdBy];
+  return task.selfReported ? usersWithPerm('phe_duyet', task.unit) : [task.createdBy];
 }
 
 async function resolveAssignee(leader, assigneeId) {
@@ -218,7 +219,7 @@ export async function prepareTask(user, data, { document = null, now = new Date(
   let catalog;
   if (data.catalogItem) {
     const item = await CatalogItem.findById(data.catalogItem);
-    if (!item) throw badRequest('Không tìm thấy mục danh mục đã chọn.');
+    if (!item || !inUnit(item, unitIdOf(user))) throw badRequest('Không tìm thấy mục danh mục đã chọn.');
     catalog = {
       item: item._id,
       ...Object.fromEntries(
@@ -230,6 +231,7 @@ export async function prepareTask(user, data, { document = null, now = new Date(
   const points = await resolvePoints({ level, points: data.points, catalogPoints: data.level && data.level !== catalog?.complexity ? null : catalog?.points });
   const task = new Task({
     catalog,
+    unit: unitIdOf(user),
     document: document?._id,
     title: data.title,
     description: data.description ?? '',
@@ -328,7 +330,7 @@ async function createSelfReported(user, data, now) {
   task.statusHistory.push({ from: STATUS.TAO, to: STATUS.DANG_LAM, by: user._id, at: now, note: 'Tự ghi nhận việc' });
   await task.save();
   await notify({
-    users: await usersWithPerm('phe_duyet'),
+    users: await usersWithPerm('phe_duyet', task.unit),
     actor: user._id,
     type: 'tu_ghi_nhan',
     task,
@@ -590,6 +592,7 @@ router.post('/:id/transfer', async (req, res) => {
     share: task.share,
     role: task.role,
     coordinationOf: task.coordinationOf,
+    unit: task.unit ?? unitIdOf(req.user),
     unplanned: true,
     transferredFrom: task._id,
     status: STATUS.TAO,
@@ -727,6 +730,7 @@ router.post('/:id/extensions', async (req, res) => {
   }
   const extension = await Extension.create({
     task: task._id,
+    unit: task.unit ?? unitIdOf(req.user),
     requestedBy: req.user._id,
     reason: data.reason,
     oldDeadline: task.deadline,

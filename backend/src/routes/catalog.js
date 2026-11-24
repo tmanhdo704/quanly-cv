@@ -10,6 +10,7 @@ import {
   TIME_RANGES,
 } from '../services/catalog.js';
 import { badRequest, escapeRegex, forbidden, notFound, objectId, parse } from '../utils.js';
+import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 
 // Danh mục sản phẩm/công việc. Mọi người đã đăng nhập đều xem được; admin hoặc nhóm được bật quyền thì thêm/sửa/xoá.
 // Danh mục được quản lý trong ứng dụng; file Excel ban đầu chỉ dùng để nhập lần đầu và lưu trữ.
@@ -25,20 +26,23 @@ const withSuggestion = (item) => {
   return { ...json, suggestedLevel: json.complexity ?? null, coef: json.points != null ? coefOf(json.points) : null };
 };
 
-router.get('/meta', async (_req, res) => {
+router.get('/meta', async (req, res) => {
+  const scope = unitFilter(unitIdOf(req.user));
   const [sections, performers, complexities, total, lastChange] = await Promise.all([
     CatalogItem.aggregate([
+      { $match: scope },
       { $group: { _id: '$section', count: { $sum: 1 }, first: { $min: '$order' }, firstRow: { $min: '$source.row' } } },
       { $sort: { first: 1, firstRow: 1 } },
     ]),
     CatalogItem.aggregate([
+      { $match: scope },
       { $unwind: '$performerNames' },
       { $group: { _id: '$performerNames', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
-    CatalogItem.aggregate([{ $group: { _id: '$complexity', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
-    CatalogItem.countDocuments(),
-    CatalogItem.findOne().sort({ updatedAt: -1 }).select('updatedAt').populate('updatedBy', 'name'),
+    CatalogItem.aggregate([{ $match: scope }, { $group: { _id: '$complexity', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+    CatalogItem.countDocuments(scope),
+    CatalogItem.findOne(scope).sort({ updatedAt: -1 }).select('updatedAt').populate('updatedBy', 'name'),
   ]);
   res.json({
     total,
@@ -64,7 +68,7 @@ const listSchema = z.object({
 
 router.get('/', async (req, res) => {
   const q = parse(listSchema, req.query);
-  const filter = {};
+  const filter = { ...unitFilter(unitIdOf(req.user)) };
   if (q.section) filter.section = q.section;
   else if (q.group) filter.section = { $regex: `^${escapeRegex(q.group)}(:|$)` };
   if (q.performer) filter.performerNames = q.performer;
@@ -86,7 +90,7 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const item = await CatalogItem.findById(parse(objectId, req.params.id));
-  if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
+  if (!item || !inUnit(item, unitIdOf(req.user))) throw notFound('Không tìm thấy mục trong danh mục.');
   res.json({ item: withSuggestion(item) });
 });
 
@@ -137,9 +141,10 @@ router.post('/', canManageCatalog, async (req, res) => {
   const data = parse(itemSchema, req.body);
   checkPoints(data);
   // Mục mới xếp cuối lĩnh vực của nó.
-  const last = await CatalogItem.findOne({ section: data.section }).sort({ order: -1 }).select('order');
-  const max = last ? last.order : ((await CatalogItem.findOne().sort({ order: -1 }).select('order'))?.order ?? 0);
-  const item = new CatalogItem({ order: max + 0.01, source: { inApp: true }, createdBy: req.user._id, updatedBy: req.user._id });
+  const scope = unitFilter(unitIdOf(req.user));
+  const last = await CatalogItem.findOne({ ...scope, section: data.section }).sort({ order: -1 }).select('order');
+  const max = last ? last.order : ((await CatalogItem.findOne(scope).sort({ order: -1 }).select('order'))?.order ?? 0);
+  const item = new CatalogItem({ unit: unitIdOf(req.user), order: max + 0.01, source: { inApp: true }, createdBy: req.user._id, updatedBy: req.user._id });
   applyFields(item, data);
   await item.save();
   res.status(201).json({ item: withSuggestion(item) });
@@ -147,7 +152,7 @@ router.post('/', canManageCatalog, async (req, res) => {
 
 router.patch('/:id', canManageCatalog, async (req, res) => {
   const item = await CatalogItem.findById(parse(objectId, req.params.id)).select('+searchText');
-  if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
+  if (!item || !inUnit(item, unitIdOf(req.user))) throw notFound('Không tìm thấy mục trong danh mục.');
   const data = parse(itemSchema, req.body);
   checkPoints(data);
   applyFields(item, data);
@@ -158,8 +163,9 @@ router.patch('/:id', canManageCatalog, async (req, res) => {
 
 // Xoá mục khỏi danh mục. Công việc đã giao từ mục này vẫn giữ bản sao thông tin nên không bị ảnh hưởng.
 router.delete('/:id', canManageCatalog, async (req, res) => {
-  const item = await CatalogItem.findByIdAndDelete(parse(objectId, req.params.id));
-  if (!item) throw notFound('Không tìm thấy mục trong danh mục.');
+  const item = await CatalogItem.findById(parse(objectId, req.params.id));
+  if (!item || !inUnit(item, unitIdOf(req.user))) throw notFound('Không tìm thấy mục trong danh mục.');
+  await item.deleteOne();
   res.json({ ok: true });
 });
 

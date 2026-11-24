@@ -8,6 +8,7 @@ import { currentPeriodValue, periodRange } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
 import { can, canManageTask, taskVisibilityFilter } from '../services/permissions.js';
 import { sameId } from '../utils.js';
+import { unitFilter, unitIdOf } from '../services/units.js';
 import { serializeTask } from './tasks.js';
 
 /**
@@ -71,7 +72,7 @@ async function leaderSection(user, now, monthStart) {
     find({ status: STATUS.TU_CHOI }).sort({ updatedAt: -1 }),
     find({ status: { $in: ACTIVE_STATUSES }, deadline: { $lt: now } }).sort({ deadline: 1 }),
     find({ status: STATUS.TAO, createdBy: user._id }).sort({ createdAt: -1 }),
-    Extension.find({ status: EXTENSION_STATUS.CHO_DUYET })
+    Extension.find({ status: EXTENSION_STATUS.CHO_DUYET, ...unitFilter(unitIdOf(user)) })
       .sort({ createdAt: 1 })
       .populate('requestedBy', 'name')
       .populate({ path: 'task', select: 'title deadline status assignee createdBy' }),
@@ -91,6 +92,7 @@ async function leaderSection(user, now, monthStart) {
   const staff = await User.find({
     active: true,
     role: ROLES.CHUYEN_VIEN,
+    ...unitFilter(unitIdOf(user)),
   })
     .select('name role')
     .sort({ name: 1 })
@@ -112,7 +114,7 @@ async function leaderSection(user, now, monthStart) {
   }
 
   // Văn bản đang xử lý (chưa xong hết), hạn gần nhất lên trước.
-  const recentDocs = await Document.find().sort({ createdAt: -1 }).limit(100);
+  const recentDocs = await Document.find(unitFilter(unitIdOf(user))).sort({ createdAt: -1 }).limit(100);
   const progress = await documentProgress(recentDocs.map((d) => d._id), now);
   const documents = recentDocs
     .map((d) => withProgress(d, progress, now))
@@ -141,7 +143,7 @@ router.get('/', async (req, res) => {
   const [mine, leader, kpi, notifications, unreadCount] = await Promise.all([
     mineSection(user, now, monthStart),
     can(user, 'phe_duyet') || can(user, 'xem_toan_phong') ? leaderSection(user, now, monthStart) : null,
-    getKpi('quarter', currentPeriodValue('quarter', now), now),
+    getKpi('quarter', currentPeriodValue('quarter', now), now, unitIdOf(user)),
     Notification.find({ user: user._id }).sort({ createdAt: -1 }).limit(6).populate('task', 'title'),
     Notification.countDocuments({ user: user._id, read: false }),
   ]);

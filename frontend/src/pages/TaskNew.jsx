@@ -10,7 +10,7 @@ import { ComplexityBadge } from './Catalog.jsx';
 /** Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị. */
 export function useAssignableUsers() {
   const { user } = useAuth();
-  const users = useApi(() => api.get('/users'), []);
+  const users = useApi(() => api.get('/users?scope=unit'), []);
   const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'admin' && u.active !== false);
   return { items, loading: users.loading, error: users.error };
 }

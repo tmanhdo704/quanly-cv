@@ -16,6 +16,8 @@ import {
   TASK_ROLE_LABELS,
 } from '../labels.js';
 import OrgAssessment from './OrgAssessment.jsx';
+import VienChuc from './VienChuc.jsx';
+import ExportPreview from '../components/ExportPreview.jsx';
 
 function currentValue(type) {
   const vn = new Date(Date.now() + 7 * 3600000);
@@ -82,6 +84,13 @@ const TABS = [
 ];
 
 export default function Kpi() {
+  const { user } = useAuth();
+  // Đơn vị sự nghiệp: đánh giá viên chức theo phiếu năm (Quy chế của đơn vị).
+  if (user?.unit?.kind === 'vien_chuc') return <VienChuc />;
+  return <CongChuc />;
+}
+
+function CongChuc() {
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'quy';
@@ -191,9 +200,9 @@ function Scores() {
             )}
             <div className="row">
               {can('xem_kpi_phong') && rows.length > 0 && (
-                <a className="btn" href={`/api/kpi/export${qs({ period: type, value })}`}>
-                  Tải bảng tổng hợp (Excel)
-                </a>
+                <ExportPreview className="btn" href={`/api/kpi/export${qs({ period: type, value })}`}>
+                  Xem, xuất bảng tổng hợp
+                </ExportPreview>
               )}
               {isTP && !kpi.data.closed && periodEnded && (
                 <button className="btn btn-primary" disabled={busy} onClick={close}>
@@ -334,9 +343,9 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
             {row.position ? ` · ${row.position}` : ''}
           </span>
         </div>
-        <a className="btn" href={`/api/kpi/users/${userId}/export${qs({ period: type, value })}`} title="Phụ biểu 01A, 01B, (01C) và Mẫu 01">
-          Tải phiếu đánh giá (Excel)
-        </a>
+        <ExportPreview className="btn" href={`/api/kpi/users/${userId}/export${qs({ period: type, value })}`} title="Phụ biểu 01A, 01B, (01C) và Mẫu 01">
+          Xem, xuất phiếu đánh giá
+        </ExportPreview>
       </div>
       {row.skipped && <div className="alert alert-info">Không theo dõi, đánh giá kỳ này: {row.skipReason}</div>}
       <div className="score-summary">
@@ -969,9 +978,9 @@ function YearView() {
           })}
           {isTP && (
             <div className="row">
-              <a className="btn" href={`/api/kpi/year/${year}/export`}>
-                Tải bảng tổng hợp xếp loại (Excel)
-              </a>
+              <ExportPreview className="btn" href={`/api/kpi/year/${year}/export`}>
+                Xem, xuất bảng tổng hợp xếp loại
+              </ExportPreview>
             </div>
           )}
         </div>
@@ -1041,9 +1050,9 @@ function YearRow({ r, year, isTP, isMe, onSaved }) {
           {r.reason && <div className="muted small">{r.reason}</div>}
         </td>
         <td className="nowrap">
-          <a className="link small" href={`/api/kpi/year/${year}/${r.userId}/export`}>
+          <ExportPreview className="link small" href={`/api/kpi/year/${year}/${r.userId}/export`}>
             Mẫu 02
-          </a>
+          </ExportPreview>
           {isTP && (
             <button type="button" className="link small" onClick={() => setOpen(!open)}>
               {' '}

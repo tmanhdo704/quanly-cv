@@ -76,6 +76,20 @@ npm run simulate                # xoá dữ liệu mô phỏng cũ rồi sinh l�
 npm run simulate -- --remove    # xoá toàn bộ dữ liệu mô phỏng
 ```
 
+### Dữ liệu thật năm 2026 (đã nhập ngày 24/11/2026)
+
+```sh
+cd backend
+npm run import:2026              # chỉ báo cáo sẽ làm gì
+npm run import:2026 -- --apply   # ghi (chạy lại nhiều lần vẫn an toàn)
+```
+
+Đọc `data/nhap-2026/*.json` (gồm cả danh sách nhân sự `nhan-su.json`) (trích từ file Excel trong `Tài liệu/`, không đưa lên git): tài khoản theo họ tên (bỏ tài khoản `truongphong` thử nghiệm, trưởng phòng là Lãnh đạo), mở đơn vị Trung tâm Dịch vụ tổng hợp và tạo tài khoản từng người, nhập công việc và phiếu quý II, III/2026 của trưởng phòng (phiếu cũ theo mẫu PL4.15 được chấm lại theo Hướng dẫn của UBND xã: điểm theo loại sản phẩm của Phụ lục III, B = 0,75/0,5 → trả lại 1/2 lần, C < 1 → chậm hạn), phiếu tự đánh giá năm 2026 của Trung tâm (Phụ lục I, II, III). Mỗi công việc nhập ghi rõ điểm trong phiếu cũ ở phần mô tả.
+
+### Xem trước rồi mới xuất Excel
+
+Mọi nút xuất báo cáo mở bản xem trước trước; bấm **Xuất file Excel** mới tải. Bản xem trước gọi cùng đường dẫn xuất kèm `?preview=1` (`bookPreview` trong `backend/src/services/exports.js`), nên luôn khớp file sẽ tải.
+
 Lệnh này đọc danh mục SP/CV đã nhập (tần suất, người thực hiện, định lượng thời gian) và sinh ra công việc cho 12 tháng gần nhất. Mỗi công việc có kèm bài nộp, lượt trả lại, gia hạn, việc đang làm, chờ duyệt và quá hạn.
 
 - File Excel **không có** ngày làm hay kết quả thật. Vì vậy ngày giao, hạn và chuyện đúng hạn hay trễ đều được **sinh ngẫu nhiên**. Kết quả cố định: chạy lại ra y hệt.
@@ -256,9 +270,17 @@ Mỗi lần đổi trạng thái hay đổi hạn đều được lưu lại: ai
 
 Sau khi chuyên viên đã nhận việc, lãnh đạo không sửa hạn trực tiếp được nữa, mà phải qua yêu cầu gia hạn để lý do được lưu lại.
 
+## Nhiều cơ quan, đơn vị
+
+App tên **Quản lý công việc**, dùng chung cho nhiều cơ quan, đơn vị. Mỗi tài khoản (trừ quản trị hệ thống) thuộc một đơn vị; công việc, văn bản, danh mục, đánh giá tách riêng theo đơn vị. Quản trị hệ thống thêm, sửa đơn vị ở trang **Quản lý tài khoản**, và chọn đơn vị đang hỗ trợ ở thanh đầu trang.
+
+- **Công chức** (ví dụ Phòng Văn hóa - Xã hội): đánh giá theo NĐ 335, chấm theo quý bằng công thức (mục dưới).
+- **Viên chức** (ví dụ Trung tâm Dịch vụ tổng hợp): đánh giá theo Quy chế của đơn vị sự nghiệp (NĐ 233), phiếu năm Phụ lục II, III và phiếu tập thể Phụ lục I. Tiêu chí đo được từ dữ liệu công việc tự tính (viên chức 51/70, quản lý 40/70 điểm kết quả), còn lại tự chấm và cấp có thẩm quyền chấm lại. Người chưa có công việc nào trong năm trên ứng dụng thì không tự tính: mọi tiêu chí lấy điểm tự chấm như phiếu giấy. Mã nguồn: `backend/src/services/vienchuc.js`, `vcCriteria.js`.
+- Dữ liệu cũ chưa gắn đơn vị được tính là của đơn vị đầu tiên. `npm run migrate:units` gắn đơn vị cho dữ liệu cũ và đổi chỉ mục duy nhất của kỳ đã chốt, đánh giá tập thể sang (đơn vị, kỳ/năm) – cần chạy trước khi hai đơn vị cùng lập phiếu tập thể một năm.
+
 ## Cách tính điểm (phiên bản 5 – theo NĐ 335, QĐ 2935 và Hướng dẫn của UBND xã Lộc Quang)
 
-Công thức nằm ở `backend/src/services/kpi.js` (kết quả nhiệm vụ) và `backend/src/services/criteria.js` (tiêu chí chung), có kiểm thử trong `backend/tests/kpi.test.js` và `backend/tests/evaluation.test.js`. Tài liệu gốc trong `KPI-vh-xh/Tài liệu/`.
+Công thức nằm ở `backend/src/services/kpi.js` (kết quả nhiệm vụ) và `backend/src/services/criteria.js` (tiêu chí chung), có kiểm thử trong `backend/tests/kpi.test.js` và `backend/tests/evaluation.test.js`. Tài liệu gốc trong thư mục `Tài liệu/` cạnh thư mục `quanly-cv` (`1. Phòng Văn hóa - Xã hội (công chức)`, `2. Trung tâm Dịch vụ tổng hợp (viên chức)`, `3. Cán bộ, lãnh đạo`, `0. Dùng chung`).
 
 1. **Tổng điểm (100)** = tiêu chí chung (tối đa 30, Phụ lục I) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung bình các quý (bỏ quý "không đánh giá").
 2. **Tiêu chí chung:** 3 nhóm × 10 điểm; chấm từ tối đa, chỉ trừ theo bảng mức trừ khi có minh chứng. Công chức tự chấm (cột tham khảo trong Mẫu 01); điểm chính thức = tối đa − mức trừ.

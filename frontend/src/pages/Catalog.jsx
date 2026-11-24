@@ -98,7 +98,7 @@ const FREQUENCY_SUGGESTIONS = ['1 lần/năm', '2 lần/năm', '4 lần/năm', '
 /** Form thêm/sửa một mục danh mục (trưởng phòng). */
 function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
   const isNew = !initial?.id;
-  const users = useApi(() => api.get('/users'), []);
+  const users = useApi(() => api.get('/users?scope=unit'), []);
   const [form, setForm] = useState({
     section: initial?.section ?? '',
     task: initial?.task ?? '',

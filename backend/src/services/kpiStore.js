@@ -1,6 +1,12 @@
 import { KPI_EXCLUDED_STATUSES, ratingOf, RATING_LABELS, ROLES, STATUS } from '../constants.js';
 import { Assessment, KpiSnapshot, Setting, Task, User, YearRating } from '../models/index.js';
 import { conflict, badRequest } from '../utils.js';
+import { loadUnits, unitFilter } from './units.js';
+
+/** Đơn vị dùng khi không truyền (job, script cũ): đơn vị mặc định. */
+async function unitOrDefault(unitId) {
+  return unitId ?? (await loadUnits()).defaultId;
+}
 import {
   computeKpi,
   DEFAULT_GROUP_POINTS,
@@ -38,20 +44,22 @@ export async function setExcellentPercent(percent, user) {
 }
 
 /** Người được đánh giá: mọi tài khoản đang hoạt động trừ quản trị hệ thống. */
-export function evaluatedUsers() {
-  return User.find({ active: true, role: { $in: [ROLES.CHUYEN_VIEN, ROLES.LANH_DAO] } })
+export function evaluatedUsers(unitId) {
+  return User.find({ active: true, role: { $in: [ROLES.CHUYEN_VIEN, ROLES.LANH_DAO] }, ...unitFilter(unitId) })
     .select('name role position staffType scopeMembers')
     .lean();
 }
 
 /** Kỳ quý chứa thời điểm này đã chốt chưa (để khoá phiếu đánh giá). */
-export async function assertQuarterOpen(periodKey) {
-  if (await KpiSnapshot.exists({ periodKey })) throw conflict(`Quý ${periodKey.slice(6)}/${periodKey.slice(0, 4)} đã chốt, không sửa phiếu đánh giá được nữa. Mở lại kỳ nếu cần sửa.`);
+export async function assertQuarterOpen(periodKey, unitId) {
+  if (await KpiSnapshot.exists({ periodKey, ...unitFilter(await unitOrDefault(unitId)) })) throw conflict(`Quý ${periodKey.slice(6)}/${periodKey.slice(0, 4)} đã chốt, không sửa phiếu đánh giá được nữa. Mở lại kỳ nếu cần sửa.`);
 }
 
 /** Tính trực tiếp từ dữ liệu công việc và phiếu đánh giá của kỳ. */
-export async function computeLiveKpi(period, now = new Date()) {
+export async function computeLiveKpi(period, now = new Date(), unitId = null) {
+  const unit = await unitOrDefault(unitId);
   const tasks = await Task.find({
+    ...unitFilter(unit),
     assignee: { $ne: null },
     deadline: { $gte: period.start, $lt: period.end },
     $or: [{ status: { $nin: KPI_EXCLUDED_STATUSES } }, { status: STATUS.HUY, transferredTo: { $ne: null } }],
@@ -62,21 +70,22 @@ export async function computeLiveKpi(period, now = new Date()) {
     .populate('assignee', 'name role position staffType scopeMembers')
     .lean();
 
-  const users = await evaluatedUsers();
+  const users = await evaluatedUsers(unit);
   const qKey = quarterKeyOf(period.type, period.key);
   const assessments = new Map();
   if (qKey) {
-    for (const a of await Assessment.find({ periodKey: qKey }).lean()) assessments.set(String(a.user), a);
+    for (const a of await Assessment.find({ periodKey: qKey, user: { $in: users.map((u) => u._id) } }).lean()) assessments.set(String(a.user), a);
   }
   const groupPoints = await getGroupPoints();
   return computeKpi({ tasks, users, assessments, groupPoints, now });
 }
 
 /** Lấy số liệu của kỳ: đã chốt thì đọc bản chụp, chưa chốt thì tính trực tiếp. Kỳ năm kèm thêm điểm trung bình các quý. */
-export async function getKpi(periodType, value, now = new Date()) {
+export async function getKpi(periodType, value, now = new Date(), unitId = null) {
+  const unit = await unitOrDefault(unitId);
   const period = periodRange(periodType, value);
   let result;
-  const snap = await KpiSnapshot.findOne({ periodKey: period.key }).populate('closedBy', 'name').lean();
+  const snap = await KpiSnapshot.findOne({ periodKey: period.key, ...unitFilter(unit) }).populate('closedBy', 'name').lean();
   if (snap) {
     result = {
       period,
@@ -90,14 +99,14 @@ export async function getKpi(periodType, value, now = new Date()) {
       details: snap.details,
     };
   } else {
-    result = { period, closed: false, generatedAt: now, ...(await computeLiveKpi(period, now)) };
+    result = { period, closed: false, generatedAt: now, ...(await computeLiveKpi(period, now, unit)) };
   }
-  if (periodType === 'year') await attachYear(result, Number(value), now);
+  if (periodType === 'year') await attachYear(result, Number(value), now, unit);
   return result;
 }
 
 /** Kỳ năm: điểm của từng quý (bản chốt nếu có), điểm trung bình năm, mức tương ứng. */
-async function attachYear(result, year, now) {
+async function attachYear(result, year, now, unit) {
   const quarters = [];
   for (let q = 1; q <= 4; q++) {
     const qp = periodRange('quarter', `${year}-Q${q}`);
@@ -105,7 +114,7 @@ async function attachYear(result, year, now) {
       quarters.push({ key: qp.key, label: `Quý ${q}`, future: true, rows: [] });
       continue;
     }
-    const k = await getKpi('quarter', qp.key, now);
+    const k = await getKpi('quarter', qp.key, now, unit);
     quarters.push({ key: qp.key, label: `Quý ${q}`, closed: k.closed, rows: k.rows });
   }
   result.quarters = quarters.map(({ key, label, closed, future }) => ({ key, label, closed: Boolean(closed), future: Boolean(future) }));
@@ -131,13 +140,15 @@ async function attachYear(result, year, now) {
   }
 }
 
-export async function closePeriod(periodType, value, { user = null, auto = false, now = new Date() } = {}) {
+export async function closePeriod(periodType, value, { user = null, auto = false, now = new Date(), unit: unitId = null } = {}) {
+  const unit = await unitOrDefault(unitId);
   const period = periodRange(periodType, value);
   if (period.end > now) throw badRequest(`${period.label} chưa kết thúc nên chưa thể chốt.`);
-  if (await KpiSnapshot.exists({ periodKey: period.key })) throw conflict(`${period.label} đã được chốt.`);
-  const live = await computeLiveKpi(period, now);
+  if (await KpiSnapshot.exists({ periodKey: period.key, ...unitFilter(unit) })) throw conflict(`${period.label} đã được chốt.`);
+  const live = await computeLiveKpi(period, now, unit);
   try {
     return await KpiSnapshot.create({
+      unit,
       periodType,
       periodKey: period.key,
       start: period.start,
@@ -159,10 +170,10 @@ export async function closePeriod(periodType, value, { user = null, auto = false
  * Xếp loại chất lượng năm: điểm trung bình các quý, mức theo điểm, tỷ lệ "Hoàn thành xuất sắc" tối đa theo từng nhóm
  * (lãnh đạo; công chức; hợp đồng) và mức đề xuất sau khi áp tỷ lệ. Mức chính thức do lãnh đạo quyết định (YearRating).
  */
-export async function getYearRatings(year, now = new Date()) {
-  const kpi = await getKpi('year', String(year), now);
+export async function getYearRatings(year, now = new Date(), unitId = null) {
+  const kpi = await getKpi('year', String(year), now, unitId);
   const percent = await getExcellentPercent();
-  const saved = new Map((await YearRating.find({ year }).populate('decidedBy', 'name').lean()).map((y) => [String(y.user), y]));
+  const saved = new Map((await YearRating.find({ year, user: { $in: kpi.rows.map((r) => r.userId) } }).populate('decidedBy', 'name').lean()).map((y) => [String(y.user), y]));
   const groups = {};
   const rows = kpi.rows.map((r) => {
     const y = saved.get(r.userId);

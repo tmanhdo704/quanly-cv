@@ -16,6 +16,7 @@ import { Task } from '../src/models/Task.js';
 import { User } from '../src/models/User.js';
 import { foldVietnamese } from '../src/services/catalog.js';
 import { VN_OFFSET_MS } from '../src/utils.js';
+import { loadUnits, unitFilter } from '../src/services/units.js';
 
 const TAG = 'mo-phong';
 const SEED = 20261117;
@@ -126,14 +127,17 @@ if (removeOnly) {
   process.exit(0);
 }
 
-const leader = await User.findOne({ role: ROLES.LANH_DAO, active: true }).sort({ createdAt: 1 });
+// Mô phỏng cho Phòng Văn hóa - Xã hội (đơn vị "vhxh", hoặc đơn vị mặc định).
+const { units, defaultId } = await loadUnits();
+const unitId = units.find((u) => u.code === 'vhxh')?._id ?? defaultId;
+const leader = await User.findOne({ role: ROLES.LANH_DAO, active: true, ...unitFilter(unitId) }).sort({ createdAt: 1 });
 if (!leader) throw new Error('Cần ít nhất một tài khoản lãnh đạo đang hoạt động để làm người giao việc.');
-const staff = await User.find({ active: true, role: ROLES.CHUYEN_VIEN }).lean();
+const staff = await User.find({ active: true, role: ROLES.CHUYEN_VIEN, ...unitFilter(unitId) }).lean();
 const byName = new Map(staff.map((u) => [foldVietnamese(u.name), u]));
 // Mỗi người một "độ tin cậy" riêng để KPI giữa các người khác nhau, như thực tế.
 const reliability = new Map(staff.map((u) => [String(u._id), between(0.5, 1.5)]));
 
-const items = await CatalogItem.find().sort({ order: 1, 'source.row': 1 }).lean();
+const items = await CatalogItem.find(unitFilter(unitId)).sort({ order: 1, 'source.row': 1 }).lean();
 if (!items.length) throw new Error('Chưa có danh mục. Chạy npm run import:phu-luc-3 trước.');
 
 const tasks = [];
@@ -177,6 +181,7 @@ for (const item of items) {
     const t = {
       _id: id,
       seedTag: TAG,
+      unit: unitId,
       title: `${item.detail || item.output || item.task}${suffix}`.slice(0, 300),
       description: [
         item.output && `Sản phẩm đầu ra: ${item.output}`,

@@ -38,7 +38,7 @@ export default function Tasks() {
   // Lãnh đạo xem việc của người khác thì cần cột "Người thực hiện"; xem việc của mình thì không.
   const showAssignee = isLeader && view.params.scope !== 'assigned';
 
-  const users = useApi(() => (isLeader ? api.get('/users') : Promise.resolve({ items: [] })), [isLeader]);
+  const users = useApi(() => (isLeader ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [isLeader]);
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(

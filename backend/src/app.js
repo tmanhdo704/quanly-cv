@@ -18,7 +18,7 @@ import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
 import { extensionsRouter, submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
-import usersRouter from './routes/users.js';
+import usersRouter, { unitsRouter } from './routes/users.js';
 
 export function createApp() {
   const app = express();
@@ -37,6 +37,7 @@ export function createApp() {
   api.use(requireAuth, requirePasswordChanged);
   // Quản trị hệ thống (admin dùng được) và tra cứu chung.
   api.use('/users', usersRouter);
+  api.use('/units', unitsRouter);
   api.use('/permissions', permissionsRouter);
   api.use('/catalog', catalogRouter);
   api.use('/positions', positionsRouter);

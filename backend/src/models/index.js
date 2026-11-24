@@ -7,6 +7,21 @@ export { Task } from './Task.js';
 const { Schema } = mongoose;
 const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model });
 
+// Cơ quan, đơn vị: mỗi tài khoản (trừ quản trị hệ thống) thuộc một đơn vị; dữ liệu công việc, danh mục, đánh giá tách theo đơn vị.
+// kind: cong_chuc (đánh giá theo NĐ 335 – công thức theo quý) hoặc vien_chuc (NĐ 233 – phiếu năm theo Quy chế của đơn vị).
+const unitSchema = new Schema(
+  {
+    code: { type: String, required: true, unique: true, trim: true, lowercase: true, match: /^[a-z0-9_-]{2,30}$/ },
+    name: { type: String, required: true, trim: true, maxlength: 200 }, // Phòng Văn hóa - Xã hội
+    agency: { type: String, trim: true, maxlength: 200, default: 'UBND xã Lộc Quang' }, // cơ quan cấp trên (dòng đầu biểu mẫu)
+    kind: { type: String, enum: ['cong_chuc', 'vien_chuc'], required: true },
+    active: { type: Boolean, default: true },
+    order: { type: Number, default: 0 },
+  },
+  { timestamps: true },
+);
+export const Unit = mongoose.model('Unit', unitSchema);
+
 const submissionSchema = new Schema(
   {
     task: { ...ref('Task'), required: true, index: true },
@@ -45,6 +60,7 @@ const extensionSchema = new Schema(
     oldDeadline: { type: Date, required: true },
     newDeadline: { type: Date, required: true },
     status: { type: String, enum: Object.values(EXTENSION_STATUS), default: EXTENSION_STATUS.CHO_DUYET, index: true },
+    unit: { ...ref('Unit'), index: true },
     decidedBy: ref('User'),
     decidedAt: Date,
     note: { type: String, maxlength: 5000 },
@@ -89,6 +105,7 @@ const documentSchema = new Schema(
     deadline: Date, // Hạn xử lý chung
     files: [ref('StoredFile')],
     createdBy: { ...ref('User'), required: true },
+    unit: { ...ref('Unit'), index: true },
   },
   { timestamps: true },
 );
@@ -115,7 +132,8 @@ export const Notification = mongoose.model('Notification', notificationSchema);
 const kpiSnapshotSchema = new Schema(
   {
     periodType: { type: String, enum: ['month', 'quarter', 'year'], required: true },
-    periodKey: { type: String, required: true, unique: true },
+    periodKey: { type: String, required: true },
+    unit: ref('Unit'),
     start: { type: Date, required: true },
     end: { type: Date, required: true },
     weights: { type: Schema.Types.Mixed },
@@ -127,6 +145,7 @@ const kpiSnapshotSchema = new Schema(
   },
   { timestamps: true },
 );
+kpiSnapshotSchema.index({ unit: 1, periodKey: 1 }, { unique: true });
 export const KpiSnapshot = mongoose.model('KpiSnapshot', kpiSnapshotSchema);
 
 // Danh mục sản phẩm/công việc nhập từ file Excel của đơn vị (sheet "2.Lập danh mục SP-CV").
@@ -156,6 +175,7 @@ const catalogItemSchema = new Schema(
     },
     // Thứ tự hiển thị: mục từ file giữ thứ tự dòng Excel; mục thêm mới xếp cuối lĩnh vực.
     order: { type: Number, default: 0 },
+    unit: { ...ref('Unit'), index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
@@ -281,14 +301,48 @@ export const YearRating = mongoose.model('YearRating', yearRatingSchema);
 // ───────────── Tự đánh giá, chấm điểm của tập thể phòng (theo QĐ 73/2026/QĐ-UBND của UBND thành phố) ─────────────
 const orgAssessmentSchema = new Schema(
   {
-    year: { type: Number, required: true, unique: true },
+    year: { type: Number, required: true },
+    unit: ref('Unit'),
     unitName: { type: String, default: 'Phòng Văn hóa - Xã hội' },
     // { '1.1': { score: 2, evidence: '…' }, … } chỉ ghi các tiêu chí lá.
     items: { type: Schema.Types.Mixed, default: {} },
     report: { type: String, maxlength: 20000, default: '' }, // phần giải thích trong báo cáo tự đánh giá
     proposedRating: { type: String, enum: ['htxs', 'htt', 'ht', 'kht', null], default: null },
+    // Đơn vị viên chức (Phụ lục I Quy chế): điều kiện xếp loại theo Điều 6, có/không nhiệm vụ đột xuất, mức được công nhận.
+    conditions: { type: Schema.Types.Mixed, default: undefined },
+    noUrgent: { type: Boolean, default: false },
+    recognizedRating: { type: String, enum: ['htxs', 'htt', 'ht', 'kht', null], default: null },
     updatedBy: ref('User'),
   },
   { timestamps: true },
 );
+orgAssessmentSchema.index({ unit: 1, year: 1 }, { unique: true });
 export const OrgAssessment = mongoose.model('OrgAssessment', orgAssessmentSchema);
+
+// ───────────── Viên chức: phiếu đánh giá, xếp loại năm (Phụ lục II, III Quy chế của đơn vị sự nghiệp) ─────────────
+// items: { 'I.1.a': { self, official, note }, … }. Tiêu chí tự tính từ dữ liệu công việc không lưu điểm (tính lại khi xem),
+// trừ khi cấp có thẩm quyền chấm khác (official).
+const vcEvaluationSchema = new Schema(
+  {
+    unit: { ...ref('Unit'), required: true },
+    user: { ...ref('User'), required: true },
+    year: { type: Number, required: true },
+    items: { type: Schema.Types.Mixed, default: {} },
+    strengths: { type: String, maxlength: 5000 },
+    weaknesses: { type: String, maxlength: 5000 },
+    comment: { type: String, maxlength: 5000 }, // nhận xét của cấp có thẩm quyền
+    months: { type: Number, min: 0, max: 12, default: 12 }, // số tháng công tác trong năm (dưới 6: không xếp loại)
+    discipline: { type: Boolean, default: false }, // thuộc điểm b, c khoản 4 Điều 11 (suy thoái, kỷ luật…)
+    selfRating: { type: String, enum: ['htxs', 'htt', 'ht', 'kht', null], default: null },
+    finalRating: { type: String, enum: ['htxs', 'htt', 'ht', 'kht', null], default: null },
+    reason: { type: String, maxlength: 2000 },
+    proposal: { type: String, maxlength: 2000 },
+    decidedBy: ref('User'),
+    decidedAt: Date,
+    updatedBy: ref('User'),
+  },
+  { timestamps: true },
+);
+vcEvaluationSchema.index({ user: 1, year: 1 }, { unique: true });
+vcEvaluationSchema.index({ unit: 1, year: 1 });
+export const VcEvaluation = mongoose.model('VcEvaluation', vcEvaluationSchema);

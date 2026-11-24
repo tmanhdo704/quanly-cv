@@ -48,6 +48,8 @@ const taskSchema = new Schema(
     sourceFiles: [ref('StoredFile')],
     // Văn bản đến mà công việc này được chia ra (nếu có), giống "việc cha" trong OpenProject.
     document: { ...ref('Document'), index: true },
+    // Đơn vị của công việc (theo người giao). Dữ liệu cũ chưa có thì thuộc đơn vị mặc định.
+    unit: { ...ref('Unit'), index: true },
     // Bản sao thông tin mục danh mục lúc giao việc; nhập lại file Excel không làm đổi công việc đã giao.
     catalog: {
       type: new Schema(

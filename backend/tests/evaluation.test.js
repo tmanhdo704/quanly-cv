@@ -158,6 +158,18 @@ describe('Phiếu đánh giá quý: tự chấm, trừ điểm có minh chứng,
     assert.equal(leader.status, 200);
   });
 
+  it('xem trước phiếu trước khi xuất: cùng nội dung với file Excel, vẫn kiểm tra quyền', async () => {
+    const p = await ld.get(`/api/kpi/users/${u.ld.id}/export?period=quarter&value=${Q}&preview=1`);
+    assert.equal(p.status, 200);
+    assert.match(p.body.fileName, /\.xlsx$/);
+    const names = p.body.sheets.map((s) => s.name);
+    assert.ok(names.length >= 3, names.join(', '));
+    const text = p.body.sheets.flatMap((s) => s.rows.flatMap((r) => r.c.map((c) => c.t))).join(' ');
+    assert.match(text, /PHIẾU THEO DÕI, ĐÁNH GIÁ CÔNG CHỨC/i);
+    assert.ok(p.body.sheets.every((s) => Array.isArray(s.merges) && s.cols.length > 0));
+    assert.equal((await an.get(`/api/kpi/export?period=quarter&value=${Q}&preview=1`)).status, 403);
+  });
+
   it('chốt quý thì khoá phiếu đánh giá', async () => {
     assert.equal((await ld.post('/api/kpi/snapshots').send({ period: 'quarter', value: Q })).status, 201);
     assert.equal((await an.put(`/api/kpi/assessments/${u.an.id}/${Q}/self`).send({ scores: { '1.1': 4 } })).status, 409);

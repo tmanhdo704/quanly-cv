@@ -16,6 +16,7 @@ import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { CatalogItem } from '../src/models/index.js';
 import { buildSearchText, foldVietnamese } from '../src/services/catalog.js';
+import { loadUnits, unitFilter } from '../src/services/units.js';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -73,13 +74,17 @@ function suggestPerformers(item, old) {
 }
 
 await connectDb(env.mongoUri);
-const existing = await CatalogItem.countDocuments();
+// Danh mục Phụ lục III là của Phòng Văn hóa - Xã hội (đơn vị mã "vhxh", hoặc đơn vị mặc định).
+const { units, defaultId } = await loadUnits();
+const unitId = String(units.find((u) => u.code === 'vhxh')?._id ?? defaultId);
+const scope = unitFilter(unitId);
+const existing = await CatalogItem.countDocuments(scope);
 if (existing && !replace && !dryRun) {
   console.error(`Database đã có ${existing} mục danh mục. Chạy với --replace để thay bằng Phụ lục III (danh mục cũ được sao lưu ra thư mục data/).`);
   await mongoose.disconnect();
   process.exit(1);
 }
-const old = existing ? await CatalogItem.find().lean() : [];
+const old = existing ? await CatalogItem.find(scope).lean() : [];
 
 const matched = { item: 0, section: 0, none: 0 };
 const docs = items.map((it) => {
@@ -99,6 +104,7 @@ const docs = items.map((it) => {
     performer: performerNames.join(', '),
     frequency: m.frequency ?? '',
     order: it.order,
+    unit: unitId,
     source: { file: 'Phụ lục III – QĐ phê duyệt tiêu chí đánh giá công chức xã Lộc Quang', row: it.order, stt: it.ref2935 ? `QĐ 2935: ${it.ref2935}` : '' },
   };
   doc.searchText = buildSearchText(doc);
@@ -118,7 +124,7 @@ if (dryRun) {
     const file = path.join(dir, `danh-muc-cu-${new Date().toISOString().slice(0, 10)}.json`);
     fs.writeFileSync(file, JSON.stringify(old, null, 1));
     console.log(`Đã sao lưu ${old.length} mục cũ ra ${file}`);
-    await CatalogItem.deleteMany({});
+    await CatalogItem.deleteMany(scope);
   }
   await CatalogItem.insertMany(docs);
   console.log(`Đã nạp ${docs.length} mục.`);

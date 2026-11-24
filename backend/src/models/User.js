@@ -19,6 +19,8 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLE_VALUES, required: true },
     position: { type: String, trim: true, maxlength: 200 },
+    // Cơ quan, đơn vị. Quản trị hệ thống không thuộc đơn vị nào (chọn đơn vị để hỗ trợ ở thanh đầu trang).
+    unit: { type: Schema.Types.ObjectId, ref: 'Unit', index: true },
     // Công chức hay hợp đồng NĐ 173/người lao động: cách tính điểm kết quả công việc khác nhau.
     staffType: { type: String, enum: STAFF_TYPES, default: 'cong_chuc' },
     active: { type: Boolean, default: true },

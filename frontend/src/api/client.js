@@ -9,8 +9,19 @@ export class ApiError extends Error {
 const WAKE_STATUSES = new Set([0, 502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Quản trị hệ thống chọn đơn vị đang hỗ trợ: gửi kèm mọi yêu cầu (tài khoản thường máy chủ bỏ qua).
+export const UNIT_KEY = 'qlcv.unit';
+export const selectedUnit = () => {
+  try {
+    return localStorage.getItem(UNIT_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+
 async function once(method, url, body) {
   const opts = { method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+  if (selectedUnit()) opts.headers['x-unit'] = selectedUnit();
   if (body !== undefined) {
     if (body instanceof FormData) {
       opts.body = body;

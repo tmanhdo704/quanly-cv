@@ -2,6 +2,7 @@ import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, TERMINAL_STATUS
 import { Setting } from '../models/index.js';
 import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
+import { inUnit, unitFilter, unitIdOf } from './units.js';
 
 /**
  * Phân quyền theo nhóm do admin cấu hình:
@@ -52,11 +53,13 @@ export const isLeader = (user) => can(user, 'phe_duyet');
 export function canAssignTo(user, assignee) {
   if (!can(user, 'giao_viec') || !assignee || !assignee.active) return false;
   if (sameId(user._id, assignee._id)) return false; // tự ghi nhận việc của mình đi theo quyền "tu_ghi_nhan"
-  return assignee.role !== ROLES.ADMIN;
+  if (assignee.role === ROLES.ADMIN) return false;
+  return inUnit(assignee, unitIdOf(user)); // chỉ giao trong cùng đơn vị
 }
 
 export function canViewTask(user, task) {
   if (isAdmin(user)) return true;
+  if (!inUnit(task, unitIdOf(user))) return false;
   if (sameId(task.assignee, user._id) || sameId(task.createdBy, user._id)) return true;
   return can(user, 'xem_toan_phong');
 }
@@ -69,9 +72,9 @@ export function canManageTask(user, task) {
 
 /** Bộ lọc MongoDB tương ứng với canViewTask. */
 export function taskVisibilityFilter(user) {
-  if (isAdmin(user)) return {};
-  if (can(user, 'xem_toan_phong')) return {};
-  return { $or: [{ assignee: user._id }, { createdBy: user._id }] };
+  const unit = unitFilter(unitIdOf(user));
+  if (isAdmin(user) || can(user, 'xem_toan_phong')) return unit;
+  return { ...unit, $or: [{ assignee: user._id }, { createdBy: user._id }] };
 }
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
@@ -99,10 +102,10 @@ export function taskPermissions(user, task, { hasPendingExtension = false } = {}
   };
 }
 
-/** Những người (đang hoạt động) thuộc nhóm có quyền `key`: để gửi thông báo cần xử lý. */
-export async function usersWithPerm(key) {
+/** Những người (đang hoạt động) thuộc nhóm có quyền `key`, trong đơn vị `unitId` (nếu có): để gửi thông báo cần xử lý. */
+export async function usersWithPerm(key, unitId = null) {
   const matrix = await getPermissionMatrix();
   const roles = PERMISSION_GROUPS.filter((g) => matrix[g][key]);
   if (!roles.length) return [];
-  return User.find({ role: { $in: roles }, active: true }).select('_id name');
+  return User.find({ role: { $in: roles }, active: true, ...(unitId ? unitFilter(unitId) : {}) }).select('_id name');
 }

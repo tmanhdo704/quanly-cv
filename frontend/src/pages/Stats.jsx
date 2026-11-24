@@ -5,6 +5,7 @@ import { IconAlert, IconChart, IconDone, IconTasks } from '../components/icons.j
 import { ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { formatDateTime, num } from '../labels.js';
 import { Stat } from './Dashboard.jsx';
+import { useAuth } from '../auth.jsx';
 
 const nowVN = () => new Date(Date.now() + 7 * 3600000);
 const thisYear = () => nowVN().getUTCFullYear();
@@ -39,6 +40,9 @@ export default function Stats() {
   const quarter = Number(params.get('q')) || thisQuarter();
   const value = period === 'quarter' ? `${year}-Q${quarter}` : String(year);
   const stats = useApi(() => api.get(`/stats${qs({ period, value })}`), [period, value]);
+  const { user } = useAuth();
+  // Đơn vị viên chức xếp loại theo phiếu năm: không hiện điểm theo công thức công chức.
+  const vc = user?.unit?.kind === 'vien_chuc';
   const set = (patch) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) next.set(k, v);
@@ -110,7 +114,7 @@ export default function Stats() {
               tone={d.summary.overdue ? 'tone-danger' : ''}
               to={d.summary.overdue ? '/viec?tab=qua-han' : undefined}
             />
-            <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100 (tiêu chí chung + kết quả)" />
+            {!vc && <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100 (tiêu chí chung + kết quả)" />}
           </div>
 
           <div className="chart-grid">
@@ -192,6 +196,7 @@ export default function Stats() {
               />
             </ChartCard>
 
+            {!vc && (
             <ChartCard
               title="Điểm theo người"
               subtitle="Thang 100 = tiêu chí chung (30) + kết quả thực hiện nhiệm vụ (70). Theo năm là trung bình các quý. Bấm tên để xem chi tiết."
@@ -217,6 +222,7 @@ export default function Stats() {
                 renderLabel={(it) => <Link to={kpiLink(it.key)}>{it.label}</Link>}
               />
             </ChartCard>
+            )}
 
             <ChartCard
               className="span-2"

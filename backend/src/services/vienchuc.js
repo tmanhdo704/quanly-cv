@@ -1,0 +1,294 @@
+import { KPI_EXCLUDED_STATUSES, ratingOf, RATINGS, ROLES, STATUS } from '../constants.js';
+import { OrgAssessment, VcEvaluation } from '../models/index.js';
+import { Task } from '../models/Task.js';
+import { User } from '../models/User.js';
+import { classifyTask, excellentQuota, OUTCOME, periodRange, qualityFactor } from './kpi.js';
+import { groupsOf, leaves, VC_LEADER_CRITERIA, VC_ORG_CRITERIA, VC_STAFF_CRITERIA } from './vcCriteria.js';
+import { unitFilter } from './units.js';
+
+/**
+ * Đánh giá, xếp loại viên chức theo năm (Quy chế của đơn vị sự nghiệp, NĐ 233/2026/NĐ-CP).
+ * Phần tiêu chí đo được từ dữ liệu công việc trong năm được TỰ TÍNH (viên chức không quản lý: 51/70 điểm kết quả;
+ * quản lý: 40/70); các tiêu chí còn lại tự chấm, cấp có thẩm quyền chấm lại. Điểm dùng để xếp loại = điểm cấp có
+ * thẩm quyền chấm (nếu có), nếu không thì điểm tự tính / tự chấm.
+ *
+ * Tỷ lệ tính theo SỐ LƯỢNG sản phẩm (đơn vị sự nghiệp không có danh mục quy đổi): điểm = tỷ lệ × điểm tối đa.
+ * Không phát sinh nhiệm vụ đột xuất / phối hợp thì được điểm tối đa của tiêu chí đó.
+ */
+
+const round2 = (n) => Math.round(n * 100) / 100;
+const isDeputy = (u) => /ph[oó]/i.test(u.position ?? '');
+export const vcGroupOf = (u) => (u.role === ROLES.LANH_DAO ? 'lanh_dao' : u.staffType === 'hop_dong' ? 'hop_dong' : 'vien_chuc');
+export const VC_GROUP_LABELS = {
+  lanh_dao: 'Viên chức quản lý',
+  vien_chuc: 'Viên chức không giữ chức vụ quản lý',
+  hop_dong: 'Người làm việc theo hợp đồng lao động',
+};
+export const criteriaFor = (user) => (user.role === ROLES.LANH_DAO ? VC_LEADER_CRITERIA : VC_STAFF_CRITERIA);
+
+/** Công việc của đơn vị có hạn trong năm, đã đến hạn hoặc đã xong (cùng quy tắc với kỳ đánh giá công chức). */
+export async function yearTasks(unitId, year, now = new Date()) {
+  const { start, end } = periodRange('year', String(year));
+  const tasks = await Task.find({
+    ...unitFilter(unitId),
+    assignee: { $ne: null },
+    deadline: { $gte: start, $lt: end },
+    $or: [{ status: { $nin: KPI_EXCLUDED_STATUSES } }, { status: STATUS.HUY, transferredTo: { $ne: null } }],
+  })
+    .select('assignee status deadline completedAt quantity quantityDone role unplanned majorReturns returnCount objectiveDelay transferredTo')
+    .lean();
+  return tasks.filter((t) => classifyTask(t, now) !== OUTCOME.CHUA_DEN_HAN);
+}
+
+/** Số liệu của một tập công việc: tổng số lượng giao, hoàn thành, đúng hạn theo từng loại. */
+export function taskStats(tasks) {
+  const z = () => ({ qty: 0, done: 0, onTime: 0, n: 0 });
+  const s = { planned: z(), urgent: z(), coord: z(), delivered: { qty: 0, done: 0, quality: 0, noRework: 0, n: 0 } };
+  for (const t of tasks) {
+    const qty = t.quantity ?? 1;
+    const done = t.status === STATUS.HOAN_THANH && t.completedAt;
+    const doneQty = done ? (t.quantityDone ?? qty) : 0;
+    const onTime = done && (new Date(t.completedAt) <= new Date(t.deadline) || Boolean(t.objectiveDelay));
+    const bucket = t.role === 'phoi_hop' ? s.coord : t.unplanned ? s.urgent : s.planned;
+    bucket.qty += qty;
+    bucket.done += doneQty;
+    bucket.onTime += onTime ? doneQty : 0;
+    bucket.n++;
+    if (done) {
+      const d = s.delivered;
+      d.qty += qty;
+      d.done += doneQty;
+      d.quality += doneQty * qualityFactor(t.majorReturns ?? 0);
+      d.noRework += doneQty * Math.max(0, 1 - 0.25 * (t.returnCount ?? 0));
+      d.n++;
+    }
+  }
+  return s;
+}
+
+const ratio = (a, b) => (b > 0 ? Math.min(1, a / b) : null);
+const pct = (r) => (r == null ? '—' : `${round2(r * 100)}%`);
+
+/**
+ * Giá trị tự tính cho từng mã công thức. none: không phát sinh (được điểm tối đa); null: chưa có dữ liệu (chấm tay).
+ * @returns { [key]: { ratio, none, basis } }
+ */
+export function autoRatios(own, unit = null) {
+  const out = {};
+  const put = (key, r, basis, noneIfEmpty = false) => {
+    if (r == null && noneIfEmpty) out[key] = { ratio: 1, none: true, basis: `${basis}: không phát sinh` };
+    else out[key] = { ratio: r, none: false, basis: r == null ? `${basis}: chưa có dữ liệu` : `${basis}: ${pct(r)}` };
+  };
+  const p = own.planned;
+  const u = own.urgent;
+  const c = own.coord;
+  const d = own.delivered;
+  const putUnit = () => {
+    if (!unit) return;
+    put('unitDone', ratio(unit.planned.done + unit.urgent.done, unit.planned.qty + unit.urgent.qty), 'Nhiệm vụ của đơn vị hoàn thành');
+    put('unitQuality', unit.delivered.done > 0 ? unit.delivered.quality / unit.delivered.done : null, 'Chất lượng sản phẩm của đơn vị');
+    put('unitUrgentDone', ratio(unit.urgent.done, unit.urgent.qty), `Việc đột xuất của đơn vị hoàn thành ${unit.urgent.done}/${unit.urgent.qty}`, true);
+  };
+  // Chưa có công việc nào trong năm trên ứng dụng (đơn vị mới dùng, phiếu nhập từ file): không tự tính, các tiêu chí
+  // do người được đánh giá tự chấm như phiếu giấy, kể cả mục đột xuất/phối hợp (không mặc định điểm tối đa).
+  const hasOwn = p.n + u.n + c.n > 0;
+  const hasUnit = unit && unit.planned.n + unit.urgent.n + unit.coord.n > 0;
+  if (!hasOwn && !hasUnit) return out;
+  if (!hasOwn) {
+    putUnit();
+    return out;
+  }
+  put('plannedDone', ratio(p.done, p.qty), `Việc theo kế hoạch hoàn thành ${p.done}/${p.qty}`);
+  put('plannedOnTime', ratio(p.onTime, p.qty), `Việc theo kế hoạch đúng hạn ${p.onTime}/${p.qty}`);
+  put('urgentDone', ratio(u.done, u.qty), `Việc đột xuất hoàn thành ${u.done}/${u.qty}`, true);
+  put('urgentOnTime', ratio(u.onTime, u.qty), `Việc đột xuất đúng hạn ${u.onTime}/${u.qty}`, true);
+  put('coordDone', ratio(c.done, c.qty), `Phần việc phối hợp hoàn thành ${c.done}/${c.qty}`, true);
+  put('quantityDone', ratio(d.done, d.qty), `Sản phẩm đủ số lượng ${d.done}/${d.qty}`);
+  put('quality', d.done > 0 ? d.quality / d.done : null, 'Đạt yêu cầu nội dung (trừ 25% mỗi lần trả lại do sai sót lớn)');
+  put('noRework', d.done > 0 ? d.noRework / d.done : null, 'Không phải chỉnh sửa (trừ 25% mỗi lần trả lại)');
+  putUnit();
+  return out;
+}
+
+const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Bảng điểm một người: từng tiêu chí (tự tính / tự chấm / cấp có thẩm quyền), tổng, mức.
+ */
+export function scoreSheet(criteria, ev, auto) {
+  const items = ev?.items ?? {};
+  const rows = leaves(criteria).map((c) => {
+    const a = c.auto ? auto[c.auto] : null;
+    const autoScore = a && a.ratio != null ? round2(a.ratio * c.max) : null;
+    const self = autoScore ?? numOrNull(items[c.code]?.self);
+    const official = numOrNull(items[c.code]?.official);
+    const used = official ?? self;
+    return { code: c.code, max: c.max, auto: Boolean(c.auto), autoScore, basis: a?.basis ?? null, self, official, used, note: items[c.code]?.note ?? '' };
+  });
+  const by = Object.fromEntries(rows.map((r) => [r.code, r]));
+  const sum = (codes, k) => round2(codes.reduce((s, c) => s + (by[c][k] ?? 0), 0));
+  const groups = Object.fromEntries(groupsOf(criteria).map((g) => [g.code, { self: sum(g.codes, 'self'), used: sum(g.codes, 'used') }]));
+  const missing = rows.filter((r) => r.used == null).length;
+  return {
+    items: rows,
+    groups,
+    selfTotal: round2(rows.reduce((s, r) => s + (r.self ?? 0), 0)),
+    total: round2(rows.reduce((s, r) => s + (r.used ?? 0), 0)),
+    missing,
+    reviewed: rows.some((r) => r.official != null),
+  };
+}
+
+const RANK = { htxs: 4, htt: 3, ht: 2, kht: 1 };
+const capRating = (r, max) => (r && max && RANK[r] > RANK[max] ? max : r);
+
+/** Điều kiện xếp loại tập thể (Điều 6 Quy chế) và mức đề xuất. */
+export function orgRatingSuggestion(total, c = {}) {
+  const completion = numOrNull(c.completionRate);
+  const notes = [];
+  if (c.violation) return { rating: 'kht', notes: ['Có sai phạm công tác cán bộ, mất đoàn kết nội bộ…'] };
+  if (total < 50 || (completion != null && completion < 70)) return { rating: 'kht', notes: ['Dưới 50 điểm hoặc hoàn thành dưới 70% nhiệm vụ.'] };
+  const full = completion == null || completion >= 100;
+  const onTime = c.allOnTime !== false;
+  const exceed = numOrNull(c.exceedRate) ?? 0;
+  const late = numOrNull(c.lateRate) ?? 0;
+  if (total >= 90 && full && onTime && exceed >= 30 && !c.hasKhtStaff && c.fixedAll !== false) return { rating: 'htxs', notes };
+  if (total >= 90) notes.push('Đạt từ 90 điểm nhưng chưa đủ điều kiện Hoàn thành xuất sắc (100% nhiệm vụ đúng hạn, ≥ 30% vượt mức, không có viên chức không hoàn thành, đã khắc phục hết hạn chế).');
+  if (total >= 70 && full && onTime) return { rating: 'htt', notes };
+  if (total >= 70) notes.push('Đạt từ 70 điểm nhưng chưa hoàn thành 100% nhiệm vụ đúng thời hạn.');
+  if (full && late <= 20) return { rating: 'ht', notes };
+  notes.push('Chưa đủ điều kiện mức Hoàn thành nhiệm vụ (100% nhiệm vụ, chậm tiến độ không quá 20%): cấp có thẩm quyền xem xét.');
+  return { rating: 'ht', notes };
+}
+
+/** Tổng hợp phiếu tập thể (Phụ lục I): điểm tự chấm, điểm đánh giá, mức đề xuất theo điều kiện. */
+export function orgSheet(doc, hints = {}) {
+  const items = doc?.items ?? {};
+  const noUrgent = Boolean(doc?.noUrgent);
+  const maxOf = (c) => (noUrgent && c.code === 'II.1.a' ? 25 : noUrgent && c.code === 'II.1.b' ? 0 : c.max);
+  const rows = leaves(VC_ORG_CRITERIA).map((c) => {
+    const self = numOrNull(items[c.code]?.score);
+    const official = numOrNull(items[c.code]?.official);
+    return { code: c.code, max: maxOf(c), self, official, used: official ?? self, evidence: items[c.code]?.evidence ?? '' };
+  });
+  const by = Object.fromEntries(rows.map((r) => [r.code, r]));
+  const sum = (codes, k) => round2(codes.reduce((s, c) => s + Math.min(by[c].max, by[c][k] ?? 0), 0));
+  const groups = Object.fromEntries(groupsOf(VC_ORG_CRITERIA).map((g) => [g.code, { self: sum(g.codes, 'self'), used: sum(g.codes, 'used') }]));
+  const total = round2((groups.I?.used ?? 0) + (groups.II?.used ?? 0));
+  const conditions = { ...(doc?.conditions ?? {}), hasKhtStaff: hints.hasKhtStaff ?? doc?.conditions?.hasKhtStaff };
+  const suggestion = orgRatingSuggestion(total, conditions);
+  return { items: rows, groups, selfTotal: round2((groups.I?.self ?? 0) + (groups.II?.self ?? 0)), total, suggestion, conditions, noUrgent };
+}
+
+/**
+ * Bảng xếp loại năm của đơn vị viên chức: từng người (điểm, mức theo điểm, đề xuất sau tỷ lệ), tỷ lệ theo nhóm.
+ */
+export async function getVcYear(unitId, year, now = new Date()) {
+  const users = await User.find({ active: true, role: { $in: [ROLES.CHUYEN_VIEN, ROLES.LANH_DAO] }, ...unitFilter(unitId) })
+    .select('name role position staffType')
+    .lean();
+  const tasks = await yearTasks(unitId, year, now);
+  const evs = new Map(
+    (await VcEvaluation.find({ year, user: { $in: users.map((u) => u._id) } }).populate('decidedBy', 'name').lean()).map((e) => [String(e.user), e]),
+  );
+  const org = await OrgAssessment.findOne({ year, ...unitFilter(unitId) }).lean();
+  const unitStats = taskStats(tasks);
+
+  const rows = users.map((u) => {
+    const id = String(u._id);
+    const ev = evs.get(id) ?? null;
+    const own = taskStats(tasks.filter((t) => String(t.assignee) === id));
+    const auto = autoRatios(own, u.role === ROLES.LANH_DAO ? unitStats : null);
+    const sheet = scoreSheet(criteriaFor(u), ev, auto);
+    const months = ev?.months ?? 12;
+    const notRated = months < 6;
+    let byScore = sheet.missing ? null : ratingOf(sheet.total);
+    if (ev?.discipline && !notRated) byScore = 'kht';
+    return {
+      userId: id,
+      name: u.name,
+      position: u.position ?? '',
+      role: u.role,
+      group: vcGroupOf(u),
+      head: u.role === ROLES.LANH_DAO && !isDeputy(u),
+      tasks: own.planned.n + own.urgent.n + own.coord.n,
+      selfTotal: sheet.selfTotal,
+      total: sheet.total,
+      generalPoints: sheet.groups.I?.used ?? null,
+      resultPoints: sheet.groups.II?.used ?? null,
+      missing: sheet.missing,
+      reviewed: sheet.reviewed,
+      months,
+      notRated,
+      discipline: Boolean(ev?.discipline),
+      byScore: notRated ? null : byScore,
+      selfRating: ev?.selfRating ?? null,
+      finalRating: ev?.finalRating ?? null,
+      reason: ev?.reason ?? null,
+      proposal: ev?.proposal ?? null,
+      decidedBy: ev?.decidedBy?.name ?? null,
+      decidedAt: ev?.decidedAt ?? null,
+    };
+  });
+
+  // Tập thể: mức được công nhận (nếu có) hoặc đề xuất theo điểm và điều kiện.
+  const orgS = orgSheet(org, { hasKhtStaff: rows.some((r) => (r.finalRating ?? r.byScore) === 'kht') });
+  // Chưa lập phiếu tập thể thì chưa có mức (không áp giới hạn cho người đứng đầu).
+  const orgRating = org?.recognizedRating ?? org?.proposedRating ?? (org ? orgS.suggestion.rating : null);
+  const percent = org?.recognizedRating === 'htxs' ? 25 : 20;
+
+  const quotas = {};
+  for (const g of ['lanh_dao', 'vien_chuc', 'hop_dong']) {
+    const list = rows.filter((r) => r.group === g && !r.notRated);
+    if (!list.length) continue;
+    const eligible = list.filter((r) => r.byScore === 'htxs' || r.byScore === 'htt').length;
+    const max = excellentQuota(eligible, percent);
+    const cands = list.filter((r) => r.byScore === 'htxs').sort((a, b) => b.total - a.total);
+    cands.forEach((r, i) => {
+      r.suggested = i < max ? 'htxs' : 'htt';
+      if (i >= max) r.suggestNote = `Đạt ${r.total} điểm nhưng vượt tỷ lệ ${percent}% (tối đa ${max} người trong nhóm).`;
+    });
+    quotas[g] = { eligible, max, percent };
+  }
+  for (const r of rows) {
+    if (r.notRated) {
+      r.suggested = null;
+      r.suggestNote = 'Làm việc chưa đủ 06 tháng trong năm: không xếp loại.';
+      continue;
+    }
+    if (r.suggested === undefined) r.suggested = r.byScore;
+    if (r.discipline) r.suggestNote = 'Thuộc điểm b, c khoản 4 Điều 11 (suy thoái, bị kỷ luật…): Không hoàn thành nhiệm vụ.';
+    if (r.head && orgRating && r.suggested && RANK[r.suggested] > RANK[orgRating]) {
+      r.suggested = capRating(r.suggested, orgRating);
+      r.suggestNote = 'Người đứng đầu không xếp cao hơn mức của tập thể đơn vị.';
+    }
+    if (r.missing && !r.notRated) r.suggestNote = `Còn ${r.missing} tiêu chí chưa chấm.`;
+  }
+  const order = { lanh_dao: 0, vien_chuc: 1, hop_dong: 2 };
+  rows.sort((a, b) => order[a.group] - order[b.group] || Number(b.head) - Number(a.head) || a.name.localeCompare(b.name, 'vi'));
+  return { year, percent, quotas, rows, org: { total: orgS.total, rating: orgRating, suggestion: orgS.suggestion }, ratings: RATINGS };
+}
+
+/** Phiếu chi tiết một người. */
+export async function getVcSheet(unitId, year, user, now = new Date()) {
+  const tasks = await yearTasks(unitId, year, now);
+  const own = taskStats(tasks.filter((t) => String(t.assignee) === String(user._id)));
+  const auto = autoRatios(own, user.role === ROLES.LANH_DAO ? taskStats(tasks) : null);
+  const ev = await VcEvaluation.findOne({ user: user._id, year }).populate('decidedBy', 'name').populate('updatedBy', 'name').lean();
+  const criteria = criteriaFor(user);
+  return { criteria, evaluation: ev, sheet: scoreSheet(criteria, ev, auto), stats: own };
+}
+
+/** Gợi ý số liệu tập thể từ công việc trong năm: tỷ lệ hoàn thành, đúng hạn, chậm. */
+export async function vcOrgHints(unitId, year, now = new Date()) {
+  const s = taskStats(await yearTasks(unitId, year, now));
+  const qty = s.planned.qty + s.urgent.qty;
+  const done = s.planned.done + s.urgent.done;
+  const onTime = s.planned.onTime + s.urgent.onTime;
+  return {
+    tasks: s.planned.n + s.urgent.n,
+    urgent: s.urgent.n,
+    completionRate: qty ? round2((done / qty) * 100) : null,
+    lateRate: done ? round2(((done - onTime) / done) * 100) : null,
+  };
+}

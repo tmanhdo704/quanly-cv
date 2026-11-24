@@ -6,6 +6,7 @@ import { Task } from '../models/Task.js';
 import { classifyTask, currentPeriodValue, OUTCOME } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
 import { parse, VN_OFFSET_MS } from '../utils.js';
+import { unitFilter, unitIdOf } from '../services/units.js';
 
 /**
  * Số liệu cho trang Thống kê (biểu đồ) của lãnh đạo, trong một lần gọi.
@@ -26,7 +27,7 @@ const round = (n, f = 10) => Math.round(n * f) / f;
 router.get('/', async (req, res) => {
   const { period, value } = parse(querySchema, req.query);
   const now = new Date();
-  const kpi = await getKpi(period, value ?? currentPeriodValue(period, now), now);
+  const kpi = await getKpi(period, value ?? currentPeriodValue(period, now), now, unitIdOf(req.user));
   const { start, end } = kpi.period;
 
   // Các tháng trong kỳ.
@@ -40,6 +41,7 @@ router.get('/', async (req, res) => {
   const byMonth = new Map(months.map((m) => [m.key, m]));
 
   const tasks = await Task.find({
+    ...unitFilter(unitIdOf(req.user)),
     assignee: { $ne: null },
     status: { $nin: KPI_EXCLUDED_STATUSES },
     $or: [{ assignedAt: { $gte: start, $lt: end } }, { completedAt: { $gte: start, $lt: end } }, { deadline: { $gte: start, $lt: end } }],

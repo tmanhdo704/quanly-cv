@@ -5,6 +5,7 @@ import { defaultView, viewCount, viewsFor } from '../taskViews.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS } from '../labels.js';
 import { useLiveSync } from '../live.js';
+import { UNIT_KEY } from '../api/client.js';
 import {
   IconAlert,
   IconAll,
@@ -31,7 +32,36 @@ import {
   IconUsers,
 } from './icons.jsx';
 
-export const UNIT_NAME = 'Phòng Văn hóa – Xã hội';
+/** Tên đơn vị của người đăng nhập; quản trị hệ thống chọn đơn vị đang hỗ trợ. */
+export function useUnitName() {
+  const { user } = useAuth();
+  return user?.unit?.name ?? '';
+}
+
+/** Ô chọn đơn vị cho quản trị hệ thống: đổi đơn vị thì tải lại để mọi màn hình lấy đúng dữ liệu. */
+function UnitSwitcher() {
+  const { user } = useAuth();
+  if (user?.role !== 'admin' || !user.units?.length) return null;
+  return (
+    <select
+      className="unit-switcher"
+      value={user.unit?.id ?? ''}
+      aria-label="Đơn vị đang hỗ trợ"
+      title="Quản trị hệ thống: chọn đơn vị để xem, hỗ trợ"
+      onChange={(e) => {
+        localStorage.setItem(UNIT_KEY, e.target.value);
+        window.location.assign('/');
+      }}
+    >
+      {user.units.map((u) => (
+        <option key={u.id} value={u.id}>
+          {u.name}
+          {u.active ? '' : ' (tạm ẩn)'}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** Chữ cái đầu của tên (từ cuối có chữ cái): "Nguyễn Minh" → M, "Quản trị (tạm)" → T. */
 function initialOf(name) {
@@ -84,6 +114,7 @@ function ViewItem({ view, counts, isLeader }) {
 
 export default function Layout() {
   const { user, logout, isAdmin, can, isLeader } = useAuth();
+  const unitName = useUnitName();
   const { unreadCount: unread, checkedAt, counts } = useLiveSync();
   const views = viewsFor(isLeader).filter((v) => !v.optional || viewCount(v, counts) > 0);
   const [navOpen, setNavOpen] = useState(false);
@@ -102,7 +133,8 @@ export default function Layout() {
             <img src="/favicon.svg" alt="" width="32" height="32" />
             <span className="brand-text">
               <span className="brand-title">Quản lý công việc</span>
-              <span className="brand-unit">{UNIT_NAME}</span>
+              {/* Quản trị hệ thống không thuộc đơn vị nào (chọn đơn vị ở thanh trên); tài khoản đơn vị thấy tên đơn vị mình. */}
+              {!isAdmin && unitName && <span className="brand-unit">{unitName}</span>}
             </span>
           </Link>
           <button type="button" className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Đóng menu">
@@ -192,7 +224,7 @@ export default function Layout() {
           <button type="button" className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Mở menu" aria-expanded={navOpen}>
             <IconMenu />
           </button>
-          <span className="topbar-unit">{UNIT_NAME}</span>
+          {isAdmin ? <UnitSwitcher /> : <span className="topbar-unit">{unitName}</span>}
           <span className="demo-tag" title="Đang chạy thử, dữ liệu chưa chính thức">Bản thử nghiệm</span>
           <div className="topbar-right">
             <Clock />

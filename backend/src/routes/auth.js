@@ -6,10 +6,19 @@ import { clearToken, issueToken, requireAuth } from '../middleware/auth.js';
 import { User } from '../models/User.js';
 import { BCRYPT_ROUNDS, passwordSchema } from '../services/accounts.js';
 import { getPermissionMatrix, permsFor } from '../services/permissions.js';
+import { loadUnits, resolveUnit } from '../services/units.js';
 
-/** Thông tin người dùng kèm quyền chức năng của nhóm (để giao diện hiện đúng menu, nút). */
-async function withPerms(user) {
-  return { ...user.toJSON(), perms: permsFor(user.role, await getPermissionMatrix()) };
+const unitJson = (u) => (u ? { id: String(u._id), code: u.code, name: u.name, agency: u.agency, kind: u.kind, active: u.active } : null);
+
+/**
+ * Thông tin người dùng kèm quyền chức năng của nhóm và đơn vị đang làm việc (để giao diện hiện đúng menu, nút, tên đơn vị).
+ * Quản trị hệ thống nhận thêm danh sách đơn vị để chọn đơn vị hỗ trợ.
+ */
+async function withPerms(user, req) {
+  const unit = await resolveUnit(user, req?.get('x-unit'));
+  const out = { ...user.toJSON(), perms: permsFor(user.role, await getPermissionMatrix()), unit: unitJson(unit) };
+  if (user.role === 'admin') out.units = (await loadUnits()).units.map(unitJson);
+  return out;
 }
 import { HttpError, parse } from '../utils.js';
 
@@ -40,7 +49,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   if (!ok) throw new HttpError(401, 'Tên đăng nhập hoặc mật khẩu không đúng.');
   if (!user.active) throw new HttpError(403, 'Tài khoản đã bị khoá. Liên hệ quản trị hệ thống (cán bộ CNTT của phòng).');
   issueToken(res, user);
-  res.json({ user: await withPerms(user) });
+  res.json({ user: await withPerms(user, req) });
 });
 
 router.post('/logout', (_req, res) => {
@@ -49,7 +58,7 @@ router.post('/logout', (_req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  res.json({ user: await withPerms(req.user) });
+  res.json({ user: await withPerms(req.user, req) });
 });
 
 router.post('/change-password', requireAuth, async (req, res) => {
@@ -67,7 +76,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.tokenVersion += 1; // đăng xuất các phiên khác
   await user.save();
   issueToken(res, user);
-  res.json({ user: await withPerms(user) });
+  res.json({ user: await withPerms(user, req) });
 });
 
 export default router;

@@ -43,15 +43,18 @@ describe('Đăng nhập và tài khoản', () => {
     assert.ok(res.body.items.every((u) => u.passwordHash === undefined && u.id));
   });
 
-  it('tài khoản mới đăng nhập bằng tên đăng nhập với mật khẩu mặc định 123', async () => {
-    const created = await admin.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien' });
+  it('tài khoản mới đăng nhập bằng tên đăng nhập với mật khẩu mặc định 123; phải chọn cơ quan, đơn vị', async () => {
+    const units = (await admin.get('/api/units')).body.items;
+    assert.equal(units[0].name, 'Phòng Văn hóa - Xã hội');
+    assert.equal((await admin.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien' })).status, 400);
+    const created = await admin.post('/api/users').send({ name: 'Người mới', username: 'NguoiMoi', role: 'chuyen_vien', unit: units[0].id });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(created.body.user.username, 'nguoimoi');
     assert.equal(created.body.temporaryPassword, '123');
     const agent = await login(ctx.app, 'nguoimoi', '123');
     assert.equal((await agent.get('/api/tasks')).status, 200);
-    assert.equal((await admin.post('/api/users').send({ name: 'Trùng', username: 'nguoimoi', role: 'chuyen_vien' })).status, 409);
-    assert.equal((await admin.post('/api/users').send({ name: 'Sai', username: 'có dấu', role: 'chuyen_vien' })).status, 400);
+    assert.equal((await admin.post('/api/users').send({ name: 'Trùng', username: 'nguoimoi', role: 'chuyen_vien', unit: units[0].id })).status, 409);
+    assert.equal((await admin.post('/api/users').send({ name: 'Sai', username: 'có dấu', role: 'chuyen_vien', unit: units[0].id })).status, 400);
     const reset = await admin.post(`/api/users/${created.body.user.id}/reset-password`);
     assert.equal(reset.body.temporaryPassword, '123');
   });
@@ -60,7 +63,8 @@ describe('Đăng nhập và tài khoản', () => {
     process.env.FORCE_PASSWORD_CHANGE = 'true';
     process.env.PASSWORD_MIN_LENGTH = '8';
     try {
-      const created = await admin.post('/api/users').send({ name: 'Bảo mật', username: 'baomat', role: 'chuyen_vien' });
+      const unit = (await admin.get('/api/units')).body.items[0].id;
+      const created = await admin.post('/api/users').send({ name: 'Bảo mật', username: 'baomat', role: 'chuyen_vien', unit });
       const agent = await login(ctx.app, 'baomat', created.body.temporaryPassword);
       assert.equal((await agent.get('/api/tasks')).status, 428);
       const tooShort = await agent.post('/api/auth/change-password').send({ currentPassword: '123', newPassword: '1234' });

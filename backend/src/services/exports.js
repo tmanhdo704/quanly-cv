@@ -9,8 +9,12 @@ import { LEVEL_LABELS, RATING_LABELS, ratingOf, STAFF_TYPE_LABELS, TASK_ROLES } 
 import { formatDateVN } from '../utils.js';
 import { DEDUCTION_RULE_MAP, GENERAL_CRITERIA, selfTotal } from './criteria.js';
 
-export const AGENCY = 'UBND XÃ LỘC QUANG';
-export const UNIT = 'PHÒNG VĂN HÓA - XÃ HỘI';
+// Cơ quan, đơn vị in ở đầu biểu. Các hàm dựng biểu chạy đồng bộ nên đặt đơn vị ngay đầu mỗi hàm là an toàn.
+let CUR = { agency: 'UBND XÃ LỘC QUANG', name: 'Phòng Văn hóa - Xã hội' };
+export function useUnit(unit) {
+  CUR = { agency: (unit?.agency || 'UBND xã Lộc Quang').toUpperCase(), name: unit?.name || 'Phòng Văn hóa - Xã hội' };
+}
+const UNIT_LINE = () => `Đơn vị công tác: ${CUR.name}`;
 const PLACE = 'Lộc Quang';
 
 const thin = { style: 'thin' };
@@ -67,9 +71,9 @@ function merge(ws, row, from, to, value, style = {}) {
 /** Tiêu đề hai bên (cơ quan – quốc hiệu) và tên biểu. Trả về số dòng tiếp theo. */
 function header(ws, cols, { title, subtitle, form }) {
   const left = Math.max(2, Math.floor(cols * 0.4));
-  merge(ws, 1, 1, left, AGENCY, { align: 'center' });
+  merge(ws, 1, 1, left, CUR.agency, { align: 'center' });
   merge(ws, 1, left + 1, cols, 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { align: 'center', font: { bold: true } });
-  merge(ws, 2, 1, left, UNIT, { align: 'center', font: { bold: true, underline: true } });
+  merge(ws, 2, 1, left, CUR.name.toUpperCase(), { align: 'center', font: { bold: true, underline: true } });
   merge(ws, 2, left + 1, cols, 'Độc lập - Tự do - Hạnh phúc', { align: 'center', font: { bold: true, underline: true } });
   let r = 3;
   if (form) {
@@ -152,10 +156,11 @@ const quarterLabel = (key) => {
 /**
  * @param ctx { period, row, tasks (chi tiết từng việc), assessment, managedRows }
  */
-export function personQuarterBook({ period, row, tasks, assessment }) {
+export function personQuarterBook({ period, row, tasks, assessment, unit }) {
+  useUnit(unit);
   const wb = newBook();
   const label = period.type === 'quarter' ? quarterLabel(period.key) : period.label;
-  const who = [`Họ và tên: ${row.name}      Chức vụ, chức danh: ${row.position || ''}`, `Đơn vị công tác: Phòng Văn hóa - Xã hội`];
+  const who = [`Họ và tên: ${row.name}      Chức vụ, chức danh: ${row.position || ''}`, UNIT_LINE()];
 
   // ── Phụ biểu 01A ──
   {
@@ -300,7 +305,7 @@ function personForm01(wb, { label, row, assessment }) {
   const head = ['TT', 'Tiêu chí chấm điểm', 'Điểm tối đa', 'Điểm cá nhân tự chấm', 'Điểm đánh giá', 'Căn cứ trừ điểm (minh chứng)'];
   const ws = addSheet(wb, 'Mẫu 01', [6, 58, 9, 11, 10, 40], { landscape: false });
   let r = header(ws, head.length, { title: 'PHIẾU THEO DÕI, ĐÁNH GIÁ CÔNG CHỨC', subtitle: label, form: 'Mẫu 01' });
-  r = infoLines(ws, head.length, r, [`Họ và tên: ${row.name}`, `Chức vụ, chức danh: ${row.position || ''}`, 'Đơn vị công tác: Phòng Văn hóa - Xã hội']);
+  r = infoLines(ws, head.length, r, [`Họ và tên: ${row.name}`, `Chức vụ, chức danh: ${row.position || ''}`, UNIT_LINE()]);
   merge(ws, r, 1, head.length, 'I. KẾT QUẢ THEO DÕI, ĐÁNH GIÁ THEO TIÊU CHÍ CHUNG', { font: { bold: true } });
   r++;
   const selfScores = assessment?.self?.scores ?? {};
@@ -361,7 +366,8 @@ function personForm01(wb, { label, row, assessment }) {
 
 const GROUP_TITLES = { lanh_dao: 'Lãnh đạo phòng', cong_chuc: 'Công chức chuyên môn, nghiệp vụ', hop_dong: STAFF_TYPE_LABELS.hop_dong };
 
-export function departmentBook(kpi) {
+export function departmentBook(kpi, unit) {
+  useUnit(unit);
   const wb = newBook();
   const head = ['TT', 'Họ và tên', 'Chức vụ', 'Tiêu chí chung (/30)', 'a – Số lượng', 'b – Chất lượng', 'c – Tiến độ', 'd / đ / e (lãnh đạo)', 'Tỷ lệ kết quả', 'Điểm kết quả (/70)', 'Tổng điểm (/100)', 'Mức tương ứng', 'Ghi chú'];
   const ws = addSheet(wb, 'Tổng hợp', [5, 26, 16, 10, 9, 9, 9, 12, 9, 10, 10, 22, 26]);
@@ -406,12 +412,13 @@ export function departmentBook(kpi) {
 
 const box = (on) => (on ? '☒' : '☐');
 
-export function yearPersonBook(data, r0) {
+export function yearPersonBook(data, r0, unit) {
+  useUnit(unit);
   const wb = newBook();
   const head = ['Kỳ (quý)', 'Tổng điểm theo dõi, đánh giá', 'Ghi chú (kỳ không đánh giá và lý do)'];
   const ws = addSheet(wb, 'Mẫu 02', [22, 26, 48], { landscape: false });
   let r = header(ws, 3, { title: 'PHIẾU XẾP LOẠI CHẤT LƯỢNG CÔNG CHỨC', subtitle: `Năm ${data.year}`, form: 'Mẫu số 02' });
-  r = infoLines(ws, 3, r, [`Họ và tên: ${r0.name}`, `Chức vụ, chức danh: ${r0.position || ''}`, 'Đơn vị công tác: Phòng Văn hóa - Xã hội']);
+  r = infoLines(ws, 3, r, [`Họ và tên: ${r0.name}`, `Chức vụ, chức danh: ${r0.position || ''}`, UNIT_LINE()]);
   merge(ws, r, 1, 3, 'I. TỔNG HỢP KẾT QUẢ THEO DÕI, ĐÁNH GIÁ (theo quý)', { font: { bold: true } });
   r++;
   const rows = (r0.quarterScores ?? []).map((q, i) => [
@@ -447,7 +454,8 @@ export function yearPersonBook(data, r0) {
   return wb;
 }
 
-export function yearSummaryBook(data) {
+export function yearSummaryBook(data, unit) {
+  useUnit(unit);
   const wb = newBook();
   const head = ['TT', 'Họ và tên', 'Chức vụ', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4', 'Trung bình năm', 'Mức theo điểm', 'Đề xuất (sau tỷ lệ)', 'Mức xếp loại chính thức', 'Ghi chú'];
   const ws = addSheet(wb, 'Xếp loại năm', [5, 26, 16, 8, 8, 8, 8, 10, 20, 20, 22, 32]);
@@ -482,7 +490,8 @@ export function yearSummaryBook(data) {
 
 // ───────────────────────── Tập thể phòng ─────────────────────────
 
-export function orgBook({ year, criteria, totals, doc }) {
+export function orgBook({ year, criteria, totals, doc, unit }) {
+  useUnit(unit);
   const wb = newBook();
   const head = ['STT', 'Tiêu chí', 'Điểm tối đa', 'Điểm tự đánh giá', 'Tài liệu kiểm chứng'];
   const ws = addSheet(wb, 'Phiếu tự đánh giá', [9, 70, 9, 10, 40], { landscape: false });
@@ -514,7 +523,73 @@ export function orgBook({ year, criteria, totals, doc }) {
   return wb;
 }
 
+/** Giá trị hiển thị của một ô (công thức lấy kết quả, chữ định dạng nhiều kiểu ghép lại, ngày theo dd/mm/yyyy). */
+function cellText(v) {
+  if (v == null) return '';
+  if (v instanceof Date) {
+    const d = new Date(v.getTime() + 7 * 3600 * 1000);
+    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  }
+  if (typeof v === 'object') {
+    if (Array.isArray(v.richText)) return v.richText.map((t) => t.text).join('');
+    if ('result' in v || 'formula' in v || 'sharedFormula' in v) return cellText(v.result);
+    if ('text' in v) return String(v.text);
+    if ('error' in v) return String(v.error);
+    return '';
+  }
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100).replace('.', ',');
+  return String(v);
+}
+
+const argbColor = (c) => (c?.argb && /^[0-9A-F]{8}$/i.test(c.argb) ? `#${c.argb.slice(2)}` : null);
+
+/**
+ * Nội dung bảng tính để xem trước trên trình duyệt: từng trang, độ rộng cột, ô gộp, chữ và kiểu chữ cơ bản.
+ * Dựng từ chính workbook sẽ xuất nên bản xem trước luôn khớp file Excel.
+ */
+export function bookPreview(wb) {
+  const sheets = [];
+  wb.eachSheet((ws) => {
+    const colCount = Math.max(ws.columnCount, 1);
+    const rowCount = ws.rowCount;
+    const cols = Array.from({ length: colCount }, (_, i) => ws.getColumn(i + 1).width ?? 9);
+    const rows = [];
+    for (let r = 1; r <= rowCount; r++) {
+      const row = ws.getRow(r);
+      const cells = [];
+      for (let c = 1; c <= colCount; c++) {
+        const cell = row.getCell(c);
+        // Ô con của vùng gộp: ExcelJS trả lại giá trị ô chính, bản xem trước chỉ cần ô chính.
+        if (cell.isMerged && cell.master && cell.master.address !== cell.address) {
+          cells.push({ t: '' });
+          continue;
+        }
+        const s = cell.style ?? {};
+        const st = {};
+        if (s.font?.bold) st.b = 1;
+        if (s.font?.italic) st.i = 1;
+        if (s.font?.size && s.font.size !== 11 && s.font.size !== 12) st.sz = s.font.size;
+        if (s.alignment?.horizontal) st.h = s.alignment.horizontal;
+        if (s.alignment?.vertical) st.v = s.alignment.vertical;
+        const fill = s.fill?.type === 'pattern' ? argbColor(s.fill.fgColor) : null;
+        if (fill && fill !== '#FFFFFF') st.bg = fill;
+        if (s.border && ['top', 'left', 'bottom', 'right'].some((k) => s.border[k]?.style)) st.bd = 1;
+        cells.push({ t: cellText(cell.value), ...(Object.keys(st).length ? { s: st } : {}) });
+      }
+      rows.push({ h: row.height ?? null, c: cells });
+    }
+    const merges = (ws.model.merges ?? []).filter(Boolean);
+    sheets.push({ name: ws.name, cols, rows, merges });
+  });
+  return { sheets };
+}
+
 export async function sendBook(res, wb, fileName) {
+  // Cùng một đường dẫn: ?preview=1 trả nội dung để xem trước, không thì tải file Excel.
+  if (res.req?.query?.preview === '1') {
+    res.json({ fileName: `${fileSafe(fileName)}.xlsx`, ...bookPreview(wb) });
+    return;
+  }
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="${fileSafe(fileName)}.xlsx"`);
   await wb.xlsx.write(res);
@@ -522,3 +597,140 @@ export async function sendBook(res, wb, fileName) {
 }
 
 export { LEVEL_LABELS };
+
+// ───────────────────────── Viên chức (đơn vị sự nghiệp) ─────────────────────────
+
+/** Bảng tiêu chí (cây) dạng Phụ lục I/II/III: Stt, nội dung, tối đa, tự chấm, thuyết minh, điểm đánh giá, ghi chú. */
+function criteriaRows(tree, by, groups, { orgMax } = {}) {
+  const rows = [];
+  const label = (code) => code.split('.').at(-1);
+  const walk = (n, depth) => {
+    if (n.children) {
+      const g = groups[n.code] ?? {};
+      rows.push({ values: [label(n.code), n.title, n.max, n2(g.self), '', n2(g.used), ''], bold: true, fill: depth === 0 ? 'FFF1F5F9' : undefined });
+      n.children.forEach((c) => walk(c, depth + 1));
+    } else {
+      const r = by[n.code] ?? {};
+      rows.push([label(n.code), n.title, orgMax?.(n) ?? n.max, r.self ?? '', r.note || r.evidence || '', r.official ?? (r.auto ? (r.autoScore ?? '') : ''), r.basis ?? '']);
+    }
+  };
+  tree.forEach((n) => walk(n, 0));
+  return rows;
+}
+
+export function vcPersonBook({ year, user, criteria, sheet, evaluation, row, unit, leader }) {
+  useUnit(unit);
+  const wb = newBook();
+  const head = ['Stt', 'Nội dung đánh giá', 'Điểm tối đa', 'Điểm tự chấm', 'Thuyết minh, giải trình, số liệu chứng minh', 'Điểm do đơn vị đánh giá', 'Ghi chú'];
+  const ws = addSheet(wb, leader ? 'Phụ lục II' : 'Phụ lục III', [6, 62, 8, 9, 34, 10, 30], { landscape: true });
+  let r = header(ws, head.length, {
+    title: `TIÊU CHÍ ĐÁNH GIÁ, XẾP LOẠI CHẤT LƯỢNG ĐỐI VỚI ${leader ? 'VIÊN CHỨC GIỮ CHỨC VỤ LÃNH ĐẠO, QUẢN LÝ' : 'VIÊN CHỨC KHÔNG GIỮ CHỨC VỤ LÃNH ĐẠO, QUẢN LÝ'}`,
+    subtitle: `Năm ${year}`,
+    form: leader ? 'Phụ lục II' : 'Phụ lục III',
+  });
+  r = infoLines(ws, head.length, r, [`Họ và tên: ${user.name}`, `${leader ? 'Chức vụ công tác' : 'Đơn vị'}: ${leader ? user.position || '' : CUR.name}`]);
+  const by = Object.fromEntries(sheet.items.map((x) => [x.code, x]));
+  const rows = criteriaRows(criteria, by, sheet.groups);
+  rows.push({ values: ['III', 'TỔNG CỘNG (III = I + II)', 100, n2(sheet.selfTotal), '', n2(sheet.total), sheet.missing ? `Còn ${sheet.missing} tiêu chí chưa chấm` : ''], bold: true });
+  r = table(ws, r, head, rows, { headHeight: 40 });
+  r++;
+  merge(ws, r, 1, head.length, `Tự đề xuất xếp loại mức chất lượng: ${evaluation?.selfRating ? RATING_LABELS[evaluation.selfRating] : row?.byScore ? RATING_LABELS[row.byScore] : '……………………'}`, { font: { bold: true } });
+  r++;
+  merge(ws, r, 1, head.length, 'Cột "Ghi chú" ghi căn cứ của các tiêu chí tự tính từ dữ liệu công việc trong phần mềm.', { font: { italic: true } });
+  signatures(ws, head.length, r + 1, 'XÁC NHẬN CỦA THỦ TRƯỞNG ĐƠN VỊ', 'NGƯỜI TỰ CHẤM ĐIỂM');
+
+  // Mẫu phiếu xếp loại chất lượng viên chức.
+  const m = addSheet(wb, 'Phiếu xếp loại', [32, 32, 32], { landscape: false });
+  let k = header(m, 3, { title: 'PHIẾU XẾP LOẠI CHẤT LƯỢNG VIÊN CHỨC', subtitle: `Năm ${year}` });
+  const dots = '.......................................................................................................';
+  const box = (on) => (on ? '☒' : '☐');
+  const self = evaluation?.selfRating ?? row?.byScore;
+  const lines = [
+    `Họ và tên: ${user.name}`,
+    `Chức vụ, chức danh: ${user.position || ''}`,
+    `Đơn vị công tác: ${CUR.name}`,
+    ['I. TỔNG HỢP KẾT QUẢ THEO DÕI, ĐÁNH GIÁ', true],
+    `1. Kết quả theo dõi, đánh giá theo tiêu chí chung (tối đa 30 điểm): ${n2(sheet.groups.I?.used)}`,
+    `2. Kết quả theo dõi, đánh giá theo tiêu chí kết quả thực hiện nhiệm vụ (tối đa 70 điểm): ${n2(sheet.groups.II?.used)}`,
+    `3. Tổng điểm theo dõi, đánh giá trong năm: ${n2(sheet.total)}`,
+    `4. Ưu điểm: ${evaluation?.strengths || dots}`,
+    `5. Hạn chế: ${evaluation?.weaknesses || dots}`,
+    ['II. VIÊN CHỨC TỰ ĐÁNH GIÁ, XẾP LOẠI CHẤT LƯỢNG', true],
+    ...['htxs', 'htt', 'ht', 'kht'].map((x) => `${box(self === x)} ${RATING_LABELS[x]}`),
+    ['III. KẾT QUẢ XẾP LOẠI CHẤT LƯỢNG VIÊN CHỨC CỦA CẤP CÓ THẨM QUYỀN', true],
+    ...['htxs', 'htt', 'ht', 'kht'].map((x) => `${box(evaluation?.finalRating === x)} ${RATING_LABELS[x]}`),
+    ['IV. Ý KIẾN NHẬN XÉT CỦA CẤP CÓ THẨM QUYỀN VÀ ĐỀ XUẤT PHƯƠNG ÁN XỬ LÝ', true],
+    [evaluation?.comment || dots, false],
+    ...(evaluation?.proposal ? [`Đề xuất phương án xử lý: ${evaluation.proposal}`] : []),
+  ];
+  for (const l of lines) {
+    const [text, bold] = Array.isArray(l) ? l : [l, false];
+    merge(m, k, 1, 3, text, { font: { bold } });
+    k++;
+  }
+  signatures(m, 3, k, 'VIÊN CHỨC TỰ XẾP LOẠI', 'CẤP CÓ THẨM QUYỀN XẾP LOẠI');
+  return wb;
+}
+
+const VC_GROUP_TITLES = { lanh_dao: 'Viên chức quản lý', vien_chuc: 'Viên chức không giữ chức vụ quản lý', hop_dong: 'Người làm việc theo hợp đồng lao động' };
+
+export function vcSummaryBook(data, unit) {
+  useUnit(unit);
+  const wb = newBook();
+  const head = ['TT', 'Họ và tên', 'Chức vụ/vị trí', 'Số tháng công tác', 'Tiêu chí chung (/30)', 'Kết quả (/70)', 'Điểm năm', 'Mức theo điểm', 'Đề xuất (sau tỷ lệ)', 'Mức xếp loại chính thức', 'Ghi chú'];
+  const ws = addSheet(wb, 'Tổng hợp xếp loại', [5, 24, 18, 8, 9, 9, 9, 20, 20, 22, 34]);
+  let r = header(ws, head.length, { title: 'TỔNG HỢP KẾT QUẢ XẾP LOẠI CHẤT LƯỢNG VIÊN CHỨC, NGƯỜI LAO ĐỘNG', subtitle: `Năm ${data.year} · Tập thể đơn vị: ${data.org.rating ? RATING_LABELS[data.org.rating] : 'chưa xếp loại'}` });
+  const rows = [];
+  let i = 0;
+  for (const g of ['lanh_dao', 'vien_chuc', 'hop_dong']) {
+    const list = data.rows.filter((x) => x.group === g);
+    if (!list.length) continue;
+    const q = data.quotas[g];
+    rows.push({ values: [`${VC_GROUP_TITLES[g]}${q ? ` – tối đa ${q.max} người Hoàn thành xuất sắc (${q.percent}% của ${q.eligible} người đạt từ Hoàn thành tốt)` : ''}`], span: true });
+    for (const x of list) {
+      i++;
+      rows.push([
+        i,
+        x.name,
+        x.position,
+        x.months,
+        n2(x.generalPoints),
+        n2(x.resultPoints),
+        n2(x.total),
+        x.byScore ? RATING_LABELS[x.byScore] : '',
+        x.suggested ? RATING_LABELS[x.suggested] : '',
+        x.finalRating ? RATING_LABELS[x.finalRating] : '',
+        [x.suggestNote, x.reason].filter(Boolean).join('; '),
+      ]);
+    }
+  }
+  r = table(ws, r, head, rows, { headHeight: 40 });
+  signatures(ws, head.length, r, 'NGƯỜI LẬP BIỂU', 'GIÁM ĐỐC');
+  return wb;
+}
+
+export function vcOrgBook({ year, criteria, sheet, doc, unit, hints }) {
+  useUnit(unit);
+  const wb = newBook();
+  const head = ['Stt', 'Nội dung đánh giá', 'Điểm tối đa', 'Điểm tự chấm', 'Thuyết minh, giải trình, số liệu chứng minh', 'Điểm do cơ quan, đơn vị đánh giá', 'Ghi chú'];
+  const ws = addSheet(wb, 'Phụ lục I', [6, 62, 8, 9, 38, 11, 18], { landscape: true });
+  let r = header(ws, head.length, { title: `TIÊU CHÍ ĐÁNH GIÁ, XẾP LOẠI CHẤT LƯỢNG ĐỐI VỚI TẬP THỂ ${CUR.name.toUpperCase()}`, subtitle: `Năm ${year}`, form: 'Phụ lục I' });
+  const by = Object.fromEntries(sheet.items.map((x) => [x.code, x]));
+  const rows = criteriaRows(criteria, by, sheet.groups, { orgMax: (n) => by[n.code]?.max ?? n.max });
+  rows.push({ values: ['III', 'TỔNG CỘNG (III = I + II)', 100, n2(sheet.selfTotal), '', n2(sheet.total), ''], bold: true });
+  r = table(ws, r, head, rows, { headHeight: 40 });
+  r++;
+  const c = sheet.conditions ?? {};
+  const lines = [
+    `${CUR.name} đạt tổng số điểm: ${n2(sheet.total)}`,
+    `Điều kiện (Điều 6): tỷ lệ hoàn thành nhiệm vụ ${c.completionRate ?? hints?.completionRate ?? '…'}%; vượt mức ${c.exceedRate ?? '…'}%; chậm tiến độ ${c.lateRate ?? hints?.lateRate ?? '…'}%`,
+    `Mức đề xuất theo điểm và điều kiện: ${RATING_LABELS[sheet.suggestion.rating] ?? ''}${sheet.suggestion.notes.length ? ` (${sheet.suggestion.notes.join(' ')})` : ''}`,
+    `Tự đề xuất xếp loại mức chất lượng: ${doc?.proposedRating ? RATING_LABELS[doc.proposedRating] : '……………………'}`,
+  ];
+  for (const l of lines) {
+    merge(ws, r, 1, head.length, l, { font: { bold: true } });
+    r++;
+  }
+  signatures(ws, head.length, r, '', 'GIÁM ĐỐC');
+  return wb;
+}

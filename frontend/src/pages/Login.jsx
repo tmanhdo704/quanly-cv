@@ -29,7 +29,7 @@ export default function Login() {
           <img src="/favicon.svg" alt="" width="36" height="36" />
           <span className="brand-text">
             <span className="brand-title">Quản lý công việc</span>
-            <span className="brand-unit">Phòng Văn hóa – Xã hội</span>
+            <span className="brand-unit">UBND xã Lộc Quang</span>
           </span>
         </div>
         <div>
@@ -45,15 +45,15 @@ export default function Login() {
             </li>
             <li>
               <IconChart />
-              <span>Tự tổng hợp tiến độ và đánh giá KPI theo tháng, quý, năm.</span>
+              <span>Tự tổng hợp tiến độ, đánh giá, xếp loại chất lượng công chức, viên chức.</span>
             </li>
           </ul>
         </div>
-        <p className="small">Phòng Văn hóa – Xã hội · Bản thử nghiệm</p>
+        <p className="small">UBND xã Lộc Quang · Bản thử nghiệm</p>
       </aside>
       <main className="auth-main">
         <form className="auth-card" onSubmit={submit}>
-          <p className="auth-unit">Phòng Văn hóa – Xã hội · Bản thử nghiệm</p>
+          <p className="auth-unit">UBND xã Lộc Quang · Bản thử nghiệm</p>
           <h1>Quản lý công việc</h1>
           <p className="muted">Dùng tên đăng nhập và mật khẩu được cấp.</p>
           <ErrorBox error={error} />

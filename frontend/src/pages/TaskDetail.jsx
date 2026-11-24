@@ -524,12 +524,15 @@ function EditModal({ task, onClose, onSaved }) {
 
 /** Thông tin chấm điểm của công việc: điểm, hệ số, khối lượng, các yếu tố trừ điểm. */
 function KpiMeta({ task }) {
-  const points = task.points ?? task.catalog?.points;
+  const { user } = useAuth();
+  const vc = user?.unit?.kind === 'vien_chuc';
+  const points = vc ? null : (task.points ?? task.catalog?.points);
   const qty = task.quantity ?? 1;
   const share = task.share ?? 100;
   const late = task.status === 'hoan_thanh' && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   return (
     <>
+      {!vc && (
       <div>
         <dt>Điểm chấm · hệ số</dt>
         <dd>
@@ -543,6 +546,7 @@ function KpiMeta({ task }) {
           {task.unplanned && <div className="muted small">Nhiệm vụ đột xuất, phát sinh (không cộng vào khối lượng giao)</div>}
         </dd>
       </div>
+      )}
       <div>
         <dt>Khối lượng</dt>
         <dd>

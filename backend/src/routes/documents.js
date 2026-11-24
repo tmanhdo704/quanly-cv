@@ -8,6 +8,7 @@ import { canViewDocument, documentProgress, withProgress } from '../services/doc
 import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
 import { badRequest, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
+import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { commitTask, prepareTask, serializeTask } from './tasks.js';
 
 /**
@@ -76,7 +77,7 @@ router.get('/', async (req, res) => {
     }),
     req.query,
   );
-  const filter = {};
+  const filter = { ...unitFilter(unitIdOf(req.user)) };
   if (!can(req.user, 'nhap_van_ban') && !can(req.user, 'xem_toan_phong')) {
     filter._id = { $in: await Task.distinct('document', { assignee: req.user._id, document: { $ne: null } }) };
   }
@@ -99,7 +100,7 @@ router.post('/', requireLeader, async (req, res) => {
   const now = new Date();
   if (data.deadline && data.deadline <= now) throw badRequest('Hạn xử lý chung phải sau thời điểm hiện tại.');
   const { tasks: items, ...fields } = data;
-  const doc = new Document({ ...fields, createdBy: req.user._id });
+  const doc = new Document({ ...fields, createdBy: req.user._id, unit: unitIdOf(req.user) });
   // Kiểm tra mọi dòng công việc trước khi lưu văn bản, để không để lại văn bản "mồ côi" khi có dòng sai.
   for (const [i, item] of items.entries()) {
     if (!item.deadline && !doc.deadline) throw badRequest(`Dòng ${i + 1}: chọn hạn xử lý (hoặc nhập hạn chung của văn bản).`);
@@ -120,7 +121,7 @@ router.post('/', requireLeader, async (req, res) => {
 async function loadDocument(req) {
   const id = parse(objectId, req.params.id);
   const doc = await Document.findById(id);
-  if (!doc || !(await canViewDocument(req.user, doc._id))) throw notFound('Không tìm thấy văn bản.');
+  if (!doc || !inUnit(doc, unitIdOf(req.user)) || !(await canViewDocument(req.user, doc._id))) throw notFound('Không tìm thấy văn bản.');
   return doc;
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
+import { useAuth } from '../auth.jsx';
 import { coefOf, DEFAULT_LEVEL_POINTS, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS, num } from '../labels.js';
 import { Field } from './ui.jsx';
 
@@ -36,6 +37,9 @@ export function useGroupPoints() {
  */
 export function PointsFields({ value, onChange, catalog }) {
   const groupPoints = useGroupPoints();
+  const { user } = useAuth();
+  // Đơn vị viên chức không dùng điểm chấm, hệ số quy đổi (đánh giá theo số lượng sản phẩm).
+  if (user?.unit?.kind === 'vien_chuc') return null;
   const fromCatalog = catalog?.points != null && value.level === catalog.complexity && Number(value.points) === catalog.points;
   const setLevel = (level) => {
     const points = catalog?.points != null && level === catalog.complexity ? catalog.points : groupPoints[level];

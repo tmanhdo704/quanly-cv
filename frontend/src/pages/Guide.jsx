@@ -355,12 +355,21 @@ export default function Guide() {
             <li>
               Vào <strong>Quản lý tài khoản</strong>, bấm <B primary>Thêm tài khoản</B>.
             </li>
-            <li>Nhập họ tên, tên đăng nhập (chữ không dấu, viết liền, ví dụ: nguyenvana), chọn nhóm quyền (Lãnh đạo hoặc Chuyên viên) và ghi chức vụ.</li>
+            <li>
+              Chọn <strong>Cơ quan, đơn vị</strong> của tài khoản (bắt buộc), nhập họ tên, tên đăng nhập (chữ không dấu, viết liền, ví dụ: nguyenvana), chọn nhóm quyền
+              (Lãnh đạo hoặc Chuyên viên) và ghi chức vụ. Người dùng chỉ thấy và được giao việc trong đơn vị của mình.
+            </li>
             <li>Hệ thống hiện mật khẩu ban đầu; báo cho người dùng tên đăng nhập và mật khẩu này.</li>
             <li>
               Người nghỉ việc: bấm <B>Sửa</B>, bỏ chọn "Đang hoạt động" để khoá tài khoản.
             </li>
           </ol>
+          <h3>Cơ quan, đơn vị</h3>
+          <p>
+            Cuối trang <strong>Quản lý tài khoản</strong> có danh sách cơ quan, đơn vị: thêm đơn vị mới, đổi tên, <B>Tạm ẩn</B> hoặc <B>Bật sử dụng</B>. Mỗi đơn vị chọn loại
+            đánh giá: <strong>công chức</strong> (NĐ 335, chấm theo quý) hoặc <strong>viên chức</strong> (NĐ 233, phiếu năm theo Quy chế của đơn vị sự nghiệp). Quản trị hệ
+            thống chọn đơn vị đang hỗ trợ ở ô đầu trang; mọi màn hình hiện dữ liệu của đơn vị đó.
+          </p>
           <h3>6.2. Phân quyền</h3>
           <p>
             Vào <Link to="/phan-quyen">Phân quyền</Link>: tick bật/tắt từng chức năng cho nhóm Lãnh đạo và nhóm Chuyên viên (giao việc, tự ghi nhận việc, nhập văn bản,

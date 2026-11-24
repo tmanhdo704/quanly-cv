@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { KPI_EXCLUDED_STATUSES, ratingOf, STATUS } from '../constants.js';
 import { Task } from '../models/Task.js';
 import { periodRange } from './kpi.js';
+import { unitFilter } from './units.js';
 
 /**
  * Tiêu chí tự đánh giá, chấm điểm của tập thể (phòng chuyên môn) theo QĐ 73/2026/QĐ-UBND của UBND TP Đồng Nai,
@@ -34,10 +35,11 @@ export function orgTotals(items = {}) {
  * Tổng hợp + gợi ý từ dữ liệu công việc của phòng trong năm (để tham khảo khi chấm tiêu chí B.2.1.1, B.2.2.1):
  * tỷ lệ việc theo kế hoạch / việc phát sinh hoàn thành đúng hạn trên số việc đã đến hạn.
  */
-export async function orgSummary(year, doc) {
+export async function orgSummary(year, doc, unitId) {
   const totals = orgTotals(doc.items);
   const { start, end } = periodRange('year', String(year));
   const tasks = await Task.find({
+    ...(unitId ? unitFilter(unitId) : {}),
     deadline: { $gte: start, $lt: new Date(Math.min(end.getTime(), Date.now())) },
     status: { $nin: KPI_EXCLUDED_STATUSES },
     role: { $ne: 'phoi_hop' },

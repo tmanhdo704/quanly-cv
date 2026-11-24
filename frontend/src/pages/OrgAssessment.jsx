@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
 import { ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
 import { formatDateTime, num, RATING_LABELS } from '../labels.js';
+import ExportPreview from '../components/ExportPreview.jsx';
 
 /**
  * Tự đánh giá, chấm điểm của tập thể phòng (hồ sơ đề xuất mức xếp loại phòng chuyên môn) theo phiếu
@@ -96,7 +97,7 @@ function OrgForm({ year, data, onSaved }) {
       </div>
       <p className="muted small">
         Theo phiếu kèm Kế hoạch đánh giá, xếp loại chất lượng các cơ quan chuyên môn của UBND xã (QĐ 73/2026/QĐ-UBND của UBND thành phố). Đã chấm {filled}/{leaves} tiêu chí.
-        Hồ sơ nộp về UBND xã (qua Phòng Văn hóa - Xã hội) chậm nhất ngày 05/12.
+        Hồ sơ nộp về UBND xã chậm nhất ngày 05/12.
         {doc.updatedAt && ` Cập nhật ${formatDateTime(doc.updatedAt)}${doc.updatedBy?.name ? ` · ${doc.updatedBy.name}` : ''}.`}
       </p>
       <ErrorBox error={error} />
@@ -207,9 +208,9 @@ function OrgForm({ year, data, onSaved }) {
             {busy ? 'Đang lưu…' : dirty ? 'Lưu' : 'Đã lưu'}
           </button>
         )}
-        <a className="btn" href={`/api/kpi/org/${year}/export`}>
-          Tải phiếu tự đánh giá (Excel)
-        </a>
+        <ExportPreview className="btn" href={`/api/kpi/org/${year}/export`}>
+          Xem, xuất phiếu tự đánh giá
+        </ExportPreview>
       </div>
     </div>
   );

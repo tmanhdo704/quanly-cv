@@ -2,6 +2,7 @@ import { ACTIVE_STATUSES, EXTENSION_STATUS, STATUS } from '../constants.js';
 import { Extension } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { can, isLeader, taskVisibilityFilter } from './permissions.js';
+import { unitFilter, unitIdOf } from './units.js';
 
 /**
  * Số đếm cho các mục trên thanh bên. Mỗi số dùng ĐÚNG bộ lọc của mục tương ứng ở trang Công việc
@@ -27,7 +28,7 @@ export async function navCounts(user, now = new Date()) {
       count({ status: STATUS.TU_CHOI }),
       count(overdue),
       count({ status: { $in: [...ACTIVE_STATUSES, STATUS.TAO, STATUS.TU_CHOI] } }),
-      can(user, 'phe_duyet') ? Extension.countDocuments({ status: EXTENSION_STATUS.CHO_DUYET }) : 0,
+      can(user, 'phe_duyet') ? Extension.countDocuments({ status: EXTENSION_STATUS.CHO_DUYET, ...unitFilter(unitIdOf(user)) }) : 0,
     ]);
     Object.assign(out, { 'cho-duyet': choDuyet, 'tu-choi': tuChoi, 'qua-han': quaHan, 'dang-xu-ly': theoDoi, 'gia-han': giaHan });
   }

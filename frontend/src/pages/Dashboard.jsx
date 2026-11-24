@@ -281,7 +281,7 @@ export default function Dashboard() {
       ),
     [ym, person],
   );
-  const users = useApi(() => (team ? api.get('/users') : Promise.resolve({ items: [] })), [team]);
+  const users = useApi(() => (team ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [team]);
   const reloadAll = () => {
     d.reload();
     cal.reload();
@@ -302,7 +302,9 @@ export default function Dashboard() {
   const tile = (key) => ({ onClick: () => setTab(key), active: activeKey === key });
 
   const kpiPoints = leader ? teamKpi?.avgPoints : (myKpi?.totalPoints ?? null);
-  const kpiTile = {
+  const kpiTile = user?.unit?.kind === 'vien_chuc'
+    ? { icon: IconChart, label: 'Đánh giá, xếp loại năm', value: '→', hint: 'phiếu đánh giá viên chức', to: '/kpi' }
+    : {
     icon: IconChart,
     label: `Điểm ${period.label.toLowerCase()}`,
     value: kpiPoints == null ? '—' : `${num(kpiPoints)}/100`,

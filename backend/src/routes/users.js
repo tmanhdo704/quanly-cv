@@ -8,6 +8,8 @@ import { User } from '../models/User.js';
 import { BCRYPT_ROUNDS, initialPassword, passwordSchema, usernameSchema } from '../services/accounts.js';
 import { isAdmin } from '../services/permissions.js';
 import { badRequest, conflict, notFound, objectId, parse, sameId } from '../utils.js';
+import { Unit } from '../models/index.js';
+import { clearUnitCache, loadUnits, unitFilter, unitIdOf } from '../services/units.js';
 
 const router = Router();
 // Quản lý tài khoản: chỉ admin.
@@ -29,14 +31,26 @@ async function assertNotLastAdmin(user, changes) {
 
 // Admin thấy đầy đủ thông tin tài khoản; người dùng khác chỉ thấy danh sách tên.
 router.get('/', async (req, res) => {
-  if (isAdmin(req.user)) {
+  // Admin ở trang Quản lý tài khoản: mọi tài khoản của mọi đơn vị. `?scope=unit`: chỉ đơn vị đang chọn (để giao việc).
+  if (isAdmin(req.user) && req.query.scope !== 'unit') {
     const users = await User.find().sort({ active: -1, role: 1, name: 1 });
     return res.json({ items: users });
   }
-  // Người dùng thường: danh sách tên để hiển thị, chọn người thực hiện (không gồm tài khoản quản trị).
-  const users = await User.find({ active: true, role: { $ne: ROLES.ADMIN } }).select('name role position staffType').sort({ role: 1, name: 1 });
+  // Danh sách tên trong cùng đơn vị để hiển thị, chọn người thực hiện (không gồm tài khoản quản trị).
+  const users = await User.find({ active: true, role: { $ne: ROLES.ADMIN }, ...unitFilter(unitIdOf(req.user)) })
+    .select('name role position staffType unit')
+    .sort({ role: 1, name: 1 });
   res.json({ items: users });
 });
+
+/** Tài khoản không phải quản trị phải thuộc một đơn vị có thật. */
+async function checkUnit(role, unit) {
+  if (role === ROLES.ADMIN) return null;
+  if (!unit) throw badRequest('Chọn cơ quan, đơn vị của tài khoản.');
+  const { units } = await loadUnits();
+  if (!units.some((u) => sameId(u._id, unit))) throw badRequest('Không tìm thấy cơ quan, đơn vị đã chọn.');
+  return unit;
+}
 
 const createSchema = z.object({
   name: z.string().trim().min(1, 'Nhập họ tên').max(120),
@@ -45,6 +59,7 @@ const createSchema = z.object({
   role: z.enum(ROLE_VALUES),
   position: z.string().trim().max(200).optional(),
   staffType: z.enum(STAFF_TYPES).optional(),
+  unit: objectId.nullish(),
   password: z.string().optional(),
 });
 
@@ -52,8 +67,10 @@ router.post('/', onlyAdmin, async (req, res) => {
   const data = parse(createSchema, req.body);
   if (data.password) parse(passwordSchema(), data.password);
   if (await User.exists({ username: data.username })) throw conflict('Tên đăng nhập này đã được dùng.');
+  const unit = await checkUnit(data.role, data.unit);
   const password = data.password || initialPassword();
   const user = await User.create({
+    unit: unit ?? undefined,
     name: data.name,
     username: data.username,
     email: data.email,
@@ -74,6 +91,7 @@ const updateSchema = z.object({
   role: z.enum(ROLE_VALUES).optional(),
   position: z.string().trim().max(200).optional(),
   staffType: z.enum(STAFF_TYPES).optional(),
+  unit: objectId.nullish(),
   active: z.boolean().optional(),
 });
 
@@ -89,6 +107,11 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
   }
   const role = data.role ?? user.role;
 
+  if (data.unit !== undefined || data.role !== undefined) {
+    const unit = await checkUnit(role, data.unit !== undefined ? data.unit : user.unit);
+    if (!sameId(unit, user.unit)) user.tokenVersion += 1; // đổi đơn vị: đăng nhập lại để nạp đúng dữ liệu
+    user.unit = unit ?? undefined;
+  }
   const roleChanged = role !== user.role;
   const deactivated = data.active === false && user.active;
   for (const k of ['name', 'username', 'role', 'position', 'staffType', 'active']) {
@@ -115,3 +138,46 @@ router.post('/:id/reset-password', onlyAdmin, async (req, res) => {
 });
 
 export default router;
+
+// ───────────────────────── Cơ quan, đơn vị (quản trị hệ thống) ─────────────────────────
+
+export const unitsRouter = Router();
+
+unitsRouter.get('/', async (_req, res) => {
+  const { units } = await loadUnits();
+  const counts = await User.aggregate([{ $match: { role: { $ne: ROLES.ADMIN } } }, { $group: { _id: '$unit', n: { $sum: 1 } } }]);
+  const { defaultId } = await loadUnits();
+  const countOf = (id) => counts.filter((c) => (c._id == null ? String(id) === defaultId : sameId(c._id, id))).reduce((s, c) => s + c.n, 0);
+  res.json({ items: units.map((u) => ({ ...u, id: String(u._id), users: countOf(u._id) })) });
+});
+
+const unitSchema = z.object({
+  code: z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{2,30}$/, 'Mã viết liền không dấu, 2–30 ký tự (ví dụ: vhxh)'),
+  name: z.string().trim().min(2, 'Nhập tên cơ quan, đơn vị').max(200),
+  agency: z.string().trim().max(200).optional(),
+  kind: z.enum(['cong_chuc', 'vien_chuc']),
+  active: z.boolean().optional(),
+});
+
+unitsRouter.post('/', onlyAdmin, async (req, res) => {
+  const data = parse(unitSchema, req.body);
+  if (await Unit.exists({ code: data.code })) throw conflict('Mã đơn vị này đã có.');
+  const last = await Unit.findOne().sort({ order: -1 }).select('order');
+  const unit = await Unit.create({ ...data, order: (last?.order ?? 0) + 1 });
+  clearUnitCache();
+  res.status(201).json({ unit });
+});
+
+unitsRouter.patch('/:id', onlyAdmin, async (req, res) => {
+  const unit = await Unit.findById(parse(objectId, req.params.id));
+  if (!unit) throw notFound('Không tìm thấy đơn vị.');
+  const data = parse(unitSchema.partial(), req.body);
+  if (data.code && data.code !== unit.code && (await Unit.exists({ code: data.code }))) throw conflict('Mã đơn vị này đã có.');
+  if (data.kind && data.kind !== unit.kind && (await User.exists({ unit: unit._id }))) {
+    throw conflict('Đơn vị đã có tài khoản: không đổi được loại đánh giá (công chức/viên chức).');
+  }
+  Object.assign(unit, data);
+  await unit.save();
+  clearUnitCache();
+  res.json({ unit });
+});

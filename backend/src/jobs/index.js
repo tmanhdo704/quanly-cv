@@ -7,6 +7,7 @@ import { periodRange, previousPeriodValue } from '../services/kpi.js';
 import { closePeriod } from '../services/kpiStore.js';
 import { notify } from '../services/notify.js';
 import { usersWithPerm } from '../services/permissions.js';
+import { loadUnits, unitFilter } from '../services/units.js';
 import { formatDateVN, VN_OFFSET_MS, vnDateKey } from '../utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,13 +44,17 @@ export async function runDailyJob(now = new Date()) {
     deadline: { $lt: now },
     overdueNotifiedAt: null,
   })
-    .select('title deadline assignee createdBy')
+    .select('title deadline assignee createdBy unit')
     .populate('assignee', 'name');
 
   let overdueAlerts = 0;
   if (overdue.length) {
-    const truongPhong = await usersWithPerm('phe_duyet');
+    await loadUnits();
+    const leadersByUnit = new Map();
     for (const task of overdue) {
+      const key = String(task.unit ?? '');
+      if (!leadersByUnit.has(key)) leadersByUnit.set(key, await usersWithPerm('phe_duyet', task.unit ?? (await loadUnits()).defaultId));
+      const truongPhong = leadersByUnit.get(key);
       overdueAlerts += await notify({
         users: [task.assignee?._id, task.createdBy, ...truongPhong.map((u) => u._id)],
         type: 'qua_han',
@@ -83,14 +88,18 @@ export async function runMonthlyCloseJob(now = new Date()) {
 
   const closed = [];
   const skipped = [];
-  for (const [type, value] of targets) {
-    const { key } = periodRange(type, value);
-    if (await KpiSnapshot.exists({ periodKey: key })) {
-      skipped.push(key);
-      continue;
+  // Mỗi đơn vị công chức chốt riêng; đơn vị viên chức đánh giá theo phiếu năm nên không chốt theo kỳ.
+  const { units } = await loadUnits();
+  for (const unit of units.filter((u) => u.active && u.kind === 'cong_chuc')) {
+    for (const [type, value] of targets) {
+      const { key } = periodRange(type, value);
+      if (await KpiSnapshot.exists({ periodKey: key, ...unitFilter(unit._id) })) {
+        skipped.push(`${unit.code}:${key}`);
+        continue;
+      }
+      await closePeriod(type, value, { auto: true, now, unit: unit._id });
+      closed.push(`${unit.code}:${key}`);
     }
-    await closePeriod(type, value, { auto: true, now });
-    closed.push(key);
   }
   return { closed, skipped };
 }

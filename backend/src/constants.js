@@ -70,7 +70,7 @@ export const ratingOf = (total) => (total == null ? null : total >= 90 ? 'htxs' 
 
 // Loại người được đánh giá.
 export const STAFF_TYPES = ['cong_chuc', 'hop_dong'];
-export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức', hop_dong: 'Hợp đồng (NĐ 173) / người lao động' };
+export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức, viên chức', hop_dong: 'Người làm việc theo hợp đồng (NĐ 173, hợp đồng lao động)' };
 
 export const TASK_ROLES = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 
