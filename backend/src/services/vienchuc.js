@@ -237,9 +237,11 @@ export async function getVcYear(unitId, year, now = new Date()) {
   const orgRating = org?.recognizedRating ?? org?.proposedRating ?? (org ? orgS.suggestion.rating : null);
   const percent = org?.recognizedRating === 'htxs' ? 25 : 20;
 
+  // Tỷ lệ "Hoàn thành xuất sắc" tính trong từng nhóm viên chức do đơn vị xếp loại. Người đứng đầu (Giám đốc) do Chủ tịch
+  // UBND xã đánh giá, xếp loại (Điều 12 Quy chế) nên không tính vào tỷ lệ; chỉ bị giới hạn không cao hơn mức của tập thể.
   const quotas = {};
   for (const g of ['lanh_dao', 'vien_chuc', 'hop_dong']) {
-    const list = rows.filter((r) => r.group === g && !r.notRated);
+    const list = rows.filter((r) => r.group === g && !r.notRated && !r.head);
     if (!list.length) continue;
     const eligible = list.filter((r) => r.byScore === 'htxs' || r.byScore === 'htt').length;
     const max = excellentQuota(eligible, percent);
@@ -261,6 +263,8 @@ export async function getVcYear(unitId, year, now = new Date()) {
     if (r.head && orgRating && r.suggested && RANK[r.suggested] > RANK[orgRating]) {
       r.suggested = capRating(r.suggested, orgRating);
       r.suggestNote = 'Người đứng đầu không xếp cao hơn mức của tập thể đơn vị.';
+    } else if (r.head && !r.discipline) {
+      r.suggestNote = 'Do Chủ tịch UBND xã đánh giá, xếp loại; không tính tỷ lệ của đơn vị.';
     }
     if (r.missing && !r.notRated) r.suggestNote = `Còn ${r.missing} tiêu chí chưa chấm.`;
   }
