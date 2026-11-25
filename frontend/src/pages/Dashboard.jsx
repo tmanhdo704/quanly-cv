@@ -308,7 +308,7 @@ export default function Dashboard() {
     icon: IconChart,
     label: `Điểm ${period.label.toLowerCase()}`,
     value: kpiPoints == null ? '—' : `${num(kpiPoints)}/100`,
-    hint: leader ? 'trung bình của phòng, tạm tính' : 'của tôi, tạm tính',
+    hint: leader ? 'trung bình của phòng' : 'của tôi',
     to: leader ? `/kpi?period=quarter&value=${period.key}` : `/kpi?period=quarter&value=${period.key}&user=${user.id}`,
   };
   const requests = leader ? leader.declined.length + leader.extensions.length + leader.messages.length : 0;

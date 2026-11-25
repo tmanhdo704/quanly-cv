@@ -3,7 +3,7 @@ import { api, qs } from '../api/client.js';
 import { BarList, ChartCard, DataTable, LineChart, StackedBars } from '../components/charts.jsx';
 import { IconAlert, IconChart, IconDone, IconTasks } from '../components/icons.jsx';
 import { ErrorBox, Loading, useApi } from '../components/ui.jsx';
-import { formatDateTime, num } from '../labels.js';
+import { num } from '../labels.js';
 import { Stat } from './Dashboard.jsx';
 import { useAuth } from '../auth.jsx';
 
@@ -95,7 +95,7 @@ export default function Stats() {
       ) : d ? (
         <div className={stats.loading ? 'refetching' : ''}>
           <p className="muted small">
-            {d.period.label} · {d.closed ? 'số liệu đã chốt' : `số liệu tạm tính đến ${formatDateTime(new Date())}`} · {d.summary.staff} chuyên viên
+            {d.period.label}{d.closed ? ' · số liệu đã chốt' : ''} · {d.summary.staff} chuyên viên
             {d.summary.leaders ? `, ${d.summary.leaders} lãnh đạo có việc được giao` : ''}
           </p>
           <div className="stats">

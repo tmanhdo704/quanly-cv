@@ -172,13 +172,11 @@ function Scores() {
           <div className="card">
             <div className="detail-head">
               <h2>{kpi.data.period.label}</h2>
-              {kpi.data.closed ? (
+              {kpi.data.closed && (
                 <span className="badge status-hoan_thanh">
                   Đã chốt {formatDateTime(kpi.data.closedAt)}
                   {kpi.data.closedBy ? ` · ${kpi.data.closedBy}` : ''}
                 </span>
-              ) : (
-                <span className="badge status-giao">Số liệu tạm tính, chưa chốt</span>
               )}
             </div>
             {type === 'month' && <p className="muted small">Theo tháng chỉ để theo dõi; tiêu chí chung lấy theo phiếu đánh giá của quý chứa tháng này.</p>}
