@@ -683,7 +683,8 @@ export function vcSummaryBook(data, unit) {
   const rows = [];
   let i = 0;
   for (const g of ['lanh_dao', 'vien_chuc', 'hop_dong']) {
-    const list = data.rows.filter((x) => x.group === g);
+    // Người làm việc chưa đủ 06 tháng trong năm không xếp loại nên không ghi vào bảng tổng hợp.
+    const list = data.rows.filter((x) => x.group === g && !x.notRated);
     if (!list.length) continue;
     const q = data.quotas[g];
     rows.push({ values: [`${VC_GROUP_TITLES[g]}${q ? ` – tối đa ${q.max} người Hoàn thành xuất sắc (${q.percent}% của ${q.eligible} người đạt từ Hoàn thành tốt)` : ''}`], span: true });

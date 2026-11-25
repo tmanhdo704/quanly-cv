@@ -66,12 +66,20 @@ function People({ year }) {
   if (d.error) return <ErrorBox error={d.error} />;
   const { rows, quotas, org, groupLabels, percent } = d.data;
   const sel = selected ?? (rows.length === 1 ? rows[0].userId : null);
+  // Mở phiếu chấm chi tiết của một người và cuộn xuống chỗ phiếu.
+  const openSheet = (id) => {
+    setSelected(id);
+    setTimeout(() => document.getElementById('vc-sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  };
   return (
     <>
       <div className="card">
         <p className="muted small">
           Tập thể đơn vị: {org.rating ? <RatingBadge rating={org.rating} /> : 'chưa xếp loại'} ({num(org.total)} điểm). Số người Hoàn thành xuất sắc tối đa {percent}% số người
           đạt từ Hoàn thành tốt trong từng nhóm (lấy phần nguyên); người đứng đầu không xếp cao hơn mức của tập thể.
+        </p>
+        <p className="small">
+          Bấm <strong>Xem phiếu</strong> ở từng dòng để xem, tải phiếu đánh giá của người đó; bấm vào tên để mở phiếu chấm chi tiết bên dưới.
         </p>
         {rows.length ? (
           GROUP_ORDER.map((g) => {
@@ -94,11 +102,12 @@ function People({ year }) {
                         <th className="num">Tổng</th>
                         <th>Đề xuất</th>
                         <th>Xếp loại</th>
+                        <th>Phiếu</th>
                       </tr>
                     </thead>
                     <tbody>
                       {list.map((r) => (
-                        <tr key={r.userId} className={sel === r.userId ? 'selected' : ''} onClick={() => setSelected(r.userId)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(r.userId)}>
+                        <tr key={r.userId} className={sel === r.userId ? 'selected' : ''} onClick={() => openSheet(r.userId)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && openSheet(r.userId)}>
                           <td>
                             <strong>{r.name}</strong>
                             {r.userId === user.id && <span className="muted small"> (tôi)</span>}
@@ -121,6 +130,11 @@ function People({ year }) {
                             <RatingBadge rating={r.finalRating} short />
                             {r.decidedBy && <div className="muted small">{r.decidedBy}</div>}
                           </td>
+                          <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            <ExportPreview className="btn btn-small" href={`/api/kpi/vc/${year}/${r.userId}/export`}>
+                              Xem phiếu
+                            </ExportPreview>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -140,7 +154,11 @@ function People({ year }) {
           </div>
         )}
       </div>
-      {sel && <Sheet year={year} userId={sel} key={`${sel}-${year}`} onSaved={d.reload} />}
+      {sel && (
+        <div id="vc-sheet">
+          <Sheet year={year} userId={sel} key={`${sel}-${year}`} onSaved={d.reload} />
+        </div>
+      )}
     </>
   );
 }
