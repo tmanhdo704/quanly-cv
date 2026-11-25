@@ -189,7 +189,7 @@ function Scores() {
                 return (
                   <div key={g}>
                     {rows.some((r) => r.group !== g) && <h3 className="subhead">{GROUP_LABELS[g]}</h3>}
-                    <ScoreTable rows={list} selected={selected} onSelect={setSelected} me={user.id} />
+                    <ScoreTable rows={list} selected={selected} onSelect={setSelected} me={user.id} type={type} value={value} />
                   </div>
                 );
               })
@@ -227,7 +227,7 @@ function Scores() {
 }
 
 /** Bảng điểm một nhóm. Màn hình hẹp chỉ giữ Họ tên, Tổng, Mức. */
-function ScoreTable({ rows, selected, onSelect, me }) {
+function ScoreTable({ rows, selected, onSelect, me, type, value }) {
   return (
     <div className="table-wrap">
       <table className="kpi-table score-table">
@@ -251,6 +251,7 @@ function ScoreTable({ rows, selected, onSelect, me }) {
             </th>
             <th className="num">Tổng</th>
             <th>Mức tương ứng</th>
+            <th>Phiếu</th>
           </tr>
         </thead>
         <tbody>
@@ -286,11 +287,16 @@ function ScoreTable({ rows, selected, onSelect, me }) {
               <td>
                 <RatingBadge rating={r.rating} short />
               </td>
+              <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <ExportPreview className="btn btn-small" href={`/api/kpi/users/${r.userId}/export${qs({ period: type, value })}`} title="Phụ biểu 01A, 01B, (01C) và Mẫu 01">
+                  Xem phiếu
+                </ExportPreview>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="muted small">a, b, c tính theo %; * tiêu chí chung chưa chấm, tạm tính 30 điểm. Bấm một dòng để xem chi tiết và phiếu đánh giá.</p>
+      <p className="muted small">a, b, c tính theo %; * tiêu chí chung chưa chấm, tạm tính 30 điểm. Bấm Xem phiếu để xem, tải phiếu đánh giá của từng người; bấm vào tên để xem chi tiết điểm.</p>
     </div>
   );
 }
@@ -961,7 +967,7 @@ function YearView() {
                         <th className="num">Trung bình</th>
                         <th>Đề xuất</th>
                         <th>Xếp loại</th>
-                        <th />
+                        <th>Phiếu</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1048,8 +1054,8 @@ function YearRow({ r, year, isTP, isMe, onSaved }) {
           {r.reason && <div className="muted small">{r.reason}</div>}
         </td>
         <td className="nowrap">
-          <ExportPreview className="link small" href={`/api/kpi/year/${year}/${r.userId}/export`}>
-            Mẫu 02
+          <ExportPreview className="btn btn-small" href={`/api/kpi/year/${year}/${r.userId}/export`} title="Mẫu 02 – Phiếu xếp loại năm">
+            Xem phiếu
           </ExportPreview>
           {isTP && (
             <button type="button" className="link small" onClick={() => setOpen(!open)}>
