@@ -114,7 +114,7 @@ function People({ year }) {
                             <div className="muted small">
                               {r.position ? `${r.position} · ` : ''}
                               {r.tasks} việc trong năm
-                              {r.missing ? ` · còn ${r.missing} tiêu chí chưa chấm` : ''}
+                              {r.missing && !r.notRated ? ` · còn ${r.missing} tiêu chí chưa chấm` : ''}
                             </div>
                           </td>
                           <td className="num col-detail">{num(r.generalPoints)}</td>
@@ -122,13 +122,12 @@ function People({ year }) {
                           <td className="num">
                             <span className="kpi-total">{num(r.total)}</span>
                           </td>
-                          <td>
+                          {/* Chỉ ghi mức (một chữ); lý do (vượt tỷ lệ, giới hạn của người đứng đầu…) hiện khi rê chuột và trong phiếu chi tiết. */}
+                          <td className="nowrap" title={r.suggestNote ?? ''}>
                             {r.notRated ? <span className="muted small">Không xếp loại</span> : <RatingBadge rating={r.suggested} short />}
-                            {r.suggestNote && <div className="muted small">{r.suggestNote}</div>}
                           </td>
-                          <td>
-                            <RatingBadge rating={r.finalRating} short />
-                            {r.decidedBy && <div className="muted small">{r.decidedBy}</div>}
+                          <td className="nowrap" title={r.decidedBy ? `Chốt bởi ${r.decidedBy}` : 'Cấp có thẩm quyền chưa chốt mức xếp loại'}>
+                            {r.finalRating ? <RatingBadge rating={r.finalRating} short /> : <span className="muted small">{r.notRated ? '' : 'Chưa chốt'}</span>}
                           </td>
                           <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                             <ExportPreview className="btn btn-small" href={`/api/kpi/vc/${year}/${r.userId}/export`}>
