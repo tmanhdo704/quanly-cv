@@ -346,3 +346,21 @@ const vcEvaluationSchema = new Schema(
 vcEvaluationSchema.index({ user: 1, year: 1 }, { unique: true });
 vcEvaluationSchema.index({ unit: 1, year: 1 });
 export const VcEvaluation = mongoose.model('VcEvaluation', vcEvaluationSchema);
+
+// Phiếu theo dõi, đánh giá viên chức HẰNG QUÝ (Điều 12 Quy chế của đơn vị sự nghiệp): cùng tiêu chí Phụ lục II/III,
+// tiêu chí đo được tự tính từ công việc trong quý, còn lại tự chấm (self) và cấp có thẩm quyền chấm (official).
+// Điểm năm = trung bình các quý; phần cuối năm (ưu điểm, hạn chế, tự nhận mức, mức chính thức) vẫn ở VcEvaluation.
+const vcQuarterSchema = new Schema(
+  {
+    unit: { ...ref('Unit'), required: true },
+    user: { ...ref('User'), required: true },
+    periodKey: { type: String, required: true }, // 2026-Q3
+    year: { type: Number, required: true },
+    items: { type: Schema.Types.Mixed, default: {} },
+    updatedBy: ref('User'),
+  },
+  { timestamps: true },
+);
+vcQuarterSchema.index({ user: 1, periodKey: 1 }, { unique: true });
+vcQuarterSchema.index({ unit: 1, year: 1 });
+export const VcQuarter = mongoose.model('VcQuarter', vcQuarterSchema);

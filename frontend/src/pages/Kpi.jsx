@@ -19,7 +19,7 @@ import OrgAssessment from './OrgAssessment.jsx';
 import VienChuc from './VienChuc.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
 
-function currentValue(type) {
+export function currentValue(type) {
   const vn = new Date(Date.now() + 7 * 3600000);
   const y = vn.getUTCFullYear();
   const m = vn.getUTCMonth() + 1;
@@ -29,7 +29,7 @@ function currentValue(type) {
 }
 
 // Dùng ô chọn thay cho <input type="month"> vì Safari trên máy tính không hỗ trợ kiểu đó.
-function PeriodPicker({ type, value, onChange, types = ['quarter', 'month'] }) {
+export function PeriodPicker({ type, value, onChange, types = ['quarter', 'month'] }) {
   const year = Number(value.slice(0, 4));
   const thisYear = Number(currentValue('year'));
   const years = [];
@@ -1040,18 +1040,12 @@ function YearRow({ r, year, isTP, isMe, onSaved }) {
         <td className="num">
           <strong>{num(r.average)}</strong>
         </td>
-        <td>
+        {/* Chỉ ghi mức (một chữ); lý do hiện khi rê chuột. */}
+        <td className="nowrap" title={r.suggestNote ?? ''}>
           <RatingBadge rating={r.suggested} short />
-          {r.suggestNote && <div className="muted small">{r.suggestNote}</div>}
         </td>
-        <td>
-          <RatingBadge rating={r.finalRating} short />
-          {r.decidedBy && (
-            <div className="muted small">
-              {r.decidedBy} · {formatDate(r.decidedAt)}
-            </div>
-          )}
-          {r.reason && <div className="muted small">{r.reason}</div>}
+        <td className="nowrap" title={r.decidedBy ? `Chốt bởi ${r.decidedBy} · ${formatDate(r.decidedAt)}${r.reason ? ` · ${r.reason}` : ''}` : 'Cấp có thẩm quyền chưa chốt mức xếp loại'}>
+          {r.finalRating ? <RatingBadge rating={r.finalRating} short /> : <span className="muted small">Chưa chốt</span>}
         </td>
         <td className="nowrap">
           <ExportPreview className="btn btn-small" href={`/api/kpi/year/${year}/${r.userId}/export`} title="Mẫu 02 – Phiếu xếp loại năm">

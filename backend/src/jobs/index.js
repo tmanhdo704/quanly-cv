@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { env } from '../config/env.js';
 import { periodRange, previousPeriodValue } from '../services/kpi.js';
 import { closePeriod } from '../services/kpiStore.js';
+import { closeVcQuarter } from '../services/vienchuc.js';
 import { notify } from '../services/notify.js';
 import { usersWithPerm } from '../services/permissions.js';
 import { loadUnits, unitFilter } from '../services/units.js';
@@ -88,7 +89,7 @@ export async function runMonthlyCloseJob(now = new Date()) {
 
   const closed = [];
   const skipped = [];
-  // Mỗi đơn vị công chức chốt riêng; đơn vị viên chức đánh giá theo phiếu năm nên không chốt theo kỳ.
+  // Mỗi đơn vị công chức chốt riêng các kỳ tháng, quý, năm.
   const { units } = await loadUnits();
   for (const unit of units.filter((u) => u.active && u.kind === 'cong_chuc')) {
     for (const [type, value] of targets) {
@@ -98,6 +99,19 @@ export async function runMonthlyCloseJob(now = new Date()) {
         continue;
       }
       await closePeriod(type, value, { auto: true, now, unit: unit._id });
+      closed.push(`${unit.code}:${key}`);
+    }
+  }
+  // Đơn vị viên chức: theo dõi, đánh giá hằng quý (Quy chế của đơn vị) nên chốt quý vừa kết thúc.
+  if ([1, 4, 7, 10].includes(vnMonth)) {
+    const qValue = previousPeriodValue('quarter', now);
+    for (const unit of units.filter((u) => u.active && u.kind === 'vien_chuc')) {
+      const { key } = periodRange('quarter', qValue);
+      if (await KpiSnapshot.exists({ periodKey: key, ...unitFilter(unit._id) })) {
+        skipped.push(`${unit.code}:${key}`);
+        continue;
+      }
+      await closeVcQuarter(unit._id, key, { auto: true, now });
       closed.push(`${unit.code}:${key}`);
     }
   }

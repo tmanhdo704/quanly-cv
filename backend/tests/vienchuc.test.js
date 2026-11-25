@@ -140,4 +140,48 @@ describe('API viên chức', () => {
       assert.equal(r.body.subarray(0, 2).toString(), 'PK');
     }
   });
+
+  it('phiếu quý: tự chấm, chấm lại, điểm năm = trung bình các quý, chốt quý thì khoá', async () => {
+    const q = '2025-Q2';
+    let res = await gd.get(`/api/kpi/vc-q/${q}`);
+    assert.equal(res.status, 200);
+    let row = res.body.rows.find((r) => r.userId === u.vc.id);
+    assert.deepEqual([row.hasSheet, row.tasks], [false, 4]);
+    // Viên chức chỉ thấy dòng của mình; không tự chấm hộ người khác, không chấm lại.
+    assert.equal((await vc.get(`/api/kpi/vc-q/${q}`)).body.rows.length, 1);
+    assert.equal((await vc.put(`/api/kpi/vc-q/${q}/${u.hd.id}/self`).send({ items: {} })).status, 403);
+    assert.equal((await vc.put(`/api/kpi/vc-q/${q}/${u.vc.id}/review`).send({ items: {} })).status, 403);
+    assert.equal((await vc.put(`/api/kpi/vc-q/${q}/${u.vc.id}/self`).send({ items: { 'I.1.a': { self: 2 } } })).status, 400);
+    const manual = Object.fromEntries(leaves(VC_STAFF_CRITERIA).filter((c) => !c.auto).map((c) => [c.code, { self: c.max, note: 'Đạt' }]));
+    assert.equal((await vc.put(`/api/kpi/vc-q/${q}/${u.vc.id}/self`).send({ items: manual })).status, 200);
+    assert.equal((await gd.put(`/api/kpi/vc-q/${q}/${u.vc.id}/review`).send({ items: { 'II.2.c': { official: 3 } } })).status, 200);
+    const detail = (await vc.get(`/api/kpi/vc-q/${q}/${u.vc.id}`)).body;
+    assert.equal(detail.canSelfAssess, true);
+    assert.equal(detail.sheet.missing, 0);
+    assert.equal(detail.sheet.items.find((x) => x.code === 'II.2.c').used, 3);
+    row = (await gd.get(`/api/kpi/vc-q/${q}`)).body.rows.find((r) => r.userId === u.vc.id);
+    assert.equal(row.total, detail.sheet.total);
+    // Năm: người có phiếu quý chấm đủ thì điểm năm là trung bình các quý.
+    const yr = (await gd.get('/api/kpi/vc/2025')).body.rows.find((r) => r.userId === u.vc.id);
+    assert.equal(yr.source, 'quarters');
+    assert.equal(yr.total, detail.sheet.total);
+    assert.equal(yr.quarterScores.find((x) => x.key === q).total, detail.sheet.total);
+    // Chốt quý: lưu cố định, không sửa được; mở lại bằng xoá bản chốt.
+    assert.equal((await vc.post(`/api/kpi/vc-q/${q}/close`)).status, 403);
+    assert.equal((await gd.post(`/api/kpi/vc-q/${q}/close`)).status, 201);
+    assert.equal((await gd.post(`/api/kpi/vc-q/${q}/close`)).status, 409);
+    res = await gd.get(`/api/kpi/vc-q/${q}`);
+    assert.equal(res.body.closed, true);
+    assert.equal(res.body.rows.find((r) => r.userId === u.vc.id).total, detail.sheet.total);
+    assert.equal((await vc.put(`/api/kpi/vc-q/${q}/${u.vc.id}/self`).send({ items: manual })).status, 409);
+    assert.equal((await gd.post('/api/kpi/vc-q/2099-Q1/close')).status, 400);
+    const bin = (req) => req.buffer(true).parse((r, cb) => { const c = []; r.on('data', (x) => c.push(x)); r.on('end', () => cb(null, Buffer.concat(c))); });
+    for (const url of [`/api/kpi/vc-q/${q}/export`, `/api/kpi/vc-q/${q}/${u.vc.id}/export`]) {
+      const r = await bin(gd.get(url));
+      assert.equal(r.status, 200, url);
+      assert.equal(r.body.subarray(0, 2).toString(), 'PK');
+    }
+    assert.equal((await gd.delete(`/api/kpi/snapshots/${res.body.snapshotId}`)).status, 200);
+    assert.equal((await gd.get(`/api/kpi/vc-q/${q}`)).body.closed, false);
+  });
 });

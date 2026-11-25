@@ -4,10 +4,10 @@ import { LEVEL_LABELS, LEVEL_MAX_POINTS, RATING_LABELS, RATINGS, STAFF_TYPE_LABE
 import { requirePerm } from '../middleware/auth.js';
 import { Assessment, KpiSnapshot, OrgAssessment, User, YearRating } from '../models/index.js';
 import { DEDUCTION_RULES, GENERAL_CRITERIA, LEAF_CRITERIA, validateDeduction } from '../services/criteria.js';
-import { departmentBook, orgBook, personQuarterBook, sendBook, vcOrgBook, vcPersonBook, vcSummaryBook, yearPersonBook, yearSummaryBook } from '../services/exports.js';
-import { getVcSheet, getVcYear, orgSheet, vcOrgHints, VC_GROUP_LABELS } from '../services/vienchuc.js';
+import { departmentBook, orgBook, personQuarterBook, sendBook, vcOrgBook, vcPersonBook, vcQuarterBook, vcSummaryBook, yearPersonBook, yearSummaryBook } from '../services/exports.js';
+import { assertVcQuarterOpen, closeVcQuarter, criteriaFor, getVcQuarter, getVcSheet, getVcYear, orgSheet, vcOrgHints, VC_GROUP_LABELS } from '../services/vienchuc.js';
 import { leaves, VC_ORG_CRITERIA } from '../services/vcCriteria.js';
-import { VcEvaluation } from '../models/index.js';
+import { VcEvaluation, VcQuarter } from '../models/index.js';
 import { currentPeriodValue, FORMULA_DESCRIPTION, OUTCOME_LABELS, quarterKeyOf } from '../services/kpi.js';
 import {
   assertQuarterOpen,
@@ -437,7 +437,8 @@ router.get('/vc/:year/:userId/export', vcOnly, async (req, res) => {
   const user = await vcUser(req);
   const data = await getVcSheet(U(req), year, user);
   const row = (await getVcYear(U(req), year)).rows.find((r) => r.userId === String(user._id));
-  const wb = vcPersonBook({ year, user, criteria: data.criteria, sheet: data.sheet, evaluation: data.evaluation, row, unit: unitOfUser(req.user), leader: user.role === 'lanh_dao' });
+  const periodText = data.quarters?.length ? `Năm ${year} (trung bình ${data.quarters.join(', ')})` : undefined;
+  const wb = vcPersonBook({ year, periodText, user, criteria: data.criteria, sheet: data.sheet, evaluation: data.evaluation, row, unit: unitOfUser(req.user), leader: user.role === 'lanh_dao' });
   await sendBook(res, wb, `Phieu_danh_gia_${user.name}_${year}`);
 });
 
@@ -514,7 +515,7 @@ router.put('/vc/:year/:userId/review', vcOnly, canClose, async (req, res) => {
     if (data.finalRating && data.finalRating !== r.suggested && !data.reason && !doc.reason) {
       throw badRequest(`Mức chọn khác mức đề xuất (${RATING_LABELS[r.suggested] ?? 'chưa có'}): ghi rõ lý do.`);
     }
-    if (data.finalRating === 'htxs') {
+    if (data.finalRating === 'htxs' && !r.head) {
       const q = summary.quotas[r.group];
       const already = summary.rows.filter((x) => x.group === r.group && x.userId !== r.userId && x.finalRating === 'htxs').length;
       if (q && already + 1 > q.max) throw badRequest(`Nhóm này chỉ được tối đa ${q.max} người "Hoàn thành xuất sắc nhiệm vụ" (${q.percent}% của ${q.eligible} người đạt từ Hoàn thành tốt, lấy phần nguyên).`);
@@ -526,6 +527,96 @@ router.put('/vc/:year/:userId/review', vcOnly, canClose, async (req, res) => {
   doc.updatedBy = req.user._id;
   await doc.save();
   res.json({ ok: true });
+});
+
+// ───────────── Viên chức: theo dõi, đánh giá hằng quý (Điều 12 Quy chế) ─────────────
+
+router.get('/vc-q/:quarter', vcOnly, async (req, res) => {
+  const qKey = parse(quarterParam, req.params.quarter);
+  const { sheets: _sheets, ...data } = await getVcQuarter(U(req), qKey);
+  res.json({ ...data, rows: data.rows.filter((r) => canSeeUserKpi(req.user, r.userId)), groupLabels: VC_GROUP_LABELS, canClose: can(req.user, 'chot_kpi') });
+});
+
+router.get('/vc-q/:quarter/export', vcOnly, async (req, res) => {
+  if (!can(req.user, 'xem_kpi_phong')) throw forbidden('Bạn không có quyền xem kết quả của cả đơn vị.');
+  const qKey = parse(quarterParam, req.params.quarter);
+  await sendBook(res, vcQuarterBook(await getVcQuarter(U(req), qKey), unitOfUser(req.user)), `Tong_hop_danh_gia_${qKey}`);
+});
+
+async function vcQuarterDetail(req) {
+  const qKey = parse(quarterParam, req.params.quarter);
+  const user = await vcUser(req);
+  const q = await getVcQuarter(U(req), qKey, new Date(), [user]);
+  const row = q.rows.find((r) => r.userId === String(user._id));
+  const doc = await VcQuarter.findOne({ user: user._id, periodKey: qKey }).populate('updatedBy', 'name').lean();
+  return { qKey, user, q, row, doc, sheet: q.sheets[String(user._id)], criteria: criteriaFor(user) };
+}
+
+router.get('/vc-q/:quarter/:userId', vcOnly, async (req, res) => {
+  const { user, q, row, doc, sheet, criteria } = await vcQuarterDetail(req);
+  res.json({
+    period: q.period,
+    closed: q.closed,
+    user: { id: String(user._id), name: user.name, position: user.position, role: user.role },
+    criteria,
+    sheet,
+    row,
+    updatedAt: doc?.updatedAt ?? null,
+    updatedBy: doc?.updatedBy?.name ?? null,
+    canSelfAssess: !q.closed && sameId(req.user._id, user._id),
+    canReview: !q.closed && can(req.user, 'chot_kpi'),
+  });
+});
+
+router.get('/vc-q/:quarter/:userId/export', vcOnly, async (req, res) => {
+  const { qKey, user, q, row, sheet, criteria } = await vcQuarterDetail(req);
+  const wb = vcPersonBook({ year: Number(qKey.slice(0, 4)), periodText: q.period.label, withForm: false, user, criteria, sheet, evaluation: null, row, unit: unitOfUser(req.user), leader: user.role === 'lanh_dao' });
+  await sendBook(res, wb, `Phieu_danh_gia_${user.name}_${qKey}`);
+});
+
+/** Ghi điểm tự chấm/thuyết minh (self) hoặc điểm cấp có thẩm quyền (official) vào phiếu quý. */
+async function saveVcQuarter(req, field) {
+  const qKey = parse(quarterParam, req.params.quarter);
+  const user = await vcUser(req);
+  await assertVcQuarterOpen(U(req), qKey);
+  const schema =
+    field === 'self'
+      ? z.object({ items: z.record(z.object({ self: itemScore, note: z.string().trim().max(2000).optional() })) })
+      : z.object({ items: z.record(z.object({ official: itemScore })) });
+  const data = parse(schema, req.body);
+  const crit = Object.fromEntries(leaves(criteriaFor(user)).map((c) => [c.code, c]));
+  const doc = (await VcQuarter.findOne({ user: user._id, periodKey: qKey })) ?? new VcQuarter({ user: user._id, periodKey: qKey, year: Number(qKey.slice(0, 4)), unit: U(req) });
+  const items = { ...(doc.items ?? {}) };
+  for (const [code, v] of Object.entries(data.items)) {
+    const c = crit[code];
+    if (!c) throw badRequest(`Tiêu chí ${code} không có trong phiếu.`);
+    const val = v[field];
+    if (val != null && val > c.max) throw badRequest(`Tiêu chí ${code} tối đa ${c.max} điểm.`);
+    const next = { ...(items[code] ?? {}) };
+    if (val !== undefined) next[field] = val;
+    if (field === 'self' && v.note !== undefined) next.note = v.note;
+    items[code] = next;
+  }
+  doc.items = items;
+  doc.markModified('items');
+  doc.updatedBy = req.user._id;
+  await doc.save();
+}
+
+router.put('/vc-q/:quarter/:userId/self', vcOnly, async (req, res) => {
+  if (!sameId(req.user._id, parse(objectId, req.params.userId))) throw forbidden('Chỉ người được đánh giá mới tự chấm được.');
+  await saveVcQuarter(req, 'self');
+  res.json({ ok: true });
+});
+
+router.put('/vc-q/:quarter/:userId/review', vcOnly, canClose, async (req, res) => {
+  await saveVcQuarter(req, 'official');
+  res.json({ ok: true });
+});
+
+router.post('/vc-q/:quarter/close', vcOnly, canClose, async (req, res) => {
+  const snap = await closeVcQuarter(U(req), parse(quarterParam, req.params.quarter), { user: req.user });
+  res.status(201).json({ snapshot: { id: String(snap._id), periodKey: snap.periodKey, createdAt: snap.createdAt } });
 });
 
 // Tập thể đơn vị (Phụ lục I): tự chấm, điểm đánh giá, điều kiện Điều 6.

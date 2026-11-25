@@ -21,7 +21,10 @@
     "extract:positions": "node scripts/extract-positions.js",
     "import:phu-luc-3": "node --env-file-if-exists=.env scripts/import-phu-luc-3.js",
     "migrate:units": "node --env-file-if-exists=.env scripts/migrate-units.js",
-    "import:2026": "node --env-file-if-exists=.env scripts/import-2026.js"
+    "import:2026": "node --env-file-if-exists=.env scripts/import-2026.js",
+    "import:danh-muc-2025": "node --env-file-if-exists=.env scripts/import-danh-muc-2025.js",
+    "import:ttdvth": "node --env-file-if-exists=.env scripts/import-ttdvth-bao-cao.js",
+    "vc:quy-tu-phieu-nam": "node --env-file-if-exists=.env scripts/vc-quy-tu-phieu-nam.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.700.0",
