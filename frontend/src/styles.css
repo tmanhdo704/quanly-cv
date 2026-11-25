@@ -2956,3 +2956,14 @@ button.stat:hover {
   background: rgba(255, 255, 255, 0.18);
   border-radius: 3px;
 }
+
+/* Ô thao tác cuối bảng (Xem phiếu, Tự đánh giá, Xếp loại): xếp dọc để bảng không rộng quá khung. */
+.cell-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cell-actions .btn {
+  white-space: nowrap;
+}

@@ -545,22 +545,22 @@ function VcYearRow({ r, year, cols, isTP, isMe, onSaved }) {
         <td className="nowrap" title={r.decidedBy ? `Chốt bởi ${r.decidedBy} · ${formatDate(r.decidedAt)}${r.reason ? ` · ${r.reason}` : ''}` : 'Cấp có thẩm quyền chưa chốt mức xếp loại'}>
           {r.finalRating ? <RatingBadge rating={r.finalRating} short /> : <span className="muted small">{r.notRated ? '' : 'Chưa chốt'}</span>}
         </td>
-        <td className="nowrap">
-          <ExportPreview className="btn btn-small" href={`/api/kpi/vc/${year}/${r.userId}/export`} title="Phụ lục II/III (trung bình các quý) và Mẫu phiếu xếp loại">
-            Xem phiếu
-          </ExportPreview>
-          {isMe && (
-            <button type="button" className="link small" onClick={() => toggle('self')}>
-              {' '}
-              · Tự đánh giá
-            </button>
-          )}
-          {isTP && (
-            <button type="button" className="link small" onClick={() => toggle('review')}>
-              {' '}
-              · Xếp loại
-            </button>
-          )}
+        <td>
+          <div className="cell-actions">
+            <ExportPreview className="btn btn-small" href={`/api/kpi/vc/${year}/${r.userId}/export`} title="Phụ lục II/III (trung bình các quý) và Mẫu phiếu xếp loại">
+              Xem phiếu
+            </ExportPreview>
+            {isMe && (
+              <button type="button" className="link small" onClick={() => toggle('self')}>
+                Tự đánh giá
+              </button>
+            )}
+            {isTP && (
+              <button type="button" className="link small" onClick={() => toggle('review')}>
+                Xếp loại
+              </button>
+            )}
+          </div>
         </td>
       </tr>
       {open === 'self' && (

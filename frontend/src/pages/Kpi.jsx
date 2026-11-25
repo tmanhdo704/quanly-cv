@@ -1047,16 +1047,17 @@ function YearRow({ r, year, isTP, isMe, onSaved }) {
         <td className="nowrap" title={r.decidedBy ? `Chốt bởi ${r.decidedBy} · ${formatDate(r.decidedAt)}${r.reason ? ` · ${r.reason}` : ''}` : 'Cấp có thẩm quyền chưa chốt mức xếp loại'}>
           {r.finalRating ? <RatingBadge rating={r.finalRating} short /> : <span className="muted small">Chưa chốt</span>}
         </td>
-        <td className="nowrap">
-          <ExportPreview className="btn btn-small" href={`/api/kpi/year/${year}/${r.userId}/export`} title="Mẫu 02 – Phiếu xếp loại năm">
-            Xem phiếu
-          </ExportPreview>
-          {isTP && (
-            <button type="button" className="link small" onClick={() => setOpen(!open)}>
-              {' '}
-              · Xếp loại
-            </button>
-          )}
+        <td>
+          <div className="cell-actions">
+            <ExportPreview className="btn btn-small" href={`/api/kpi/year/${year}/${r.userId}/export`} title="Mẫu 02 – Phiếu xếp loại năm">
+              Xem phiếu
+            </ExportPreview>
+            {isTP && (
+              <button type="button" className="link small" onClick={() => setOpen(!open)}>
+                Xếp loại
+              </button>
+            )}
+          </div>
         </td>
       </tr>
       {open && (
