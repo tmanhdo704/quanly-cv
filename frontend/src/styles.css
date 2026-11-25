@@ -202,6 +202,9 @@ code {
 .sidebar-nav {
   flex: 1;
   overflow-y: auto;
+  /* Thanh cuộn mảnh, cùng tông nền tối (máy bật "luôn hiện thanh cuộn" không còn vệt xám to). */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   padding: var(--sp-3) var(--sp-3);
   display: flex;
   flex-direction: column;
@@ -311,6 +314,8 @@ code {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* Không để nội dung nào làm cả trang cuộn ngang (bảng rộng tự cuộn trong khung của nó). */
+  overflow-x: clip;
 }
 .topbar {
   position: sticky;
@@ -2048,6 +2053,7 @@ th.num {
   margin: var(--sp-3) 0;
 }
 .score-summary > div {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2873,6 +2879,9 @@ button.stat:hover {
 }
 .score-summary .badge {
   align-self: flex-start;
+  /* Mức xếp loại dài ("Hoàn thành xuất sắc nhiệm vụ") xuống dòng trong ô, không tràn ra ngoài. */
+  max-width: 100%;
+  white-space: normal;
 }
 .field-hint.danger {
   color: var(--danger);
@@ -2934,4 +2943,16 @@ button.stat:hover {
   max-width: 22rem;
   font-weight: 600;
   padding: 4px 8px;
+}
+
+/* Thanh cuộn menu bên trái trên Chrome/Safari. */
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
 }
