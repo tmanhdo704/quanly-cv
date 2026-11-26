@@ -51,11 +51,12 @@ export function parseDnis({ html, text }) {
 }
 
 /** Các dòng (mảng chữ của từng ô) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Quản lý". */
-export function parseCells(cells) {
+export function parseCells(cells, extras = []) {
   const seen = new Set();
   const out = [];
-  for (const r of cells) {
-    const row = rowFromCells(r);
+  for (const [i, r] of cells.entries()) {
+    const parsed = rowFromCells(r);
+    const row = parsed && extras[i] ? { ...parsed, ...extras[i] } : parsed;
     if (!row) continue;
     const key = `${row.number}|${row.issuedDate}|${row.summary}`;
     if (seen.has(key)) continue;

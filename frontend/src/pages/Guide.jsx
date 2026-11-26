@@ -250,7 +250,7 @@ export default function Guide() {
               <span className="muted small">
                 Nhanh hơn: trong trang Dán từ DNIS, mở mục <strong>Cách nhanh</strong> và kéo nút <strong>Gửi sang Quản lý</strong> lên thanh dấu trang của trình
                 duyệt (làm một lần). Từ đó, đang xem danh sách Văn bản đến trên DNIS chỉ cần bấm nút này, phần mềm tự mở với danh sách đã điền sẵn, không cần bôi đen
-                và dán.
+                và dán. Khi bấm Nhập, phần mềm tải luôn file đính kèm từ DNIS, đọc chữ trong PDF và gắn vào từng văn bản (giữ trang DNIS mở đến khi xong).
               </span>
             </li>
             <li>

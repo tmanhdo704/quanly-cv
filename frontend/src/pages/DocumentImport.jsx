@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
 import { parseCells, parseDnis } from '../dnisPaste.js';
-import { bookmarkletHref, cellsFromMessage, DNIS_ORIGIN, isTrustedSender, MSG_READY } from '../dnisBookmarklet.js';
+import { bookmarkletHref, DNIS_ORIGIN, fetchDnisFiles, isTrustedSender, MSG, rowsFromMessage } from '../dnisBookmarklet.js';
+import { isPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
 import { formatDate } from '../labels.js';
 import { IconBack } from '../components/icons.jsx';
 import PdfAttach from '../components/PdfAttach.jsx';
@@ -14,6 +15,8 @@ export default function DocumentImport() {
   const [rows, setRows] = useState(null); // [{...row, status, id, pick}]
   const [note, setNote] = useState('');
   const [imported, setImported] = useState(0);
+  const [fromDnis, setFromDnis] = useState(false); // danh sách đến từ nút trên DNIS (có thể kèm file)
+  const [progress, setProgress] = useState('');
   const { busy, error, setError, run } = useAction();
 
   const preview = (parsed, emptyMessage, okNote = '') => {
@@ -31,6 +34,7 @@ export default function DocumentImport() {
 
   const onPaste = (e) => {
     e.preventDefault();
+    setFromDnis(false);
     preview(
       parseDnis({ html: e.clipboardData.getData('text/html'), text: e.clipboardData.getData('text/plain') }),
       'Không đọc được dòng văn bản nào. Hãy bôi đen các dòng trong bảng "Văn bản đến" trên DNIS (hoặc bấm Ctrl+A cả trang), sao chép rồi dán lại.',
@@ -45,17 +49,25 @@ export default function DocumentImport() {
     if (!opener) return undefined;
     const onMessage = (e) => {
       if (e.source !== opener || !isTrustedSender(e.origin)) return;
-      const cells = cellsFromMessage(e.data);
-      if (!cells) return;
+      const list = rowsFromMessage(e.data);
+      if (!list) return;
+      setFromDnis(true);
+      const parsed = parseCells(
+        list.map((r) => r.cells),
+        list.map((r) => ({ dnisFiles: r.files })),
+      );
+      const nFiles = parsed.reduce((n, r) => n + r.dnisFiles.length, 0);
       previewRef.current(
-        parseCells(cells),
+        parsed,
         'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý", hoặc dán như cách dưới đây.',
-        'Đã nhận danh sách từ DNIS. Kiểm tra bảng xem trước rồi bấm Nhập.',
+        nFiles
+          ? `Đã nhận danh sách từ DNIS, kèm ${nFiles} file. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ tải file từ DNIS, đọc chữ và gắn vào từng văn bản. Giữ trang DNIS mở trong lúc nhập.`
+          : 'Đã nhận danh sách từ DNIS (không thấy link file trong bảng, file vẫn tải rồi kéo thả ở mục 2). Kiểm tra bảng xem trước rồi bấm Nhập.',
       );
     };
     window.addEventListener('message', onMessage);
     try {
-      opener.postMessage({ type: MSG_READY }, import.meta.env.DEV ? '*' : DNIS_ORIGIN);
+      opener.postMessage({ type: MSG.READY }, import.meta.env.DEV ? '*' : DNIS_ORIGIN);
     } catch {
       /* cửa sổ mở trang này không phải DNIS */
     }
@@ -65,14 +77,69 @@ export default function DocumentImport() {
   const picked = rows?.filter((r) => r.pick) ?? [];
   const toggle = (i) => setRows(rows.map((r, j) => (j === i ? { ...r, pick: !r.pick } : r)));
 
+  const fileCount = (list) => list.reduce((n, r) => n + (r.dnisFiles?.length ?? 0), 0);
+
+  /** Xin DNIS tải file của các văn bản vừa tạo, đọc chữ PDF ngay trên máy, gắn vào văn bản. */
+  const attachDnisFiles = async (created) => {
+    const opener = window.opener;
+    const owner = new Map(); // id file trên DNIS → id văn bản
+    const names = new Map();
+    for (const { row, docId } of created) {
+      for (const f of row.dnisFiles ?? []) {
+        owner.set(f.id, docId);
+        names.set(f.id, f.name ? `${f.name} (${row.number || row.summary.slice(0, 40)})` : `file của ${row.number || row.summary.slice(0, 40)}`);
+      }
+    }
+    if (!owner.size) return { ok: 0, failed: [] };
+    if (!opener || opener.closed) return { ok: 0, failed: [{ name: `${owner.size} file`, reason: 'trang DNIS đã đóng nên không tải được' }] };
+    const texts = new Map(); // id văn bản → [chữ đọc được]
+    const failed = [];
+    let ok = 0;
+    let done = 0;
+    let chain = Promise.resolve();
+    setProgress(`Đang tải file từ DNIS (0/${owner.size})…`);
+    await fetchDnisFiles(opener, [...owner.keys()], (fileId, file, reason) => {
+      chain = chain.then(async () => {
+        const docId = owner.get(fileId);
+        try {
+          if (!file) throw new Error(reason);
+          const text = isPdf(file) ? await pdfToText(file).catch(() => '') : '';
+          const fd = new FormData();
+          fd.append('files', file);
+          await api.post(`/documents/${docId}/files`, fd);
+          if (text) texts.set(docId, [...(texts.get(docId) ?? []), text]);
+          ok += 1;
+        } catch (err) {
+          failed.push({ name: file?.name || names.get(fileId), reason: err.message });
+        }
+        done += 1;
+        setProgress(`Đang tải file từ DNIS (${done}/${owner.size})…`);
+      });
+    });
+    await chain;
+    for (const [docId, list] of texts) await api.patch(`/documents/${docId}`, { content: list.join('\n\n').slice(0, MAX_CONTENT) });
+    return { ok, failed };
+  };
+
   const submit = () =>
     run(async () => {
-      const payload = picked.map(({ status, id, pick, ...r }) => r);
+      const payload = picked.map(({ status, id, pick, dnisFiles, ...r }) => r);
       const res = await api.post('/documents/import', { rows: payload });
-      if (res.created === 1) return navigate(`/van-ban/${res.results.find((r) => r.status === 'created').id}`);
+      const created = res.results.map((r, i) => ({ ...r, row: picked[i] })).filter((r) => r.status === 'created').map((r) => ({ row: r.row, docId: r.id }));
+      let files = { ok: 0, failed: [] };
+      try {
+        files = await attachDnisFiles(created);
+      } finally {
+        setProgress('');
+      }
+      const fileNote = files.ok ? `, gắn ${files.ok} file` : '';
+      const failNote = files.failed.length ? ` Không lấy được: ${files.failed.map((f) => `${f.name} (${f.reason})`).join('; ')}. File này tải từ DNIS rồi kéo thả ở mục 2.` : '';
+      if (res.created === 1 && !files.failed.length) return navigate(`/van-ban/${created[0].docId}`);
       setRows(null);
       setImported((n) => n + 1);
-      setNote(`Đã nhập ${res.created} văn bản${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}. Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`);
+      setNote(
+        `Đã nhập ${res.created} văn bản${fileNote}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`,
+      );
     });
 
   return (
@@ -114,6 +181,7 @@ export default function DocumentImport() {
                   <th>Trích yếu</th>
                   <th>Đơn vị ban hành</th>
                   <th>XLC</th>
+                  {fromDnis && <th>File</th>}
                 </tr>
               </thead>
               <tbody>
@@ -140,6 +208,11 @@ export default function DocumentImport() {
                     <td className="col-title">{r.summary}</td>
                     <td data-label="Đơn vị ban hành">{r.issuer || '—'}</td>
                     <td data-label="XLC">{r.handler || '—'}</td>
+                    {fromDnis && (
+                      <td data-label="File" title={(r.dnisFiles ?? []).map((f) => f.name).join('\n')}>
+                        {r.dnisFiles?.length || '—'}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -147,7 +220,7 @@ export default function DocumentImport() {
           </div>
           <div className="row subsection">
             <button className="btn btn-primary" disabled={busy || !picked.length} onClick={submit}>
-              {busy ? 'Đang nhập…' : `Nhập ${picked.length} văn bản`}
+              {progress || (busy ? 'Đang nhập…' : `Nhập ${picked.length} văn bản${fromDnis && fileCount(picked) ? ` và ${fileCount(picked)} file` : ''}`)}
             </button>
             <button className="btn" onClick={() => setRows(null)}>
               Huỷ
@@ -206,7 +279,7 @@ function BookmarkletHelp() {
         </li>
       </ol>
       <p className="muted small">
-        Nút chỉ đọc bảng văn bản đang hiện trên màn hình DNIS, không lấy mật khẩu DNIS. Nếu DNIS chia nhiều trang, chọn hiện nhiều dòng hơn hoặc bấm nút ở từng trang.
+        Nút chỉ đọc bảng văn bản đang hiện trên màn hình DNIS và tải file đính kèm của các văn bản bạn chọn nhập, không lấy mật khẩu DNIS. Giữ trang DNIS mở đến khi nhập xong. Nếu DNIS chia nhiều trang, chọn hiện nhiều dòng hơn hoặc bấm nút ở từng trang.
         Không kéo được (Safari)? Tạo một dấu trang bất kỳ, sửa địa chỉ của nó thành đoạn mã{' '}
         <button type="button" className="link-button" onClick={copy}>
           {copied ? 'đã sao chép' : 'sao chép tại đây'}
