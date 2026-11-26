@@ -34,6 +34,21 @@ export function rowFromCells(cells) {
   };
 }
 
+/** Bản ghi đọc từ thuộc tính dòng DNIS ({ summary, number, issuedDate: "dd/mm/yyyy", ... }) → văn bản. */
+export function rowFromRecord(r) {
+  const summary = clean(r?.summary);
+  if (!summary) return null;
+  return {
+    summary,
+    arrivalNumber: clean(r.arrivalNumber),
+    number: clean(r.number).replace(/\s*([-/.])\s*/g, '$1'),
+    issuedDate: toIsoDate(r.issuedDate),
+    receivedDate: toIsoDate(r.receivedDate),
+    issuer: clean(r.issuer),
+    handler: clean(r.handler),
+  };
+}
+
 function rowsFromHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   return [...doc.querySelectorAll('tr')].map((tr) => [...tr.querySelectorAll('td,th')].map((td) => td.textContent));
@@ -50,12 +65,12 @@ export function parseDnis({ html, text }) {
   return parseCells(cells);
 }
 
-/** Các dòng (mảng chữ của từng ô) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Quản lý". */
+/** Các dòng (mảng chữ của từng ô, hoặc bản ghi từ DNIS) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Quản lý". */
 export function parseCells(cells, extras = []) {
   const seen = new Set();
   const out = [];
   for (const [i, r] of cells.entries()) {
-    const parsed = rowFromCells(r);
+    const parsed = Array.isArray(r) ? rowFromCells(r) : rowFromRecord(r);
     const row = parsed && extras[i] ? { ...parsed, ...extras[i] } : parsed;
     if (!row) continue;
     const key = `${row.number}|${row.issuedDate}|${row.summary}`;

@@ -53,15 +53,15 @@ export default function DocumentImport() {
       if (!list) return;
       setFromDnis(true);
       const parsed = parseCells(
-        list.map((r) => r.cells),
+        list.map((r) => r.item),
         list.map((r) => ({ dnisFiles: r.files })),
       );
-      const nFiles = parsed.reduce((n, r) => n + r.dnisFiles.length, 0);
+      const nFiles = parsed.filter((r) => r.dnisFiles.length).length;
       previewRef.current(
         parsed,
         'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý", hoặc dán như cách dưới đây.',
         nFiles
-          ? `Đã nhận danh sách từ DNIS, kèm ${nFiles} file. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ tải file từ DNIS, đọc chữ và gắn vào từng văn bản. Giữ trang DNIS mở trong lúc nhập.`
+          ? `Đã nhận danh sách từ DNIS, ${nFiles} văn bản có file đính kèm. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ tải file từ DNIS, đọc chữ và gắn vào từng văn bản. Giữ trang DNIS mở trong lúc nhập.`
           : 'Đã nhận danh sách từ DNIS (không thấy link file trong bảng, file vẫn tải rồi kéo thả ở mục 2). Kiểm tra bảng xem trước rồi bấm Nhập.',
       );
     };
@@ -77,47 +77,45 @@ export default function DocumentImport() {
   const picked = rows?.filter((r) => r.pick) ?? [];
   const toggle = (i) => setRows(rows.map((r, j) => (j === i ? { ...r, pick: !r.pick } : r)));
 
-  const fileCount = (list) => list.reduce((n, r) => n + (r.dnisFiles?.length ?? 0), 0);
+  const withFiles = (list) => list.filter((r) => r.dnisFiles?.length).length;
 
   /** Xin DNIS tải file của các văn bản vừa tạo, đọc chữ PDF ngay trên máy, gắn vào văn bản. */
   const attachDnisFiles = async (created) => {
     const opener = window.opener;
-    const owner = new Map(); // id file trên DNIS → id văn bản
-    const names = new Map();
+    const owner = new Map(); // id gói file trên DNIS → { docId, label }
     for (const { row, docId } of created) {
-      for (const f of row.dnisFiles ?? []) {
-        owner.set(f.id, docId);
-        names.set(f.id, f.name ? `${f.name} (${row.number || row.summary.slice(0, 40)})` : `file của ${row.number || row.summary.slice(0, 40)}`);
-      }
+      for (const f of row.dnisFiles ?? []) owner.set(f.id, { docId, label: row.number || row.summary.slice(0, 40) });
     }
     if (!owner.size) return { ok: 0, failed: [] };
-    if (!opener || opener.closed) return { ok: 0, failed: [{ name: `${owner.size} file`, reason: 'trang DNIS đã đóng nên không tải được' }] };
-    const texts = new Map(); // id văn bản → [chữ đọc được]
+    if (!opener || opener.closed) return { ok: 0, failed: [{ name: `File của ${owner.size} văn bản`, reason: 'trang DNIS đã đóng nên không tải được' }] };
     const failed = [];
     let ok = 0;
     let done = 0;
     let chain = Promise.resolve();
-    setProgress(`Đang tải file từ DNIS (0/${owner.size})…`);
-    await fetchDnisFiles(opener, [...owner.keys()], (fileId, file, reason) => {
+    setProgress(`Đang lấy file từ DNIS (0/${owner.size} văn bản)…`);
+    await fetchDnisFiles(opener, [...owner.keys()], (bundleId, files, errors) => {
       chain = chain.then(async () => {
-        const docId = owner.get(fileId);
-        try {
-          if (!file) throw new Error(reason);
-          const text = isPdf(file) ? await pdfToText(file).catch(() => '') : '';
-          const fd = new FormData();
-          fd.append('files', file);
-          await api.post(`/documents/${docId}/files`, fd);
-          if (text) texts.set(docId, [...(texts.get(docId) ?? []), text]);
-          ok += 1;
-        } catch (err) {
-          failed.push({ name: file?.name || names.get(fileId), reason: err.message });
+        const { docId, label } = owner.get(bundleId);
+        for (const reason of errors) if (reason !== 'Văn bản không có file đính kèm') failed.push({ name: label, reason });
+        const texts = [];
+        for (const file of files) {
+          try {
+            const text = isPdf(file) ? await pdfToText(file).catch(() => '') : '';
+            const fd = new FormData();
+            fd.append('files', file);
+            await api.post(`/documents/${docId}/files`, fd);
+            if (text) texts.push(text);
+            ok += 1;
+          } catch (err) {
+            failed.push({ name: `${file.name} (${label})`, reason: err.status === 413 ? 'file quá lớn để tải lên' : err.message });
+          }
         }
+        if (texts.length) await api.patch(`/documents/${docId}`, { content: texts.join('\n\n').slice(0, MAX_CONTENT) }).catch(() => {});
         done += 1;
-        setProgress(`Đang tải file từ DNIS (${done}/${owner.size})…`);
+        setProgress(`Đang lấy file từ DNIS (${done}/${owner.size} văn bản)…`);
       });
     });
     await chain;
-    for (const [docId, list] of texts) await api.patch(`/documents/${docId}`, { content: list.join('\n\n').slice(0, MAX_CONTENT) });
     return { ok, failed };
   };
 
@@ -210,7 +208,7 @@ export default function DocumentImport() {
                     <td data-label="XLC">{r.handler || '—'}</td>
                     {fromDnis && (
                       <td data-label="File" title={(r.dnisFiles ?? []).map((f) => f.name).join('\n')}>
-                        {r.dnisFiles?.length || '—'}
+                        {r.dnisFiles?.length ? 'Có' : '—'}
                       </td>
                     )}
                   </tr>
@@ -220,7 +218,7 @@ export default function DocumentImport() {
           </div>
           <div className="row subsection">
             <button className="btn btn-primary" disabled={busy || !picked.length} onClick={submit}>
-              {progress || (busy ? 'Đang nhập…' : `Nhập ${picked.length} văn bản${fromDnis && fileCount(picked) ? ` và ${fileCount(picked)} file` : ''}`)}
+              {progress || (busy ? 'Đang nhập…' : `Nhập ${picked.length} văn bản${fromDnis && withFiles(picked) ? ' kèm file' : ''}`)}
             </button>
             <button className="btn" onClick={() => setRows(null)}>
               Huỷ
