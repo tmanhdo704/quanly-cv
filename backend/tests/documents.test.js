@@ -184,6 +184,7 @@ describe('Dán văn bản đến từ DNIS', () => {
     const again = await pp.post('/api/documents/import').send({ rows: [{ ...rows[0], number: '343/kh-ubnd' }, rows[1], rows[1]] });
     assert.equal(again.body.created, 0);
     assert.equal(again.body.duplicates, 3);
+    assert.equal(again.body.results[0].hasFiles, false); // văn bản đã có, chưa có file → còn lấy file bổ sung được
 
     // Cùng số ký hiệu nhưng khác ngày ban hành là văn bản khác.
     const other = await tp.post('/api/documents/import').send({ rows: [{ ...rows[0], issuedDate: '2026-11-24' }] });

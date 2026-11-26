@@ -142,7 +142,7 @@ async function findExisting(unit, row) {
   const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
   if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
   else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
-  const found = await Document.find(filter).select('_id summary issuer').limit(5);
+  const found = await Document.find(filter).select('_id summary issuer files').limit(5);
   return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
 }
 
@@ -159,7 +159,8 @@ router.post('/import', requireLeader, async (req, res) => {
     const key = norm(`${row.number || row.summary}|${row.issuedDate?.toISOString() ?? ''}|${row.number ? row.issuer : ''}`);
     const existing = await findExisting(unit, row);
     if (existing || seen.has(key)) {
-      results.push({ status: 'duplicate', id: existing ? String(existing._id) : null });
+      // hasFiles: văn bản đã có nhưng chưa gắn file thì vẫn lấy file từ DNIS bổ sung được.
+      results.push({ status: 'duplicate', id: existing ? String(existing._id) : null, hasFiles: existing ? existing.files.length > 0 : undefined });
       continue;
     }
     seen.add(key);

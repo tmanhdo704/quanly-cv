@@ -3692,3 +3692,13 @@ th.num {
     display: none;
   }
 }
+
+/* Bảng xem trước nhập từ DNIS: văn bản đã có vẫn chọn lấy file bổ sung */
+.take-files {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  white-space: nowrap;
+  color: var(--ink);
+}

@@ -10,12 +10,14 @@
  *   phần mềm → DNIS  { type: READY }                      trang nhận đã mở xong
  *   DNIS → phần mềm  { type: ROWS, rows, files }          rows: chữ từng ô; files[i]: [{ id, name }] link file của dòng i
  *   phần mềm → DNIS  { type: FILES, ids }                 xin tải các file (chỉ của văn bản vừa nhập)
+ *   DNIS → phần mềm  { type: ACK }                        đã nhận yêu cầu, đang tải (để phần mềm biết trang DNIS còn nghe)
  *   DNIS → phần mềm  { type: FILE, id, name, mime, buf }  hoặc { type: FILE, id, error }, mỗi file một tin
  * DNIS chỉ tải các link chính nó đã tìm thấy (theo số thứ tự id), không tải địa chỉ do phần mềm gửi sang.
  */
 
 export const DNIS_ORIGIN = 'https://dnis.dongnai.gov.vn';
-export const MSG = { READY: 'qlcv-dnis-ready', ROWS: 'qlcv-dnis-rows', FILES: 'qlcv-dnis-files', FILE: 'qlcv-dnis-file' };
+// Tên tin nhắn có số phiên bản: nút cũ còn nghe trên trang DNIS (chưa tải lại trang) sẽ bỏ qua tin của bản mới.
+export const MSG = { READY: 'qlcv-dnis3-ready', ROWS: 'qlcv-dnis3-rows', FILES: 'qlcv-dnis3-files', ACK: 'qlcv-dnis3-ack', FILE: 'qlcv-dnis3-file' };
 export const IMPORT_PATH = '/van-ban/nhap-dnis';
 
 /**
@@ -135,7 +137,15 @@ function dnisSend(APP, PATH, M) {
     return n || fallback || 'tai-lieu';
   };
   var download = function (url, name) {
-    return fetch(url, { credentials: 'include' }).then(function (res) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () {
+      if (ctl) ctl.abort();
+    }, 90000);
+    return fetch(url, { credentials: 'include', signal: ctl ? ctl.signal : undefined })
+      .catch(function (e) {
+        throw new Error(name + (e && e.name === 'AbortError' ? ': DNIS không trả file sau 90 giây' : ': không tải được (' + ((e && e.message) || e) + ')'));
+      })
+      .then(function (res) {
       if (!res.ok) throw new Error(name + ': DNIS trả lỗi ' + res.status);
       var mime = (res.headers.get('content-type') || '').split(';')[0];
       if (/text\/html/i.test(mime)) {
@@ -145,10 +155,15 @@ function dnisSend(APP, PATH, M) {
         });
       }
       return res.arrayBuffer().then(function (buf) {
+        clearTimeout(timer);
         if (buf.byteLength > 30 * 1024 * 1024) throw new Error(name + ': file lớn hơn 30 MB');
         return { name: fileName(res, name), mime: mime, buf: buf };
       });
-    });
+    })
+      .catch(function (e) {
+        clearTimeout(timer);
+        throw e;
+      });
   };
   // Danh sách file của một văn bản DNIS: gọi đúng hàm trang DNIS dùng khi bấm biểu tượng tải file.
   var listDnis = function (b) {
@@ -220,26 +235,27 @@ function dnisSend(APP, PATH, M) {
         );
       });
   };
-  if (!window.__qlcvDnisOn) {
-    window.__qlcvDnisOn = 1;
-    window.addEventListener('message', function (e) {
-      if (e.origin !== APP || !e.data) return;
-      var src = e.source;
-      var reply = function (msg, transfer) {
-        src.postMessage(msg, APP, transfer || []);
-      };
-      if (e.data.type === M.READY && window.__qlcvDnis) {
-        reply(window.__qlcvDnis);
-        window.__qlcvDnis = null;
-      } else if (e.data.type === M.FILES && e.data.ids && e.data.ids.length) {
-        e.data.ids.slice(0, 200).reduce(function (p, id) {
-          return p.then(function () {
-            return fetchBundle(Number(id), reply);
-          });
-        }, Promise.resolve());
-      }
-    });
-  }
+  // Mỗi lần bấm nút: gỡ bộ nghe của lần bấm trước (có thể là bản cũ hơn) rồi gắn bộ nghe mới.
+  if (window.__qlcvDnisH) window.removeEventListener('message', window.__qlcvDnisH);
+  window.__qlcvDnisH = function (e) {
+    if (e.origin !== APP || !e.data) return;
+    var src = e.source;
+    var reply = function (msg, transfer) {
+      src.postMessage(msg, APP, transfer || []);
+    };
+    if (e.data.type === M.READY && window.__qlcvDnis) {
+      reply(window.__qlcvDnis);
+      window.__qlcvDnis = null;
+    } else if (e.data.type === M.FILES && e.data.ids && e.data.ids.length) {
+      reply({ type: M.ACK });
+      e.data.ids.slice(0, 200).reduce(function (p, id) {
+        return p.then(function () {
+          return fetchBundle(Number(id), reply);
+        });
+      }, Promise.resolve());
+    }
+  };
+  window.addEventListener('message', window.__qlcvDnisH);
   var win = window.open(APP + PATH, 'qlcv-dnis');
   if (!win) alert('Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên (popup) với trang DNIS rồi bấm lại.');
 }
@@ -285,32 +301,42 @@ const EXT_BY_MIME = { 'application/pdf': '.pdf', 'application/msword': '.doc', '
  * Xin trang DNIS (cửa sổ đã mở trang này) tải file theo id (mỗi id = các file của một văn bản).
  * Gọi onResult(id, File[], lỗi[]) cho từng id; trả về khi đã nhận đủ hoặc quá thời gian chờ.
  */
-export function fetchDnisFiles(opener, ids, onResult, { perIdMs = 120000 } = {}) {
+export function fetchDnisFiles(opener, ids, onResult, { ackMs = 15000, perIdMs = 300000 } = {}) {
   return new Promise((resolve) => {
     const waiting = new Set(ids);
     let timer;
+    let acked = false;
     const finish = () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
-      for (const id of waiting) onResult(id, [], ['Không nhận được file (trang DNIS đã đóng hoặc mất kết nối)']);
+      const why = acked
+        ? 'Không nhận được file (trang DNIS đã đóng hoặc mất kết nối)'
+        : 'Trang DNIS không phản hồi. Hãy tải lại trang DNIS (F5), bấm lại nút "Gửi sang Quản lý" rồi bấm Nhập để lấy file';
+      for (const id of waiting) onResult(id, [], [why]);
       resolve();
     };
-    const arm = () => {
+    const arm = (ms) => {
       clearTimeout(timer);
-      timer = setTimeout(finish, perIdMs);
+      timer = setTimeout(finish, ms);
     };
     function onMessage(e) {
-      if (e.source !== opener || !isTrustedSender(e.origin) || e.data?.type !== MSG.FILE || !waiting.has(e.data.id)) return;
+      if (e.source !== opener || !isTrustedSender(e.origin)) return;
+      if (e.data?.type === MSG.ACK) {
+        acked = true;
+        return arm(perIdMs);
+      }
+      if (e.data?.type !== MSG.FILE || !waiting.has(e.data.id)) return;
+      acked = true;
       const { id } = e.data;
       waiting.delete(id);
       const errors = (Array.isArray(e.data.errors) ? e.data.errors : []).slice(0, 20).map((x) => str(x, 300));
       const got = (Array.isArray(e.data.files) ? e.data.files : []).slice(0, 20).filter((f) => f?.buf instanceof ArrayBuffer).map(toFile);
       onResult(id, got, errors);
-      if (waiting.size) arm();
+      if (waiting.size) arm(perIdMs);
       else finish();
     }
     window.addEventListener('message', onMessage);
-    arm();
+    arm(ackMs);
     opener.postMessage({ type: MSG.FILES, ids }, import.meta.env.DEV ? '*' : DNIS_ORIGIN);
   });
 }

@@ -27,7 +27,15 @@ export default function DocumentImport() {
     }
     run(async () => {
       const { results } = await api.post('/documents/import', { rows: parsed, dryRun: true });
-      setRows(parsed.map((r, i) => ({ ...r, ...results[i], pick: results[i].status === 'new' })));
+      setRows(
+        parsed.map((r, i) => ({
+          ...r,
+          ...results[i],
+          pick: results[i].status === 'new',
+          // Văn bản đã có nhưng chưa có file: mặc định lấy file từ DNIS bổ sung.
+          pickFiles: results[i].status === 'duplicate' && !!results[i].id && !!r.dnisFiles?.length && !results[i].hasFiles,
+        })),
+      );
       setNote(okNote);
     });
   };
@@ -75,7 +83,8 @@ export default function DocumentImport() {
   }, []);
 
   const picked = rows?.filter((r) => r.pick) ?? [];
-  const toggle = (i) => setRows(rows.map((r, j) => (j === i ? { ...r, pick: !r.pick } : r)));
+  const filesOnly = rows?.filter((r) => r.pickFiles) ?? []; // văn bản đã có, chỉ lấy thêm file
+  const toggle = (i, key = 'pick') => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: !r[key] } : r)));
 
   const withFiles = (list) => list.filter((r) => r.dnisFiles?.length).length;
 
@@ -121,23 +130,28 @@ export default function DocumentImport() {
 
   const submit = () =>
     run(async () => {
-      const payload = picked.map(({ status, id, pick, dnisFiles, ...r }) => r);
-      const res = await api.post('/documents/import', { rows: payload });
+      const payload = picked.map(({ status, id, pick, pickFiles, hasFiles, dnisFiles, ...r }) => r);
+      const res = picked.length ? await api.post('/documents/import', { rows: payload }) : { results: [], created: 0, duplicates: 0 };
       const created = res.results.map((r, i) => ({ ...r, row: picked[i] })).filter((r) => r.status === 'created').map((r) => ({ row: r.row, docId: r.id }));
+      const existing = filesOnly.map((r) => ({ row: r, docId: r.id }));
       let files = { ok: 0, failed: [] };
       try {
-        files = await attachDnisFiles(created);
+        files = await attachDnisFiles([...created, ...existing]);
       } finally {
         setProgress('');
       }
       const fileNote = files.ok ? `, gắn ${files.ok} file` : '';
-      const failNote = files.failed.length ? ` Không lấy được: ${files.failed.map((f) => `${f.name} (${f.reason})`).join('; ')}. File này tải từ DNIS rồi kéo thả ở mục 2.` : '';
-      if (res.created === 1 && !files.failed.length) return navigate(`/van-ban/${created[0].docId}`);
+      const failNote = files.failed.length ? ` Không lấy được: ${files.failed.map((f) => `${f.name} (${f.reason})`).join('; ')}.` : '';
+      if (res.created === 1 && !existing.length && !files.failed.length) return navigate(`/van-ban/${created[0].docId}`);
       setRows(null);
       setImported((n) => n + 1);
-      setNote(
-        `Đã nhập ${res.created} văn bản${fileNote}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`,
-      );
+      const head =
+        res.created || !existing.length
+          ? `Đã nhập ${res.created} văn bản${fileNote}`
+          : files.ok
+            ? `Đã gắn ${files.ok} file cho ${existing.length} văn bản đã có`
+            : `Chưa lấy được file cho ${existing.length} văn bản đã có`;
+      setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`);
     });
 
   return (
@@ -188,9 +202,16 @@ export default function DocumentImport() {
                     <td className="stt">
                       {r.status === 'duplicate' ? (
                         r.id ? (
-                          <Link to={`/van-ban/${r.id}`} className="small">
-                            Đã có
-                          </Link>
+                          <>
+                            <Link to={`/van-ban/${r.id}`} className="small">
+                              Đã có
+                            </Link>
+                            {fromDnis && r.dnisFiles?.length > 0 && (
+                              <label className="small take-files">
+                                <input type="checkbox" checked={r.pickFiles} onChange={() => toggle(i, 'pickFiles')} /> Lấy file
+                              </label>
+                            )}
+                          </>
                         ) : (
                           <span className="small">Trùng</span>
                         )
@@ -217,8 +238,13 @@ export default function DocumentImport() {
             </table>
           </div>
           <div className="row subsection">
-            <button className="btn btn-primary" disabled={busy || !picked.length} onClick={submit}>
-              {progress || (busy ? 'Đang nhập…' : `Nhập ${picked.length} văn bản${fromDnis && withFiles(picked) ? ' kèm file' : ''}`)}
+            <button className="btn btn-primary" disabled={busy || (!picked.length && !filesOnly.length)} onClick={submit}>
+              {progress ||
+                (busy
+                  ? 'Đang nhập…'
+                  : picked.length
+                    ? `Nhập ${picked.length} văn bản${fromDnis && withFiles(picked) ? ' kèm file' : ''}${filesOnly.length ? `, lấy file cho ${filesOnly.length} văn bản đã có` : ''}`
+                    : `Lấy file cho ${filesOnly.length} văn bản đã có`)}
             </button>
             <button className="btn" onClick={() => setRows(null)}>
               Huỷ
