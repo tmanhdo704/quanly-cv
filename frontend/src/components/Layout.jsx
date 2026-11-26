@@ -1,4 +1,3 @@
-import Clock from './Clock.jsx';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { defaultView, viewCount, viewsFor } from '../taskViews.js';
@@ -10,6 +9,7 @@ import {
   IconAlert,
   IconAll,
   IconBell,
+  IconUser,
   IconDeclined,
   IconDone,
   IconInbox,
@@ -19,12 +19,13 @@ import {
   IconChart,
   IconStats,
   IconClose,
+  IconBack,
   IconDocument,
+  IconNext,
   IconExtension,
   IconContact,
   IconGuide,
-  IconHome,
-  IconKey,
+  IconHouse,
   IconLogout,
   IconMenu,
   IconPlus,
@@ -64,15 +65,9 @@ function UnitSwitcher() {
   );
 }
 
-/** Chữ cái đầu của tên (từ cuối có chữ cái): "Nguyễn Minh" → M, "Quản trị (tạm)" → T. */
-function initialOf(name) {
-  const words = String(name ?? '').match(/\p{L}+/gu) ?? [];
-  return (words.at(-1)?.[0] ?? '?').toUpperCase();
-}
-
 function Item({ to, icon: Icon, children, end, count, tone }) {
   return (
-    <NavLink to={to} end={end} className="nav-item">
+    <NavLink to={to} end={end} className="nav-item" data-tip={typeof children === 'string' ? children : undefined}>
       <Icon />
       <span>{children}</span>
       <NavCount n={count} tone={tone} />
@@ -105,7 +100,12 @@ function ViewItem({ view, counts, isLeader }) {
   const active = location.pathname === '/viec' && (params.get('tab') || defaultView(isLeader)) === view.key;
   const Icon = VIEW_ICONS[view.key] ?? IconTasks;
   return (
-    <Link to={`/viec?tab=${view.key}`} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+    <Link
+      to={`/viec?tab=${view.key}`}
+      className={`nav-item ${active ? 'active' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      data-tip={view.label}
+    >
       <Icon />
       <span>{view.label}</span>
       <NavCount n={viewCount(view, counts)} tone={view.tone} />
@@ -113,42 +113,83 @@ function ViewItem({ view, counts, isLeader }) {
   );
 }
 
+/**
+ * Nút thao tác chính: chỉ "Ghi nhận việc" cho chuyên viên. Lãnh đạo không có nút ở đây
+ * (nhập văn bản không phải việc chính, vào từ trang Văn bản đến; giao việc ở Trang chủ, trang Công việc).
+ */
+export const hasSideAction = (can) => can('tu_ghi_nhan') && !can('nhap_van_ban');
+
+function PrimaryAction({ className }) {
+  const { can } = useAuth();
+  if (!hasSideAction(can)) return null;
+  return (
+    <Link to="/viec/moi?self=1" className={`btn btn-primary ${className}`} title="Ghi nhận việc" data-tip="Ghi nhận việc">
+      <IconPlus size={16} />
+      <span>Ghi nhận việc</span>
+    </Link>
+  );
+}
+
 export default function Layout() {
   const { user, logout, isAdmin, can, isLeader } = useAuth();
   const unitName = useUnitName();
-  const { unreadCount: unread, checkedAt, counts } = useLiveSync();
+  const { unreadCount: unread, counts } = useLiveSync();
   const views = viewsFor(isLeader).filter((v) => !v.optional || viewCount(v, counts) > 0);
   const [navOpen, setNavOpen] = useState(false);
+  // Máy tính: menu trái thu gọn còn cột biểu tượng (nhớ theo trình duyệt).
+  const [mini, setMini] = useState(() => localStorage.getItem('qlcv.sideMini') === '1');
+  const toggleMini = () => {
+    localStorage.setItem('qlcv.sideMini', mini ? '0' : '1');
+    setMini(!mini);
+  };
   const location = useLocation();
-  useEffect(() => setNavOpen(false), [location.pathname]);
+  useEffect(() => setNavOpen(false), [location.pathname, location.search]);
+  // Số trên mục "Công việc" của thanh dưới (điện thoại): các mục cần chú ý (việc mới, quá hạn, chờ duyệt…).
+  const urgent = views.filter((v) => v.tone).reduce((s, v) => s + (viewCount(v, counts) ?? 0), 0);
 
   return (
-    <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
+    <div className={`shell ${navOpen ? 'nav-open' : ''} ${mini ? 'side-mini' : ''}`}>
       <a href="#noi-dung" className="skip-link">
         Bỏ qua menu, tới nội dung chính
       </a>
 
       <aside className="sidebar" aria-label="Menu chính">
+        {/* Nút tròn ở mép menu: thu gọn / mở rộng (máy tính). */}
+        <button
+          type="button"
+          className="side-toggle"
+          onClick={toggleMini}
+          aria-pressed={mini}
+          aria-label={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+          title={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+        >
+          {mini ? <IconNext size={14} /> : <IconBack size={14} />}
+        </button>
         <div className="sidebar-head">
-          <Link to="/" className="brand">
-            <img src="/favicon.svg" alt="" width="32" height="32" />
+          {/* Không có mục "Trang chủ" riêng: bấm logo, tên app để về trang chủ. */}
+          <NavLink to="/" end className="brand" title="Về trang chủ" aria-label="Quản lý công việc – về trang chủ">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
             <span className="brand-text">
               <span className="brand-title">Quản lý công việc</span>
-              {/* Quản trị hệ thống không thuộc đơn vị nào (chọn đơn vị ở thanh trên); tài khoản đơn vị thấy tên đơn vị mình. */}
-              {!isAdmin && unitName && <span className="brand-unit">{unitName}</span>}
+              {/* Tên đơn vị đã hiện ở thanh trên nên không nhắc lại ở đây. */}
             </span>
-          </Link>
+            {/* Biểu tượng ngôi nhà luôn hiện (điện thoại không có rê chuột) để biết đây là nút về trang chủ. */}
+            <span className="brand-home" aria-hidden="true">
+              <IconHouse size={15} />
+            </span>
+          </NavLink>
           <button type="button" className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Đóng menu">
             <IconClose />
           </button>
         </div>
 
+        {/* Máy tính không có thanh trên: chọn đơn vị (quản trị), nút "Ghi nhận việc" nằm ở đây. */}
+        <div className="side-tools">
+          {isAdmin && <UnitSwitcher />}
+          <PrimaryAction className="side-action" />
+        </div>
+
         <nav className="sidebar-nav">
-          <div className="nav-group">
-            <Item to="/" icon={IconHome} end>
-              Trang chủ
-            </Item>
-          </div>
           <div className="nav-group">
             <span className="nav-group-title">{isLeader ? 'Công việc' : 'Việc của tôi'}</span>
             {views.slice(0, isLeader ? 1 : views.length).map((v) => (
@@ -197,69 +238,78 @@ export default function Layout() {
             <Item to="/huong-dan" icon={IconGuide}>
               Hướng dẫn sử dụng
             </Item>
-            <a href="https://xalocquang.site/#lien-he" target="_blank" rel="noopener" className="nav-item">
+            <a href="https://xalocquang.site/#lien-he" target="_blank" rel="noopener" className="nav-item" data-tip="Liên hệ">
               <IconContact />
               <span>Liên hệ</span>
             </a>
           </div>
         </nav>
 
-        <div className="sidebar-user">
-          <span className="avatar" aria-hidden="true">
-            {initialOf(user.name)}
-          </span>
-          <span className="user-meta">
-            <strong>{user.name}</strong>
-            <span>{ROLE_LABELS[user.role]}</span>
-          </span>
-          <div className="user-actions">
-            <Link to="/doi-mat-khau" className="icon-btn" title="Đổi mật khẩu" aria-label="Đổi mật khẩu">
-              <IconKey />
-            </Link>
-            <button type="button" className="icon-btn" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
-              <IconLogout />
-            </button>
-          </div>
-        </div>
       </aside>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
 
       <div className="main">
+        {/* Thanh trên: luôn hiện tên người đang đăng nhập (bấm để mở Trang cá nhân), chuông thông báo, đăng xuất.
+            Logo và nút mở menu chỉ hiện khi menu trái bị ẩn (màn hình ≤ 1024px). */}
         <header className="topbar">
           <button type="button" className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Mở menu" aria-expanded={navOpen}>
             <IconMenu />
           </button>
+          <NavLink to="/" end className="topbar-brand" title="Về trang chủ" aria-label="Về trang chủ">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+            <span>Quản lý công việc</span>
+            <span className="brand-home" aria-hidden="true">
+              <IconHouse size={13} />
+            </span>
+          </NavLink>
           {isAdmin ? <UnitSwitcher /> : <span className="topbar-unit">{unitName}</span>}
-          <span className="demo-tag" title="Đang chạy thử, dữ liệu chưa chính thức">Bản thử nghiệm</span>
           <div className="topbar-right">
-            <Clock />
-            {checkedAt && (
-              <span className="sync-state" title="Dữ liệu tự cập nhật khoảng 20 giây một lần">
-                <span className="live-dot" aria-hidden="true" />
-                Đã đồng bộ
-              </span>
-            )}
-            {can('nhap_van_ban') ? (
-              <Link to="/van-ban/moi" className="btn btn-primary btn-small topbar-action">
-                <IconPlus size={16} />
-                Nhập văn bản
-              </Link>
-            ) : can('tu_ghi_nhan') ? (
-              <Link to="/viec/moi?self=1" className="btn btn-primary btn-small topbar-action">
-                <IconPlus size={16} />
-                Ghi nhận việc
-              </Link>
-            ) : null}
+            <PrimaryAction className="btn-small topbar-action" />
             <NavLink to="/thong-bao" className="icon-btn bell" aria-label={`Thông báo, ${unread} chưa đọc`} title="Thông báo">
               <IconBell />
               {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
             </NavLink>
+            <NavLink to="/ca-nhan" className="topbar-user" title="Trang cá nhân, đổi mật khẩu">
+              {/* Không dùng ảnh đại diện; điện thoại hẹp chỉ còn biểu tượng người. */}
+              <span className="topbar-user-icon" aria-hidden="true">
+                <IconUser />
+              </span>
+              <span className="topbar-user-text">
+                <strong>{user.name}</strong>
+                <span>{ROLE_LABELS[user.role]}</span>
+              </span>
+            </NavLink>
+            <button type="button" className="icon-btn" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
+              <IconLogout />
+            </button>
           </div>
         </header>
         <main id="noi-dung" className="container" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
+
+      {/* Điện thoại: thanh điều hướng dưới đáy (3 mục chính + "Thêm" mở menu đầy đủ); về trang chủ bằng logo ở thanh trên. */}
+      <nav className="bottom-nav" aria-label="Điều hướng nhanh">
+        <NavLink to="/viec" className="bottom-item">
+          <IconTasks />
+          <span>Công việc</span>
+          {urgent > 0 && <span className="bottom-count">{urgent > 99 ? '99+' : urgent}</span>}
+        </NavLink>
+        <NavLink to="/kpi" className="bottom-item">
+          <IconChart />
+          <span>Đánh giá</span>
+        </NavLink>
+        <NavLink to="/thong-bao" className="bottom-item" aria-label={`Thông báo, ${unread} chưa đọc`}>
+          <IconBell />
+          <span>Thông báo</span>
+          {unread > 0 && <span className="bottom-count">{unread > 99 ? '99+' : unread}</span>}
+        </NavLink>
+        <button type="button" className="bottom-item" onClick={() => setNavOpen(true)} aria-expanded={navOpen}>
+          <IconMenu />
+          <span>Thêm</span>
+        </button>
+      </nav>
     </div>
   );
 }

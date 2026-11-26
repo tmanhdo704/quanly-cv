@@ -5,6 +5,7 @@ import { uploadFiles } from '../middleware/upload.js';
 import { Document, StoredFile } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { canViewDocument, documentProgress, withProgress } from '../services/documents.js';
+import { suggestTasks } from '../services/suggest.js';
 import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
 import { badRequest, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
@@ -44,6 +45,10 @@ const docFields = {
   summary: z.string().trim().min(1, 'Nhập trích yếu nội dung văn bản').max(1000),
   direction: z.string().trim().max(20000).optional(),
   deadline: emptyToUndef(dayEnd),
+  arrivalNumber: z.string().trim().max(50).optional(),
+  receivedDate: emptyToUndef(dayStart),
+  handler: z.string().trim().max(300).optional(),
+  content: z.string().max(100000).optional(),
 };
 
 const taskItem = z.object({
@@ -53,6 +58,7 @@ const taskItem = z.object({
   deadline: emptyToUndef(dayEnd),
   priority: z.enum(PRIORITY_VALUES).optional(),
   level: z.enum(LEVELS).optional(),
+  catalogItem: objectId.nullish(), // mục danh mục sản phẩm (lấy nhóm N, điểm theo Phụ lục III)
 });
 
 /** Dựng và kiểm tra cả loạt công việc trước, chỉ lưu khi tất cả hợp lệ. */
@@ -83,9 +89,9 @@ router.get('/', async (req, res) => {
   }
   if (q.q) {
     const re = { $regex: escapeRegex(q.q), $options: 'i' };
-    filter.$or = [{ summary: re }, { number: re }, { issuer: re }];
+    filter.$or = [{ summary: re }, { number: re }, { issuer: re }, { arrivalNumber: re }];
   }
-  const docs = await Document.find(filter).sort({ createdAt: -1 }).limit(300).populate('createdBy', 'name');
+  const docs = await Document.find(filter).select('-content').sort({ createdAt: -1 }).limit(300).populate('createdBy', 'name');
   const now = new Date();
   const progress = await documentProgress(docs.map((d) => d._id), now);
   let items = docs.map((d) => withProgress(d, progress, now));
@@ -114,6 +120,61 @@ router.post('/', requireLeader, async (req, res) => {
   for (const t of probe) await commitTask(t, req.user, true, now);
   const progress = await documentProgress([doc._id], now);
   res.status(201).json({ document: withProgress(doc, progress, now), tasks: probe.map((t) => serializeTask(t, now)) });
+});
+
+// ───────────────────────── Dán từ DNIS ─────────────────────────
+
+// Một dòng của bảng "Văn bản đến" trên DNIS (VNPT iOffice), đã được giao diện tách sẵn thành từng cột.
+const importRow = z.object({
+  summary: z.string().trim().min(1, 'Thiếu trích yếu').max(1000),
+  number: z.string().trim().max(100).optional().default(''),
+  arrivalNumber: z.string().trim().max(50).optional().default(''),
+  issuedDate: emptyToUndef(dayStart),
+  receivedDate: emptyToUndef(dayStart),
+  issuer: z.string().trim().max(300).optional().default(''),
+  handler: z.string().trim().max(300).optional().default(''),
+});
+
+const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Văn bản đã có trong đơn vị: cùng số ký hiệu + ngày ban hành (không có số ký hiệu thì so trích yếu). */
+async function findExisting(unit, row) {
+  const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
+  if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
+  else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
+  const found = await Document.find(filter).select('_id summary issuer').limit(5);
+  return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
+}
+
+// dryRun: chỉ đánh dấu dòng nào đã có, để người dùng xem trước khi bấm nhập.
+router.post('/import', requireLeader, async (req, res) => {
+  const { rows, dryRun } = parse(
+    z.object({ rows: z.array(importRow).min(1, 'Chưa có dòng văn bản nào').max(200), dryRun: z.boolean().optional() }),
+    req.body,
+  );
+  const unit = unitIdOf(req.user);
+  const results = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const key = norm(`${row.number || row.summary}|${row.issuedDate?.toISOString() ?? ''}|${row.number ? row.issuer : ''}`);
+    const existing = await findExisting(unit, row);
+    if (existing || seen.has(key)) {
+      results.push({ status: 'duplicate', id: existing ? String(existing._id) : null });
+      continue;
+    }
+    seen.add(key);
+    if (dryRun) {
+      results.push({ status: 'new' });
+      continue;
+    }
+    const doc = await Document.create({ ...row, source: 'dnis', createdBy: req.user._id, unit });
+    results.push({ status: 'created', id: String(doc._id) });
+  }
+  res.status(dryRun ? 200 : 201).json({
+    results,
+    created: results.filter((r) => r.status === 'created').length,
+    duplicates: results.filter((r) => r.status === 'duplicate').length,
+  });
 });
 
 // ───────────────────────── Chi tiết ─────────────────────────
@@ -148,6 +209,12 @@ router.patch('/:id', requireLeader, async (req, res) => {
   await doc.save();
   const progress = await documentProgress([doc._id]);
   res.json({ document: withProgress(doc, progress) });
+});
+
+// Đề xuất chia việc (không dùng AI): người theo XLC/danh mục, mục danh mục, hạn tìm trong văn bản.
+router.get('/:id/suggest', requireLeader, async (req, res) => {
+  const doc = await loadDocument(req);
+  res.json(await suggestTasks(req.user, doc, unitIdOf(req.user)));
 });
 
 // Giao thêm việc cho văn bản đã có.

@@ -89,6 +89,10 @@ export default function Guide() {
             </table>
           </div>
           <p className="muted small">Quyền của nhóm Lãnh đạo và nhóm Chuyên viên do quản trị hệ thống bật/tắt ở trang Phân quyền.</p>
+          <p className="alert alert-info">
+            <strong>Bản thử nghiệm.</strong> Phần mềm đang chạy thử tại UBND xã Lộc Quang; dữ liệu và điểm đánh giá trong phần mềm chưa phải kết quả chính thức. Thấy lỗi
+            hoặc chỗ chưa hợp lý, đồng chí báo cho quản trị hệ thống.
+          </p>
         </section>
 
         <section className="card" id="dang-nhap">
@@ -96,7 +100,7 @@ export default function Guide() {
           <ol className="steps">
             <li>Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> được cấp, bấm <B primary>Đăng nhập</B>.</li>
             <li>
-              Để đổi mật khẩu: bấm nút <strong>chìa khoá</strong> cạnh tên của mình ở góc dưới menu bên trái. Nút bên cạnh là <strong>Đăng xuất</strong>.
+              Để xem thông tin tài khoản và đổi mật khẩu: bấm vào <strong>tên của mình</strong> ở góc trên bên phải để mở <strong>Trang cá nhân</strong> (trên điện thoại là biểu tượng hình người). Nút bên cạnh tên là <strong>Đăng xuất</strong>.
             </li>
             <li>Quên mật khẩu: báo quản trị hệ thống (cán bộ CNTT) để được cấp lại.</li>
           </ol>
@@ -118,14 +122,14 @@ export default function Guide() {
             <li>
               <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Quá hạn, Chờ phê duyệt,
               Đã hoàn thành; lãnh đạo thấy Chờ phê duyệt, Đề nghị gia hạn, Từ chối tiếp nhận, Quá hạn, Đang theo dõi, Tất cả công việc, Văn bản đến. Số màu
-              đỏ là việc quá hạn, màu vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên báo mọi thông báo chung. Trên điện thoại:
-              bấm nút ba gạch ở góc trên để mở thanh bên.
+              đỏ là việc quá hạn, màu vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên bên phải (cạnh tên mình) báo mọi thông báo chung; bấm vào tên mình để mở trang Cá nhân (đổi mật khẩu). Trên điện thoại:
+              dùng thanh dưới đáy (Công việc, Đánh giá, Thông báo); bấm "Thêm" để mở menu đầy đủ.
             </li>
             <li>
-              Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần (chữ "Đã đồng bộ" có chấm xanh ở thanh trên): không cần bấm tải lại để thấy việc mới hay kết quả mới.
+              Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần: không cần bấm tải lại để thấy việc mới hay kết quả mới.
             </li>
             <li>
-              <strong>Đồng hồ</strong> ở thanh trên cùng (giờ Việt Nam, thứ, ngày); bấm vào để về Trang chủ.
+              Bấm logo <strong>Quản lý công việc</strong> (có hình ngôi nhà) ở đầu menu bên trái để về Trang chủ.
             </li>
           </ul>
           <h3>Lịch công việc trên Trang chủ</h3>
@@ -197,7 +201,7 @@ export default function Guide() {
           </p>
           <ol className="steps">
             <li>
-              Bấm <B primary>Ghi nhận việc</B> ở thanh trên cùng (hoặc ở Trang chủ). Nếu việc có trong danh mục, vào <Link to="/danh-muc">Danh mục sản phẩm</Link>{' '}
+              Bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái (điện thoại: thanh trên cùng). Nếu việc có trong danh mục, vào <Link to="/danh-muc">Danh mục sản phẩm</Link>{' '}
               tìm mục tương ứng để điền sẵn.
             </li>
             <li>Nhập tên công việc, số/ký hiệu văn bản ở phần nội dung, hạn xử lý; chọn nhóm N1–N5 và điểm chấm (hoặc chọn từ danh mục để có sẵn điểm).</li>
@@ -213,10 +217,10 @@ export default function Guide() {
         <section className="card" id="lanh-dao">
           <h2>5. Dành cho lãnh đạo phòng (trưởng phòng, phó phòng)</h2>
 
-          <h3>5.1. Nhập văn bản đến và chia việc (cách chính)</h3>
+          <h3>5.1. Nhập văn bản đến và chia việc</h3>
           <ol className="steps">
             <li>
-              Bấm <B primary>Nhập văn bản</B> ở thanh trên cùng (hoặc vào <Link to="/van-ban">Văn bản đến</Link>).
+              Vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B primary>Nhập văn bản và chia việc</B>.
             </li>
             <li>Nhập số, ký hiệu; ngày ban hành; cơ quan ban hành (Thành uỷ, UBND…); trích yếu; ý kiến chỉ đạo; hạn xử lý chung; đính kèm file văn bản.</li>
             <li>
@@ -231,6 +235,32 @@ export default function Guide() {
               <B primary>Giao thêm việc</B>.
             </li>
           </ol>
+
+          <h3>5.1a. Nhận văn bản từ DNIS (hệ thống quản lý văn bản của tỉnh)</h3>
+          <p>Không phải gõ lại văn bản đã có trên DNIS:</p>
+          <ol className="steps">
+            <li>
+              Trên DNIS, mở danh sách <strong>Văn bản đến</strong>, bôi đen các dòng cần lấy (kéo từ cột STT đến hết cột XLC) hoặc bấm ⌘A / Ctrl+A cả trang, rồi
+              sao chép (⌘C / Ctrl+C).
+            </li>
+            <li>
+              Trong phần mềm, vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Dán từ DNIS</B>, bấm vào ô viền nét đứt và dán (⌘V / Ctrl+V). Xem trước rồi bấm{' '}
+              <B primary>Nhập</B>. Văn bản đã nhập trước đó tự bỏ qua, không bị trùng.
+            </li>
+            <li>
+              Tải file PDF của các văn bản từ DNIS, kéo thả tất cả vào mục <strong>Gắn file PDF vào văn bản</strong>: phần mềm đọc số ký hiệu trong file và tự gắn vào
+              đúng văn bản (file đọc ngay trên máy, không gửi đi đâu).
+            </li>
+            <li>
+              Mở văn bản (tab <strong>Chưa chia việc</strong>), bấm <B primary>Chia việc</B>. Phần mềm đề xuất sẵn người thực hiện (theo cột XLC hoặc danh mục), mục
+              danh mục, nhóm, hạn xử lý tìm trong văn bản, kèm lý do dưới mỗi dòng. Văn bản yêu cầu gửi báo cáo với hạn riêng thì có thêm dòng{' '}
+              <strong>Báo cáo kết quả</strong> (tính điểm riêng). Xem lại, sửa nếu cần rồi bấm <B primary>Giao việc</B>.
+            </li>
+          </ol>
+          <p className="muted small">
+            Đề xuất chỉ dựa trên quy tắc và danh mục của phòng, không dùng AI; phần mềm không tự giao việc. Bản scan (ảnh chụp) không đọc được chữ nên hạn xử lý phải
+            tự chọn.
+          </p>
 
           <h3>5.1b. Giao việc lẻ (không theo văn bản)</h3>
           <p>Có hai cách:</p>

@@ -50,6 +50,9 @@ export default function TaskDetail() {
       </p>
       {location.state?.flash && <div className="alert alert-error">{location.state.flash}</div>}
 
+      {/* Màn hình rộng: nội dung bên trái, "Quá trình xử lý" thành cột bên phải. */}
+      <div className="detail-grid">
+      <div className="detail-main">
       <div className="card">
         <div className="detail-head">
           <h1>{task.title}</h1>
@@ -189,11 +192,13 @@ export default function TaskDetail() {
         <h2>Ý kiến trao đổi</h2>
         <Comments taskId={task.id} state={comments} />
       </section>
+      </div>
 
-      <section className="card">
+      <section className="card detail-history">
         <h2>Quá trình xử lý</h2>
         <History task={task} />
       </section>
+      </div>
     </div>
   );
 }
@@ -1044,7 +1049,7 @@ function Comments({ taskId, state }) {
           ))}
         </ul>
       ) : (
-        <Empty>Chưa có ý kiến trao đổi.</Empty>
+        <p className="muted small">Chưa có ý kiến trao đổi.</p>
       )}
       <ErrorBox error={error || state.error} />
       <form

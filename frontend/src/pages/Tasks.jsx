@@ -19,7 +19,7 @@ function DeadlineCell({ task }) {
   else if (open && d > 0 && d <= 2) note = <span className="warn small">còn {d} ngày</span>;
   return (
     <span className="deadline">
-      {formatDate(task.deadline)} {note}
+      Hạn {formatDate(task.deadline)} {note}
     </span>
   );
 }
@@ -113,37 +113,24 @@ export default function Tasks() {
       {list.loading && !list.data ? (
         <Loading />
       ) : list.data?.items.length ? (
-        <div className="table-wrap">
-          <table className="data-table responsive task-table">
-            <thead>
-              <tr>
-                <th>Công việc</th>
-                {showAssignee && <th>Người thực hiện</th>}
-                <th>Hạn xử lý</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((t) => (
-                <tr key={t.id} className={t.isOverdue ? 'row-overdue' : ''}>
-                  <td className="col-title">
-                    <Link to={`/viec/${t.id}`} className="task-title">
-                      {t.title}
-                    </Link>
-                    <TaskSubline t={t} />
-                  </td>
-                  {showAssignee && <td data-label="Người thực hiện">{t.assignee?.name ?? <span className="muted">Chưa phân công</span>}</td>}
-                  <td data-label="Hạn xử lý">
+        <ul className="task-list">
+          {list.data.items.map((t) => (
+            <li key={t.id} className={t.isOverdue ? 'row-overdue' : ''}>
+              <Link to={`/viec/${t.id}`} className="task-item">
+                <span className={`task-dot status-${t.status} ${t.isOverdue ? 'overdue' : ''}`} aria-hidden="true" />
+                <span className="task-main">
+                  <span className="task-name">{t.title}</span>
+                  <span className="task-meta">
+                    {showAssignee && <span>{t.assignee?.name ?? 'Chưa phân công'}</span>}
                     <DeadlineCell task={t} />
-                  </td>
-                  <td data-label="Trạng thái" className="col-status">
-                    <span className={`badge dot status-${t.status}`}>{STATUS_LABELS[t.status] ?? t.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    <TaskSubline t={t} />
+                  </span>
+                </span>
+                <span className={`badge dot status-${t.status}`}>{STATUS_LABELS[t.status] ?? t.status}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
         <Empty>{filtered ? 'Không có công việc nào khớp tìm kiếm.' : 'Không có công việc nào.'}</Empty>
       )}
@@ -164,7 +151,7 @@ export default function Tasks() {
   );
 }
 
-/** Một dòng phụ ngắn dưới tên việc (chỉ khi cần): ưu tiên cao/khẩn, tự ghi nhận, văn bản gốc. */
+/** Các mục phụ sau hạn xử lý (chỉ khi cần): ưu tiên cao/khẩn, tự ghi nhận, văn bản gốc. */
 function TaskSubline({ t }) {
   const parts = [];
   if (t.priority === 'khan' || t.priority === 'cao') {
@@ -175,13 +162,7 @@ function TaskSubline({ t }) {
     );
   }
   if (t.selfReported) parts.push(<span key="s">Tự ghi nhận</span>);
-  if (t.document) {
-    parts.push(
-      <span key="d">
-        Văn bản <Link to={`/van-ban/${t.document.id}`}>{t.document.number || 'đến'}</Link>
-      </span>,
-    );
-  }
-  if (!parts.length) return null;
-  return <div className="task-subline muted small">{parts}</div>;
+  // Cả dòng là một liên kết tới công việc nên số văn bản chỉ ghi chữ (văn bản mở từ trang chi tiết việc).
+  if (t.document) parts.push(<span key="d">Văn bản {t.document.number || 'đến'}</span>);
+  return parts;
 }

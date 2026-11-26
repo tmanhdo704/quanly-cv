@@ -153,3 +153,106 @@ describe('Tự cập nhật', () => {
     assert.ok(v2.unreadCount > v1.unreadCount);
   });
 });
+
+describe('Dán văn bản đến từ DNIS', () => {
+  const rows = [
+    { summary: 'KẾ HOẠCH TRIỂN KHAI CỘNG ĐỒNG VĂN HÓA - XÃ HỘI ASEAN', arrivalNumber: '2672', number: '343/KH-UBND', issuedDate: '2026-11-23', receivedDate: '2026-11-23', issuer: 'UBND Xã Lộc Quang', handler: 'Nguyễn Thế Văn' },
+    { summary: 'KH Triển khai chương trình nghệ thuật', arrivalNumber: '21', number: '21/KH-TTDVTH', issuedDate: '2026-11-20', receivedDate: '', issuer: 'Trung tâm Dịch vụ tổng hợp xã Lộc Quang', handler: 'Phạm Ngọc Ly,Nguyễn Thị Thu Hà' },
+  ];
+
+  it('chuyên viên không nhập được', async () => {
+    assert.equal((await an.post('/api/documents/import').send({ rows })).status, 403);
+  });
+
+  it('xem trước không tạo gì; nhập thật tạo văn bản chưa chia việc; dán lại thì bỏ qua dòng trùng', async () => {
+    const preview = await tp.post('/api/documents/import').send({ rows, dryRun: true });
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.deepEqual(preview.body.results.map((r) => r.status), ['new', 'new']);
+    assert.equal((await tp.get('/api/documents?q=343/KH-UBND')).body.total, 0);
+
+    const res = await tp.post('/api/documents/import').send({ rows });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.created, 2);
+    const doc = (await tp.get(`/api/documents/${res.body.results[0].id}`)).body.document;
+    assert.equal(doc.arrivalNumber, '2672');
+    assert.equal(doc.handler, 'Nguyễn Thế Văn');
+    assert.equal(doc.source, 'dnis');
+    assert.equal(doc.docStatus, 'chua_giao');
+    assert.equal((await tp.get('/api/documents?status=chua_giao&q=2672')).body.total, 1);
+
+    // Dán lại (kể cả viết hoa/thường khác) → không tạo thêm; dòng trùng ngay trong một lần dán cũng bị bỏ.
+    const again = await pp.post('/api/documents/import').send({ rows: [{ ...rows[0], number: '343/kh-ubnd' }, rows[1], rows[1]] });
+    assert.equal(again.body.created, 0);
+    assert.equal(again.body.duplicates, 3);
+
+    // Cùng số ký hiệu nhưng khác ngày ban hành là văn bản khác.
+    const other = await tp.post('/api/documents/import').send({ rows: [{ ...rows[0], issuedDate: '2026-11-24' }] });
+    assert.equal(other.body.created, 1);
+  });
+});
+
+describe('Đề xuất chia việc (không dùng AI)', () => {
+  it('tìm hạn trong văn bản, tách dòng báo cáo, đặt tên việc theo loại văn bản', async () => {
+    const { findDeadlines, mainTitle } = await import('../src/services/suggest.js');
+    const now = new Date('2026-11-26T03:00:00Z');
+    const d = findDeadlines('Các đơn vị triển khai. Báo cáo kết quả gửi về UBND xã trước ngày 05/12/2026; hoàn thành chậm nhất ngày 20 tháng 12 năm 2026. Văn bản cũ trước ngày 01/01/2026.', now);
+    assert.deepEqual(d.map((x) => [x.date, x.isReport]), [['2026-12-05', true], ['2026-12-20', false]]);
+    assert.match(d[0].sentence, /^Báo cáo kết quả gửi về UBND xã trước ngày 05\/12\/2026/);
+    assert.equal(mainTitle({ number: '21/KH-TTDVTH', summary: 'KH Triển khai chương trình nghệ thuật' }), 'Triển khai Kế hoạch 21/KH-TTDVTH: Triển khai chương trình nghệ thuật');
+    assert.equal(mainTitle({ number: '343/KH-UBND', summary: 'KẾ HOẠCH TRIỂN KHAI ASEAN' }).startsWith('Triển khai Kế hoạch 343/KH-UBND: Triển khai asean'), true);
+  });
+
+  it('gợi ý người theo XLC, hạn theo nội dung; giao kèm mục danh mục', async () => {
+    const { CatalogItem } = await import('../src/models/index.js');
+    const { unitIdOf } = await import('../src/services/units.js');
+    const item = await CatalogItem.create({
+      unit: unitIdOf(u.tp),
+      section: 'Nội vụ: Văn thư, lưu trữ',
+      task: 'Lưu trữ',
+      detail: 'Tiếp nhận, kiểm tra tài liệu nộp lưu vào lưu trữ',
+      output: 'Biên bản giao nhận',
+      performerNames: ['Cường'],
+      complexity: 'N1',
+      points: 40,
+    });
+    // Thêm các mục khác lĩnh vực cho giống danh mục thật (độ hiếm của từ mới có nghĩa).
+    for (const [detail, section] of [
+      ['Rà soát đối tượng bảo trợ xã hội', 'Lao động, người có công'],
+      ['Xây dựng kế hoạch phát động thi đua', 'Thi đua, khen thưởng'],
+      ['Tổ chức hội diễn văn nghệ quần chúng', 'Văn hóa, gia đình'],
+      ['Báo cáo tình hình sử dụng biên chế', 'Vị trí việc làm và biên chế'],
+      ['Kiểm tra cơ sở kinh doanh dịch vụ karaoke', 'Văn hóa, gia đình'],
+      ['Tuyên truyền phòng chống dịch bệnh', 'Y tế'],
+    ]) await CatalogItem.create({ unit: unitIdOf(u.tp), section, detail, performerNames: ['An'], complexity: 'N2', points: 100 });
+    const future = day(12);
+    const [y, m, dd] = future.split('-');
+    const imp = await tp.post('/api/documents/import').send({
+      rows: [{ summary: 'Công văn triển khai lập hồ sơ và nộp lưu hồ sơ điện tử vào lưu trữ', number: '2623/CV-UBND', issuedDate: day(-1), issuer: 'UBND xã', handler: 'Bình' }],
+    });
+    const id = imp.body.results[0].id;
+    // Nội dung đọc từ PDF được lưu vào văn bản.
+    await tp.patch(`/api/documents/${id}`).send({ content: `Đề nghị các bộ phận nộp lưu hồ sơ, hoàn thành trước ngày ${dd}/${m}/${y}.` }).expect(200);
+    assert.equal((await an.get(`/api/documents/${id}/suggest`)).status, 403);
+    const s = await tp.get(`/api/documents/${id}/suggest`);
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const row = s.body.rows[0];
+    assert.equal(row.assignee.name, 'Bình'); // XLC thắng người thực hiện trong danh mục
+    assert.equal(row.deadline, future);
+    assert.equal(row.catalogItem.id, String(item._id));
+    assert.equal(row.level, 'N1');
+    assert.match(row.title, /^Xử lý Công văn 2623\/CV-UBND: Triển khai lập hồ sơ/);
+
+    // Không có XLC → người thực hiện trong danh mục.
+    await tp.patch(`/api/documents/${id}`).send({ handler: '' }).expect(200);
+    assert.equal((await tp.get(`/api/documents/${id}/suggest`)).body.rows[0].assignee.name, 'Cường');
+
+    // Giao theo đề xuất: công việc mang mục danh mục và điểm của mục.
+    const res = await tp.post(`/api/documents/${id}/tasks`).send({ tasks: [{ title: row.title, assignee: row.assignee.id, deadline: row.deadline, level: row.level, catalogItem: row.catalogItem.id }] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const task = (await tp.get(`/api/tasks/${res.body.tasks[0].id}`)).body.task;
+    assert.equal(task.points, 40);
+    assert.equal(String(task.catalog.item), String(item._id));
+    // Danh sách văn bản không trả nội dung dài.
+    assert.equal((await tp.get('/api/documents?q=2623')).body.items[0].content, undefined);
+  });
+});

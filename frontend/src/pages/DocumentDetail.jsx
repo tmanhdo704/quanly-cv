@@ -1,24 +1,112 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api, fileUrl } from '../api/client.js';
 import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, formatDateTime } from '../labels.js';
 import { useOnDataChange } from '../live.js';
 import { DocStatus, Progress } from './Documents.jsx';
+import { isPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
 import { useAssignableUsers } from './TaskNew.jsx';
 import { IconAttach, IconBack, IconPlus } from '../components/icons.jsx';
+
+const pdfFiles = (doc) => (doc.files || []).filter((f) => f.mime === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
+
+/** Đọc chữ trong các file PDF đã đính kèm (tải về trình duyệt rồi đọc ngay trên máy), lưu làm nội dung văn bản. */
+async function readContentFromFiles(doc) {
+  const texts = [];
+  for (const f of pdfFiles(doc)) {
+    const res = await fetch(fileUrl(f.id), { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`Không tải được file "${f.name}".`);
+    texts.push(await pdfToText(await res.blob()));
+  }
+  const content = texts.filter(Boolean).join('\n\n').slice(0, MAX_CONTENT);
+  if (content) await api.patch(`/documents/${doc.id}`, { content });
+  return content;
+}
+
+function ReadContent({ doc, onChange }) {
+  const { busy, error, run } = useAction();
+  const [scan, setScan] = useState(false);
+  return (
+    <div className="subsection">
+      <p className="muted small">
+        {scan
+          ? 'File PDF là bản scan (ảnh chụp), không có chữ để đọc. Phần mềm vẫn đề xuất người và danh mục theo trích yếu, còn hạn xử lý đồng chí tự chọn.'
+          : 'Chưa đọc nội dung file PDF. Đọc nội dung để phần mềm tìm hạn xử lý và đề xuất chia việc chính xác hơn.'}
+      </p>
+      <ErrorBox error={error} />
+      {!scan && (
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const content = await readContentFromFiles(doc);
+              if (content) onChange();
+              else setScan(true);
+            })
+          }
+        >
+          {busy ? 'Đang đọc…' : 'Đọc nội dung từ file PDF'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function AddTasks({ doc, onDone }) {
   const users = useAssignableUsers();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([emptyRow()]);
+  const [alternatives, setAlternatives] = useState([]);
+  const [loadingSuggest, setLoadingSuggest] = useState(false);
+  // Văn bản chưa có việc: phần mềm đề xuất sẵn (người theo XLC/danh mục, mục danh mục, hạn tìm trong văn bản).
+  const start = async () => {
+    setAlternatives([]);
+    if (doc.progress.total) {
+      setRows([emptyRow()]);
+      return setOpen(true);
+    }
+    setLoadingSuggest(true);
+    try {
+      // Có file PDF mà chưa đọc nội dung: đọc trước để đề xuất tìm được hạn xử lý.
+      if (!doc.content && pdfFiles(doc).length) {
+        await readContentFromFiles(doc).catch((err) => setError(new Error(`Không đọc được chữ trong file PDF (${err.message}). Vẫn đề xuất theo trích yếu.`)));
+      }
+      const s = await api.get(`/documents/${doc.id}/suggest`);
+      setRows(
+        s.rows.map((r) => ({
+          ...emptyRow(),
+          title: r.title,
+          assignee: r.assignee?.id ?? '',
+          deadline: r.deadline ?? '',
+          level: r.level ?? 'N2',
+          catalogItem: r.catalogItem,
+          reasons: r.reasons,
+        })),
+      );
+      setAlternatives(s.alternatives ?? []);
+    } catch (err) {
+      setError(err);
+      setRows([{ ...emptyRow(), title: doc.summary.slice(0, 300) }]);
+    } finally {
+      setLoadingSuggest(false);
+      setOpen(true);
+    }
+  };
+  const applyAlternative = (a) => {
+    const [first, ...rest] = rows;
+    const performer = users.items.find((u) => a.performers?.includes(u.name));
+    setRows([{ ...first, catalogItem: a, level: a.complexity ?? first.level, assignee: first.assignee || performer?.id || '' }, ...rest]);
+  };
   const { busy, error, setError, run } = useAction();
   if (!open)
     return (
-      <button className="btn btn-primary" onClick={() => setOpen(true)}>
+      <button className="btn btn-primary" onClick={start} disabled={users.loading || loadingSuggest}>
         <IconPlus size={16} />
-        Giao thêm việc
+        {loadingSuggest ? 'Đang đề xuất…' : doc.progress.total ? 'Giao thêm việc' : 'Chia việc'}
       </button>
     );
   return (
@@ -36,9 +124,29 @@ function AddTasks({ doc, onDone }) {
         });
       }}
     >
-      <h3>Giao thêm việc</h3>
+      <h3>{doc.progress.total ? 'Giao thêm việc' : 'Chia việc'}</h3>
+      {!doc.progress.total && (
+        <p className="muted small">
+          Phần mềm đã đề xuất sẵn theo cột XLC trên DNIS, danh mục sản phẩm và hạn ghi trong văn bản{doc.content ? '' : ' (chưa có nội dung PDF nên chưa tìm được hạn)'}. Đồng chí
+          xem lại, sửa nếu cần rồi bấm Giao việc.
+        </p>
+      )}
       <ErrorBox error={error} />
       <TaskRows rows={rows} setRows={setRows} users={users.items} defaultDeadline={doc.deadline} />
+      {alternatives.length > 0 && (
+        <div className="subsection">
+          <div className="small">Mục danh mục gần đúng khác (bấm để dùng cho dòng 1):</div>
+          <div className="chip-row">
+            {alternatives.map((a) => (
+              <button type="button" key={a.id} className="btn btn-small" onClick={() => applyAlternative(a)} title={a.performers?.length ? `Người thực hiện: ${a.performers.join(', ')}` : ''}>
+                {a.label.length > 80 ? `${a.label.slice(0, 80)}…` : a.label}
+                {a.complexity ? ` · ${a.complexity}` : ''}
+                {a.performers?.length ? ` · ${a.performers.join(', ')}` : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="row">
         <button className="btn btn-primary" disabled={busy}>
           {busy ? 'Đang giao…' : 'Giao việc'}
@@ -52,7 +160,7 @@ function AddTasks({ doc, onDone }) {
 }
 
 function DocFiles({ doc, canManage, onChange }) {
-  const { busy, error, run } = useAction();
+  const { busy, error, setError, run } = useAction();
   const upload = (e) => {
     const files = [...e.target.files];
     e.target.value = '';
@@ -61,6 +169,18 @@ function DocFiles({ doc, canManage, onChange }) {
     files.forEach((f) => fd.append('files', f));
     run(async () => {
       await api.post(`/documents/${doc.id}/files`, fd);
+      // Chưa có nội dung văn bản: đọc chữ trong PDF vừa đính kèm (ngay trên máy) để đề xuất chia việc, tìm hạn.
+      if (!doc.content && canManage) {
+        try {
+          const texts = [];
+          for (const f of files.filter(isPdf)) texts.push(await pdfToText(f));
+          const content = texts.filter(Boolean).join('\n\n').slice(0, MAX_CONTENT);
+          if (content) await api.patch(`/documents/${doc.id}`, { content });
+        } catch (err) {
+          onChange();
+          return setError(new Error(`Đã đính kèm file nhưng không đọc được chữ trong PDF: ${err.message}`));
+        }
+      }
       onChange();
     });
   };
@@ -120,6 +240,20 @@ export default function DocumentDetail() {
             <dt>Cơ quan ban hành</dt>
             <dd>{doc.issuer || '—'}</dd>
           </div>
+          {doc.arrivalNumber && (
+            <div>
+              <dt>Số đến · Ngày đến</dt>
+              <dd>
+                {doc.arrivalNumber} · {formatDate(doc.receivedDate)}
+              </dd>
+            </div>
+          )}
+          {doc.handler && (
+            <div>
+              <dt>XLC trên DNIS</dt>
+              <dd>{doc.handler}</dd>
+            </div>
+          )}
           <div>
             <dt>Hạn xử lý chung</dt>
             <dd>{formatDate(doc.deadline)}</dd>
@@ -138,6 +272,15 @@ export default function DocumentDetail() {
           </div>
         )}
         <DocFiles doc={doc} canManage={permissions.canManage} onChange={d.reload} />
+        {permissions.canManage && !doc.content && pdfFiles(doc).length > 0 && <ReadContent doc={doc} onChange={d.reload} />}
+        {doc.content && (
+          <details className="subsection">
+            <summary>Nội dung văn bản (đọc từ file PDF)</summary>
+            <div className="prose small" style={{ whiteSpace: 'pre-wrap', maxHeight: '24rem', overflow: 'auto' }}>
+              {doc.content}
+            </div>
+          </details>
+        )}
       </div>
 
       <section className="card">

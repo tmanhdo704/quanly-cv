@@ -49,11 +49,11 @@ export default function Login() {
             </li>
           </ul>
         </div>
-        <p className="small">UBND xã Lộc Quang · Bản thử nghiệm</p>
+        <p className="small">UBND xã Lộc Quang</p>
       </aside>
       <main className="auth-main">
         <form className="auth-card" onSubmit={submit}>
-          <p className="auth-unit">UBND xã Lộc Quang · Bản thử nghiệm</p>
+          <p className="auth-unit">UBND xã Lộc Quang</p>
           <h1>Quản lý công việc</h1>
           <p className="muted">Dùng tên đăng nhập và mật khẩu được cấp.</p>
           <ErrorBox error={error} />

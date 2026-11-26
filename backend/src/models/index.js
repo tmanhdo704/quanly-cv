@@ -103,6 +103,13 @@ const documentSchema = new Schema(
     summary: { type: String, required: true, trim: true, maxlength: 1000 }, // Trích yếu nội dung
     direction: { type: String, trim: true, maxlength: 20000, default: '' }, // Ý kiến chỉ đạo của lãnh đạo
     deadline: Date, // Hạn xử lý chung
+    // Thông tin sổ văn bản đến (dán từ DNIS – VNPT iOffice của tỉnh).
+    arrivalNumber: { type: String, trim: true, maxlength: 50, default: '' }, // Số đến
+    receivedDate: Date, // Ngày đến
+    handler: { type: String, trim: true, maxlength: 300, default: '' }, // XLC (người xử lý chính) ghi trên DNIS
+    source: { type: String, enum: ['dnis', null], default: undefined },
+    // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.
+    content: { type: String, maxlength: 100000, default: '' },
     files: [ref('StoredFile')],
     createdBy: { ...ref('User'), required: true },
     unit: { ...ref('Unit'), index: true },

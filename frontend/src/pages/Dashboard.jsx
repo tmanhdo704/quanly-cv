@@ -4,18 +4,19 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import MonthCalendar, { dayKey, monthDays, todayKey } from '../components/MonthCalendar.jsx';
 import { RespondButtons } from '../components/TaskActions.jsx';
-import { Empty, ErrorBox, Loading, StatusBadge, useApi } from '../components/ui.jsx';
-import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, ROLE_LABELS } from '../labels.js';
+import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
+import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
 import { ExtensionItem } from './TaskDetail.jsx';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
-import { IconAlert, IconChart, IconDocument, IconExtension, IconInbox, IconPlus, IconTasks } from '../components/icons.jsx';
+import { hasSideAction } from '../components/Layout.jsx';
+import { IconNext, IconPlus } from '../components/icons.jsx';
 
 const dayTitle = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric' });
 const CAL_STATUSES = 'tao,giao,tu_choi,nhan,dang_lam,nop,tra_lai,hoan_thanh';
 
 
-export function Stat({ label, value, to, tone, hint, icon: Icon, onClick, active }) {
+export function Stat({ label, value, to, tone, hint, icon: Icon }) {
   const body = (
     <>
       <span className="stat-top">
@@ -30,13 +31,6 @@ export function Stat({ label, value, to, tone, hint, icon: Icon, onClick, active
       {hint && <span className="stat-hint">{hint}</span>}
     </>
   );
-  if (onClick) {
-    return (
-      <button type="button" className={`stat card ${tone ?? ''} ${active ? 'active' : ''}`} onClick={onClick} aria-pressed={Boolean(active)}>
-        {body}
-      </button>
-    );
-  }
   return to ? (
     <Link to={to} className={`stat card ${tone ?? ''}`}>
       {body}
@@ -54,18 +48,23 @@ function DueText({ task }) {
   return <span>Hạn {formatDate(task.deadline)}</span>;
 }
 
+/** Một dòng việc (cùng kiểu với trang Công việc): chấm trạng thái, tên việc, dòng phụ, nhãn trạng thái. */
 function TaskLine({ t, who = 'assignee', extra }) {
+  const doc = t.document ? `Văn bản ${t.document.number || t.document.summary}` : null;
   return (
-    <Link to={`/viec/${t.id}`} className={`task-line ${t.isOverdue ? 'row-overdue' : ''}`}>
-      <span className="cell-title">
-        <strong>{t.title}</strong>
-        <span className="muted small">
-          {who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : `Người giao việc: ${t.createdBy?.name ?? '—'}`} · <DueText task={t} />
+    <Link to={`/viec/${t.id}`} className="task-item">
+      <span className={`task-dot status-${t.status} ${t.isOverdue ? 'overdue' : ''}`} aria-hidden="true" />
+      <span className="task-main">
+        <span className="task-name">{t.title}</span>
+        <span className="task-meta">
+          <span>{who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : `Người giao: ${t.createdBy?.name ?? '—'}`}</span>
+          <DueText task={t} />
+          {doc && <span>{doc}</span>}
+          {/* Khung trang chủ hẹp: trạng thái ghi bằng chữ trong dòng phụ thay cho nhãn bên phải. */}
+          <span className="task-status">{STATUS_LABELS[t.status] ?? t.status}</span>
         </span>
-        {t.document && <span className="small">Văn bản: {t.document.number || t.document.summary}</span>}
         {extra}
       </span>
-      <StatusBadge status={t.status} overdue={t.isOverdue} />
     </Link>
   );
 }
@@ -82,12 +81,11 @@ function NewTaskCard({ t, canExtend, onChanged }) {
           <span className={`badge ${t.priority === 'khan' ? 'badge-danger' : 'status-nop'}`}>{PRIORITY_LABELS[t.priority]}</span>
         ) : null}
       </div>
-      <div className="muted small">
-        Người giao việc: {t.createdBy?.name} · {formatDateTime(t.assignedAt)} · Mức {levelOf(t)}
-        {t.catalog?.section ? ` · ${t.catalog.section}` : ''}
-      </div>
-      <div className="small">
+      <div className="task-meta">
+        <span>Người giao: {t.createdBy?.name}</span>
         <DueText task={t} />
+        <span>Mức {levelOf(t)}</span>
+        {t.catalog?.section && <span>{t.catalog.section}</span>}
       </div>
       <RespondButtons task={t} canExtend={canExtend} onChanged={onChanged} compact />
     </div>
@@ -171,6 +169,95 @@ function Workload({ rows }) {
   );
 }
 
+/** Vòng tiến độ (thang 100) kiểu đồng hồ: số ở giữa, cung màu theo giá trị. */
+function Ring({ value, size = 64 }) {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  const v = value == null ? 0 : Math.max(0, Math.min(100, value));
+  return (
+    <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={r} className="ring-track" />
+      {v > 0 && (
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        className="ring-fill"
+        strokeDasharray={`${(c * v) / 100} ${c}`}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+      )}
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" className="ring-text">
+        {value == null ? '—' : num(Math.round(value))}
+      </text>
+    </svg>
+  );
+}
+
+/**
+ * Thẻ tóm tắt đầu trang chủ: một câu "còn bao nhiêu việc" + các con số cần chú ý (bấm để mở thẻ tương ứng bên dưới),
+ * kèm vòng điểm quý. Thay cho hàng ô số liệu cũ (trùng với các thẻ bên dưới).
+ */
+function Summary({ leader, mine, kpi, onTab }) {
+  let title;
+  let parts;
+  if (leader) {
+    const requests = leader.declined.length + leader.extensions.length + leader.messages.length;
+    const pending = leader.toReview.length + requests;
+    const working = leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0);
+    title = pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
+    parts = [
+      { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
+      { n: requests, text: 'đề nghị', tab: 'de-nghi' },
+      { n: leader.overdue.length, text: 'quá hạn', tab: 'qua-han', tone: 'danger' },
+      { n: working, text: 'đang thực hiện', tab: 'theo-nguoi', always: true },
+    ];
+  } else {
+    const todo = mine.newTasks.length + mine.inProgress.length;
+    const open = [...mine.newTasks, ...mine.inProgress].filter((t) => !t.isOverdue && t.deadline);
+    const next = open.sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
+    title = todo ? `Còn ${todo} việc cần làm` : 'Không còn việc nào cần làm';
+    parts = [
+      { n: mine.newTasks.length, text: 'việc mới chờ nhận', tab: 'moi' },
+      { n: mine.overdue.length, text: 'quá hạn', tab: 'chu-y', tone: 'danger' },
+      { n: mine.waitingReview.length, text: 'chờ phê duyệt', tab: 'cho-duyet' },
+      ...(next ? [{ label: `việc gần nhất hạn ${formatDate(next.deadline)}`, tab: daysUntil(next.deadline) <= 2 ? 'chu-y' : 'dang-lam' }] : []),
+    ];
+  }
+  const shown = parts.filter((p) => p.label || p.n || p.always);
+  return (
+    <section className="summary card" aria-label="Tóm tắt">
+      {kpi && (
+        <Link to={kpi.to} className="summary-ring" title={`${kpi.label} (${kpi.hint}), thang 100. Bấm để xem chi tiết.`}>
+          <Ring value={kpi.points} />
+          <span className="summary-ring-label">
+            {kpi.label}
+            <span className="muted">{kpi.hint}</span>
+          </span>
+        </Link>
+      )}
+      <div className="summary-text">
+        <h2>{title}</h2>
+        {shown.length > 0 && (
+          <p className="summary-parts">
+            {shown.map((p) => (
+              <button key={p.tab + (p.text ?? p.label)} type="button" className={`link ${p.tone && p.n ? p.tone : ''}`} onClick={() => onTab(p.tab)}>
+                {p.label ?? `${p.n} ${p.text}`}
+              </button>
+            ))}
+          </p>
+        )}
+      </div>
+      {!kpi && (
+        <Link to="/kpi" className="more-link summary-more">
+          Đánh giá, xếp loại năm
+          <IconNext size={16} />
+        </Link>
+      )}
+    </section>
+  );
+}
+
 const list = (items, render, empty) => (items.length ? items.map(render) : <Empty>{empty}</Empty>);
 
 /** Các thẻ "Cần xử lý" theo vai trò. Mỗi thẻ: key, nhãn, số, nội dung. */
@@ -207,11 +294,12 @@ function workTabs({ leader, mine, reload, hasMine }) {
         content: list(
           leader.documents,
           (doc) => (
-            <Link key={doc.id} to={`/van-ban/${doc.id}`} className={`task-line ${doc.docStatus === 'qua_han' ? 'row-overdue' : ''}`}>
-              <span className="cell-title">
-                <strong>{docLabel(doc)}</strong>
-                <span className="muted small">
-                  {doc.issuer || 'Văn bản'} · Hạn {formatDate(doc.deadline)}
+            <Link key={doc.id} to={`/van-ban/${doc.id}`} className="task-item">
+              <span className="task-main">
+                <span className="task-name">{docLabel(doc)}</span>
+                <span className="task-meta">
+                  <span>{doc.issuer || 'Văn bản'}</span>
+                  <span>Hạn {formatDate(doc.deadline)}</span>
                 </span>
                 <Progress p={doc.progress} />
               </span>
@@ -299,34 +387,15 @@ export default function Dashboard() {
   const tabs = workTabs({ leader, mine, reload, hasMine });
   const activeKey = tab && tabs.some((t) => t.key === tab) ? tab : (tabs.find((t) => t.count > 0) ?? tabs[0]).key;
   const active = tabs.find((t) => t.key === activeKey);
-  const tile = (key) => ({ onClick: () => setTab(key), active: activeKey === key });
 
-  const kpiPoints = leader ? teamKpi?.avgPoints : (myKpi?.totalPoints ?? null);
-  const kpiTile = user?.unit?.kind === 'vien_chuc'
-    ? { icon: IconChart, label: 'Đánh giá, xếp loại năm', value: '→', hint: 'phiếu đánh giá viên chức', to: '/kpi' }
+  const kpi = user?.unit?.kind === 'vien_chuc'
+    ? null
     : {
-    icon: IconChart,
-    label: `Điểm ${period.label.toLowerCase()}`,
-    value: kpiPoints == null ? '—' : `${num(kpiPoints)}/100`,
-    hint: leader ? 'trung bình của phòng' : 'của tôi',
-    to: leader ? `/kpi?period=quarter&value=${period.key}` : `/kpi?period=quarter&value=${period.key}&user=${user.id}`,
-  };
-  const requests = leader ? leader.declined.length + leader.extensions.length + leader.messages.length : 0;
-  const stats = leader
-    ? [
-        { icon: IconInbox, label: 'Chờ phê duyệt', value: leader.toReview.length, tone: leader.toReview.length ? 'tone-warn' : '', ...tile('duyet') },
-        { icon: IconExtension, label: 'Đề nghị chờ xử lý', value: requests, tone: requests ? 'tone-warn' : '', ...tile('de-nghi') },
-        { icon: IconAlert, label: 'Quá hạn', value: leader.overdue.length, tone: leader.overdue.length ? 'tone-danger' : '', ...tile('qua-han') },
-        { icon: IconTasks, label: 'Đang xử lý', value: leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0), ...tile('theo-nguoi') },
-        kpiTile,
-      ]
-    : [
-        { icon: IconDocument, label: 'Việc mới', value: mine.newTasks.length, tone: mine.newTasks.length ? 'tone-warn' : '', ...tile('moi') },
-        { icon: IconAlert, label: 'Quá hạn', value: mine.overdue.length, tone: mine.overdue.length ? 'tone-danger' : '', ...tile('chu-y') },
-        { icon: IconTasks, label: 'Đang làm', value: mine.inProgress.length, ...tile('dang-lam') },
-        { icon: IconInbox, label: 'Chờ phê duyệt', value: mine.waitingReview.length, ...tile('cho-duyet') },
-        kpiTile,
-      ];
+        points: leader ? teamKpi?.avgPoints : (myKpi?.totalPoints ?? null),
+        label: `Điểm ${period.label.toLowerCase()}`,
+        hint: leader ? 'trung bình của phòng' : 'của tôi',
+        to: leader ? `/kpi?period=quarter&value=${period.key}` : `/kpi?period=quarter&value=${period.key}&user=${user.id}`,
+      };
 
   const calTasks = cal.data?.items ?? [];
   const dayTasks = calTasks.filter((t) => dayKey(t.deadline) === selected);
@@ -335,9 +404,7 @@ export default function Dashboard() {
   return (
     <div className="dashboard dash-one">
       <div className="dash-head">
-        <h1>
-          Xin chào, {user.name} <span className="muted small">· {ROLE_LABELS[user.role]}</span>
-        </h1>
+        <h1>Xin chào, {user.name}</h1>
         <div className="row" style={{ marginTop: 0 }}>
           {can('giao_viec') && (
             <Link to="/viec/moi" className="btn btn-small">
@@ -345,7 +412,8 @@ export default function Dashboard() {
               Giao việc lẻ
             </Link>
           )}
-          {can('tu_ghi_nhan') && (
+          {/* Menu trái đã có nút "Ghi nhận việc" (chuyên viên): không lặp lại ở đây. */}
+          {can('tu_ghi_nhan') && !hasSideAction(can) && (
             <Link to="/viec/moi?self=1" className="btn btn-small">
               <IconPlus size={16} />
               Ghi nhận việc của tôi
@@ -359,11 +427,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="stats compact">
-        {stats.map((st) => (
-          <Stat key={st.label} {...st} />
-        ))}
-      </div>
+      <Summary leader={leader} mine={mine} kpi={kpi} onTab={setTab} />
 
       <div className="dash-body">
         <section className="card dash-cal">

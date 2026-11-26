@@ -9,7 +9,7 @@ import { api } from './api/client.js';
 const POLL_MS = 20_000;
 
 export function useLiveSync() {
-  const [state, setState] = useState({ unreadCount: 0, checkedAt: null, counts: null });
+  const [state, setState] = useState({ unreadCount: 0, counts: null });
   const last = useRef(null);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useLiveSync() {
           window.dispatchEvent(new CustomEvent('data:changed', { detail: d }));
         }
         last.current = d.version;
-        setState({ unreadCount: d.unreadCount, counts: d.counts ?? null, checkedAt: new Date() });
+        setState({ unreadCount: d.unreadCount, counts: d.counts ?? null });
       } catch {
         /* mất mạng hoặc máy chủ đang khởi động: thử lại lần sau */
       }

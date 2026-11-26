@@ -51,14 +51,20 @@ export default function Documents() {
       <div className="page-head">
         <h1>Văn bản đến</h1>
         {isLeader && (
-          <Link to="/van-ban/moi" className="btn btn-primary">
-            <IconPlus size={16} />
-            Nhập văn bản và chia việc
-          </Link>
+          <div className="row">
+            <Link to="/van-ban/nhap-dnis" className="btn">
+              Dán từ DNIS
+            </Link>
+            <Link to="/van-ban/moi" className="btn btn-primary">
+              <IconPlus size={16} />
+              Nhập văn bản và chia việc
+            </Link>
+          </div>
         )}
       </div>
       <div className="tabs">
         {[
+          ['chua_giao', 'Chưa chia việc'],
           ['dang_xu_ly', 'Đang xử lý'],
           ['qua_han', 'Có việc quá hạn'],
           ['hoan_thanh', 'Hoàn thành'],
@@ -103,6 +109,7 @@ export default function Documents() {
                   <td data-label="Số, ký hiệu">
                     <strong>{d.number || '—'}</strong>
                     {d.issuedDate && <div className="muted small">{formatDate(d.issuedDate)}</div>}
+                    {d.arrivalNumber && <div className="muted small">Số đến {d.arrivalNumber}</div>}
                   </td>
                   <td className="col-title">
                     <Link to={`/van-ban/${d.id}`} className="task-title">

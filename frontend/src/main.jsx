@@ -5,9 +5,11 @@ import { AuthProvider, useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Catalog from './pages/Catalog.jsx';
 import ChangePassword from './pages/ChangePassword.jsx';
+import Profile from './pages/Profile.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import DocumentDetail from './pages/DocumentDetail.jsx';
 import Documents, { DocumentNew } from './pages/Documents.jsx';
+import DocumentImport from './pages/DocumentImport.jsx';
 import Extensions from './pages/Extensions.jsx';
 import { Positions } from './pages/Framework.jsx';
 import Guide from './pages/Guide.jsx';
@@ -76,6 +78,14 @@ function App() {
             </Allow>
           }
         />
+        <Route
+          path="van-ban/nhap-dnis"
+          element={
+            <Allow when={({ can }) => can('nhap_van_ban')}>
+              <DocumentImport />
+            </Allow>
+          }
+        />
         <Route path="van-ban/:id" element={<DocumentDetail />} />
         <Route path="viec" element={<Tasks />} />
         <Route
@@ -118,7 +128,8 @@ function App() {
         />
         <Route path="thong-bao" element={<Notifications />} />
         <Route path="huong-dan" element={<Guide />} />
-        <Route path="doi-mat-khau" element={<ChangePassword />} />
+        <Route path="ca-nhan" element={<Profile />} />
+        <Route path="doi-mat-khau" element={<Navigate to="/ca-nhan" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

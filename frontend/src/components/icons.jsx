@@ -2,6 +2,7 @@
 // Biểu tượng đi kèm chữ nên được ẩn với trình đọc màn hình (aria-hidden).
 import {
   AlertTriangle,
+  UserRound,
   BarChart3,
   Bell,
   BookOpen,
@@ -16,6 +17,7 @@ import {
   FileText,
   Eye,
   Hourglass,
+  House,
   Inbox,
   KeyRound,
   LayoutDashboard,
@@ -60,6 +62,7 @@ export const IconDocument = wrap(FileText);
 export const IconInbox = wrap(Inbox);
 export const IconKey = wrap(KeyRound);
 export const IconHome = wrap(LayoutDashboard);
+export const IconHouse = wrap(House);
 export const IconCatalog = wrap(Library);
 export const IconLogout = wrap(LogOut);
 export const IconMenu = wrap(Menu);
@@ -76,5 +79,6 @@ export const IconSend = wrap(Send);
 export const IconShield = wrap(ShieldCheck);
 export const IconAccept = wrap(UserCheck);
 export const IconUsers = wrap(Users);
+export const IconUser = wrap(UserRound);
 export const IconClose = wrap(X);
 export const IconReject = wrap(XCircle);

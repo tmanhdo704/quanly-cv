@@ -36,6 +36,22 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
                     aria-label={`Nội dung công việc dòng ${i + 1}`}
                     required
                   />
+                  {r.catalogItem && (
+                    <div className="small">
+                      Danh mục: {r.catalogItem.label}
+                      {r.catalogItem.complexity ? ` (${r.catalogItem.complexity}${r.catalogItem.points ? `, ${r.catalogItem.points} điểm` : ''})` : ''}{' '}
+                      <button type="button" className="link small" onClick={() => update(r.key, 'catalogItem', null)}>
+                        Bỏ
+                      </button>
+                    </div>
+                  )}
+                  {r.reasons?.length > 0 && (
+                    <ul className="suggest-why">
+                      {r.reasons.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  )}
                 </td>
                 <td data-label="Người thực hiện">
                   <select value={r.assignee} onChange={(e) => update(r.key, 'assignee', e.target.value)} required aria-label={`Người thực hiện dòng ${i + 1}`}>
@@ -92,4 +108,4 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
 export const rowsToPayload = (rows) =>
   rows
     .filter((r) => r.title.trim() || r.assignee)
-    .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, level: r.level }));
+    .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, level: r.level, catalogItem: r.catalogItem?.id }));
