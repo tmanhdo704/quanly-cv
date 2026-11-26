@@ -246,6 +246,12 @@ export default function Guide() {
             <li>
               Trong phần mềm, vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Dán từ DNIS</B>, bấm vào ô viền nét đứt và dán (⌘V / Ctrl+V). Xem trước rồi bấm{' '}
               <B primary>Nhập</B>. Văn bản đã nhập trước đó tự bỏ qua, không bị trùng.
+              <br />
+              <span className="muted small">
+                Nhanh hơn: trong trang Dán từ DNIS, mở mục <strong>Cách nhanh</strong> và kéo nút <strong>Gửi sang Quản lý</strong> lên thanh dấu trang của trình
+                duyệt (làm một lần). Từ đó, đang xem danh sách Văn bản đến trên DNIS chỉ cần bấm nút này, phần mềm tự mở với danh sách đã điền sẵn, không cần bôi đen
+                và dán.
+              </span>
             </li>
             <li>
               Tải file PDF của các văn bản từ DNIS, kéo thả tất cả vào mục <strong>Gắn file PDF vào văn bản</strong>: phần mềm đọc số ký hiệu trong file và tự gắn vào

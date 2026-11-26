@@ -47,6 +47,11 @@ function rowsFromText(text) {
 export function parseDnis({ html, text }) {
   let cells = html && /<tr[\s>]/i.test(html) ? rowsFromHtml(html) : [];
   if (!cells.some((r) => rowFromCells(r))) cells = rowsFromText(text || '');
+  return parseCells(cells);
+}
+
+/** Các dòng (mảng chữ của từng ô) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Quản lý". */
+export function parseCells(cells) {
   const seen = new Set();
   const out = [];
   for (const r of cells) {

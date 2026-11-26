@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
-import { parseDnis } from '../dnisPaste.js';
+import { parseCells, parseDnis } from '../dnisPaste.js';
+import { bookmarkletHref, cellsFromMessage, DNIS_ORIGIN, isTrustedSender, MSG_READY } from '../dnisBookmarklet.js';
 import { formatDate } from '../labels.js';
 import { IconBack } from '../components/icons.jsx';
 import PdfAttach from '../components/PdfAttach.jsx';
@@ -15,19 +16,51 @@ export default function DocumentImport() {
   const [imported, setImported] = useState(0);
   const { busy, error, setError, run } = useAction();
 
-  const onPaste = (e) => {
-    e.preventDefault();
-    const parsed = parseDnis({ html: e.clipboardData.getData('text/html'), text: e.clipboardData.getData('text/plain') });
+  const preview = (parsed, emptyMessage, okNote = '') => {
     setNote('');
     if (!parsed.length) {
       setRows(null);
-      return setError(new Error('Không đọc được dòng văn bản nào. Hãy bôi đen các dòng trong bảng "Văn bản đến" trên DNIS (hoặc bấm Ctrl+A cả trang), sao chép rồi dán lại.'));
+      return setError(new Error(emptyMessage));
     }
     run(async () => {
       const { results } = await api.post('/documents/import', { rows: parsed, dryRun: true });
       setRows(parsed.map((r, i) => ({ ...r, ...results[i], pick: results[i].status === 'new' })));
+      setNote(okNote);
     });
   };
+
+  const onPaste = (e) => {
+    e.preventDefault();
+    preview(
+      parseDnis({ html: e.clipboardData.getData('text/html'), text: e.clipboardData.getData('text/plain') }),
+      'Không đọc được dòng văn bản nào. Hãy bôi đen các dòng trong bảng "Văn bản đến" trên DNIS (hoặc bấm Ctrl+A cả trang), sao chép rồi dán lại.',
+    );
+  };
+
+  // Trang được mở bằng nút "Gửi sang Quản lý" trên DNIS: báo sẵn sàng cho trang DNIS, nhận các dòng bảng.
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+  useEffect(() => {
+    const opener = window.opener;
+    if (!opener) return undefined;
+    const onMessage = (e) => {
+      if (e.source !== opener || !isTrustedSender(e.origin)) return;
+      const cells = cellsFromMessage(e.data);
+      if (!cells) return;
+      previewRef.current(
+        parseCells(cells),
+        'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý", hoặc dán như cách dưới đây.',
+        'Đã nhận danh sách từ DNIS. Kiểm tra bảng xem trước rồi bấm Nhập.',
+      );
+    };
+    window.addEventListener('message', onMessage);
+    try {
+      opener.postMessage({ type: MSG_READY }, import.meta.env.DEV ? '*' : DNIS_ORIGIN);
+    } catch {
+      /* cửa sổ mở trang này không phải DNIS */
+    }
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const picked = rows?.filter((r) => r.pick) ?? [];
   const toggle = (i) => setRows(rows.map((r, j) => (j === i ? { ...r, pick: !r.pick } : r)));
@@ -51,6 +84,7 @@ export default function DocumentImport() {
         </Link>
       </p>
       <h1>Nhận văn bản đến từ DNIS</h1>
+      <BookmarkletHelp />
       <h2>1. Dán danh sách văn bản</h2>
       <ol className="muted">
         <li>Trên DNIS, mở danh sách <strong>Văn bản đến</strong>.</li>
@@ -63,7 +97,7 @@ export default function DocumentImport() {
       <ErrorBox error={error} />
       {note && (
         <p className="alert alert-ok">
-          {note} <Link to="/van-ban?status=chua_giao">Xem văn bản chưa chia việc</Link>
+          {note} {!rows && <Link to="/van-ban?status=chua_giao">Xem văn bản chưa chia việc</Link>}
         </p>
       )}
 
@@ -124,5 +158,61 @@ export default function DocumentImport() {
 
       <PdfAttach refreshKey={imported} />
     </div>
+  );
+}
+
+/** Hướng dẫn cài nút "Gửi sang Quản lý" lên thanh dấu trang của trình duyệt. */
+function BookmarkletHelp() {
+  const linkRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+  const href = bookmarkletHref(window.location.origin);
+  // Gán href qua DOM: React cảnh báo khi đặt địa chỉ javascript: trực tiếp trong JSX.
+  useEffect(() => {
+    linkRef.current?.setAttribute('href', href);
+  }, [href]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(href);
+      setCopied(true);
+    } catch {
+      window.prompt('Sao chép đoạn mã này:', href);
+    }
+  };
+  return (
+    <details className="bookmarklet-help">
+      <summary>
+        <strong>Cách nhanh: nút “Gửi sang Quản lý” trên DNIS</strong> (cài một lần)
+      </summary>
+      <ol className="muted">
+        <li>
+          Hiện thanh dấu trang của trình duyệt: <strong>Ctrl+Shift+B</strong> (⌘⇧B trên Mac).
+        </li>
+        <li>
+          Dùng chuột kéo nút này thả lên thanh dấu trang:{' '}
+          <a
+            ref={linkRef}
+            className="btn btn-primary bookmarklet-link"
+            onClick={(e) => {
+              e.preventDefault();
+              window.alert('Hãy kéo nút này lên thanh dấu trang (không bấm ở đây). Sau đó bấm nút đó khi đang ở trang DNIS.');
+            }}
+          >
+            Gửi sang Quản lý
+          </a>
+        </li>
+        <li>
+          Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản đến</strong>, bấm nút <strong>Gửi sang Quản lý</strong> trên thanh dấu trang. Trang này
+          sẽ tự mở với danh sách đã điền sẵn, chỉ việc kiểm tra rồi bấm Nhập.
+        </li>
+      </ol>
+      <p className="muted small">
+        Nút chỉ đọc bảng văn bản đang hiện trên màn hình DNIS, không lấy mật khẩu DNIS. Nếu DNIS chia nhiều trang, chọn hiện nhiều dòng hơn hoặc bấm nút ở từng trang.
+        Không kéo được (Safari)? Tạo một dấu trang bất kỳ, sửa địa chỉ của nó thành đoạn mã{' '}
+        <button type="button" className="link-button" onClick={copy}>
+          {copied ? 'đã sao chép' : 'sao chép tại đây'}
+        </button>
+        .
+      </p>
+    </details>
   );
 }
