@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { defaultView, viewCount, viewsFor } from '../taskViews.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS } from '../labels.js';
@@ -19,9 +19,10 @@ import {
   IconChart,
   IconStats,
   IconClose,
-  IconBack,
+  IconArrowBack,
+  IconSideClose,
+  IconSideOpen,
   IconDocument,
-  IconNext,
   IconExtension,
   IconContact,
   IconGuide,
@@ -130,6 +131,27 @@ function PrimaryAction({ className }) {
   );
 }
 
+/**
+ * Nút "Quay lại" ở đầu thanh trên, mọi trang trừ trang chủ: về trang trước trong phần mềm;
+ * nếu mở thẳng (link, dấu trang, cửa sổ từ DNIS) thì lên trang cha (/van-ban/123 → /van-ban), hoặc trang chủ.
+ */
+function BackButton() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  if (pathname === '/') return null;
+  const goBack = () => {
+    if ((window.history.state?.idx ?? 0) > 0) return navigate(-1);
+    const parent = pathname.replace(/\/[^/]+\/?$/, '');
+    return navigate(parent || '/');
+  };
+  return (
+    <button type="button" className="back-btn" onClick={goBack} title="Quay lại trang trước" aria-label="Quay lại trang trước">
+      <IconArrowBack />
+      <span>Quay lại</span>
+    </button>
+  );
+}
+
 export default function Layout() {
   const { user, logout, isAdmin, can, isLeader } = useAuth();
   const unitName = useUnitName();
@@ -154,17 +176,6 @@ export default function Layout() {
       </a>
 
       <aside className="sidebar" aria-label="Menu chính">
-        {/* Nút tròn ở mép menu: thu gọn / mở rộng (máy tính). */}
-        <button
-          type="button"
-          className="side-toggle"
-          onClick={toggleMini}
-          aria-pressed={mini}
-          aria-label={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
-          title={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
-        >
-          {mini ? <IconNext size={14} /> : <IconBack size={14} />}
-        </button>
         <div className="sidebar-head">
           {/* Không có mục "Trang chủ" riêng: bấm logo, tên app để về trang chủ. */}
           <NavLink to="/" end className="brand" title="Về trang chủ" aria-label="Quản lý công việc – về trang chủ">
@@ -245,6 +256,20 @@ export default function Layout() {
           </div>
         </nav>
 
+        {/* Thu gọn / mở rộng menu (máy tính): để ở đáy menu, biểu tượng khung menu, để không nhầm với nút quay lại. */}
+        <div className="sidebar-foot">
+          <button
+            type="button"
+            className="side-toggle"
+            onClick={toggleMini}
+            aria-pressed={mini}
+            aria-label={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+            title={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+          >
+            {mini ? <IconSideOpen /> : <IconSideClose />}
+            <span>Thu gọn menu</span>
+          </button>
+        </div>
       </aside>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
 
@@ -252,6 +277,7 @@ export default function Layout() {
         {/* Thanh trên: luôn hiện tên người đang đăng nhập (bấm để mở Trang cá nhân), chuông thông báo, đăng xuất.
             Logo và nút mở menu chỉ hiện khi menu trái bị ẩn (màn hình ≤ 1024px). */}
         <header className="topbar">
+          <BackButton />
           <button type="button" className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Mở menu" aria-expanded={navOpen}>
             <IconMenu />
           </button>
@@ -275,11 +301,12 @@ export default function Layout() {
                 <IconUser />
               </span>
               <span className="topbar-user-text">
+                <span className="online-dot" aria-hidden="true" />
                 <strong>{user.name}</strong>
-                <span>{ROLE_LABELS[user.role]}</span>
+                <span className="topbar-user-role">· {ROLE_LABELS[user.role]}</span>
               </span>
             </NavLink>
-            <button type="button" className="icon-btn" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
+            <button type="button" className="icon-btn topbar-logout" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
               <IconLogout />
             </button>
           </div>

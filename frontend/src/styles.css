@@ -3491,42 +3491,53 @@ th.num {
     display: none;
   }
 }
-/* Người đang đăng nhập ở thanh trên: bấm để mở Trang cá nhân */
+/* Người đang đăng nhập ở thanh trên (dải xanh nhạt, một dòng): bấm để mở Trang cá nhân */
 .topbar-user {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
   min-width: 0;
-  max-width: 260px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--ink);
+  max-width: 360px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink-2);
+  font-size: 0.875rem;
   text-decoration: none;
+  transition: box-shadow var(--t-fast), background var(--t-fast);
 }
 .topbar-user:hover,
 .topbar-user.active {
-  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.topbar-user-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.topbar-user-text strong {
+  color: var(--ink);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-user-role {
+  flex-shrink: 0;
+}
+.online-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
 }
 .topbar-user-icon {
   display: none;
 }
-.topbar-user-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
-.topbar-user-text strong {
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.topbar-user-text span {
-  font-size: 0.75rem;
-  color: var(--muted);
-  white-space: nowrap;
+.topbar-logout:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 @media (max-width: 720px) {
   .topbar-user-text {
@@ -3553,28 +3564,57 @@ th.num {
   padding: 0;
 }
 /* Nút tròn ở mép phải menu trái */
+/* Đáy menu trái: nút thu gọn / mở rộng menu (máy tính) */
+.sidebar-foot {
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--side-line);
+}
 .side-toggle {
-  position: absolute;
-  top: calc(var(--topbar-h) / 2 - 12px);
-  right: -12px;
-  z-index: 45;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink-2);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
   cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  transition: background var(--t-fast), color var(--t-fast);
 }
 .side-toggle:hover {
-  background: var(--accent);
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink);
+}
+.side-mini .side-toggle {
+  justify-content: center;
+}
+.side-mini .side-toggle span {
+  display: none;
+}
+
+/* Nút "Quay lại" ở đầu thanh trên */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.4rem 0.75rem 0.4rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.back-btn:hover {
+  background: var(--accent-soft, rgba(37, 99, 235, 0.08));
   border-color: var(--accent);
-  color: #fff;
 }
 
 @media (max-width: 1024px) {
@@ -3587,7 +3627,7 @@ th.num {
   /* Menu trái thành ngăn kéo: các công cụ đã có trên thanh trên */
   .side-tools,
   .side-only,
-  .side-toggle {
+  .sidebar-foot {
     display: none;
   }
 }
@@ -3603,6 +3643,16 @@ th.num {
 /* Điện thoại: thanh trên chỉ còn logo + ngôi nhà (bỏ chữ) để nút thao tác chính đủ chỗ */
 @media (max-width: 720px) {
   .topbar-brand > span:not(.brand-home) {
+    display: none;
+  }
+  /* Điện thoại: nút quay lại chỉ còn mũi tên, đủ lớn để bấm */
+  .back-btn {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .back-btn span {
     display: none;
   }
 }

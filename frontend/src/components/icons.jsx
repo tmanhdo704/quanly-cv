@@ -2,6 +2,7 @@
 // Biểu tượng đi kèm chữ nên được ẩn với trình đọc màn hình (aria-hidden).
 import {
   AlertTriangle,
+  ArrowLeft,
   UserRound,
   BarChart3,
   Bell,
@@ -26,6 +27,8 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Phone,
   Pencil,
@@ -46,6 +49,9 @@ const wrap = (Icon) =>
   };
 
 export const IconAlert = wrap(AlertTriangle);
+export const IconArrowBack = wrap(ArrowLeft);
+export const IconSideClose = wrap(PanelLeftClose);
+export const IconSideOpen = wrap(PanelLeftOpen);
 export const IconChart = wrap(BarChart3);
 export const IconBell = wrap(Bell);
 export const IconGuide = wrap(BookOpen);
