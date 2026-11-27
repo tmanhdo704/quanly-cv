@@ -108,6 +108,8 @@ const documentSchema = new Schema(
     receivedDate: Date, // Ngày đến
     handler: { type: String, trim: true, maxlength: 300, default: '' }, // XLC (người xử lý chính) ghi trên DNIS
     source: { type: String, enum: ['dnis', null], default: undefined },
+    // Mã văn bản đến trên DNIS (dòng <tr id="vb_<mã>">, ô #txt_id ở màn hình Chuyển xử lý): để nút "Điền theo Quản lý" tìm đúng văn bản.
+    dnisId: { type: String, trim: true, maxlength: 30 },
     // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.
     content: { type: String, maxlength: 100000, default: '' },
     files: [ref('StoredFile')],
@@ -117,6 +119,7 @@ const documentSchema = new Schema(
   { timestamps: true },
 );
 documentSchema.index({ createdAt: -1 });
+documentSchema.index({ dnisId: 1 }, { partialFilterExpression: { dnisId: { $type: 'string' } } });
 documentSchema.index({ updatedAt: -1 });
 export const Document = mongoose.model('Document', documentSchema);
 

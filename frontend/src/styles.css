@@ -810,6 +810,11 @@ fieldset.scope legend {
   color: var(--ink);
   border-color: #bae6fd;
 }
+.alert-warn {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
 
 /* ───────────── Tab: nhóm nút chọn kiểu segmented (nền xám, mục đang chọn là ô trắng) ───────────── */
 .tabs {
@@ -3701,4 +3706,17 @@ th.num {
   margin-top: 0.25rem;
   white-space: nowrap;
   color: var(--ink);
+}
+
+/* Trang "Điền Chuyển xử lý trên DNIS": bảng tóm tắt bản điền */
+.plan-table {
+  margin-bottom: var(--sp-4);
+}
+.plan-table th {
+  width: 12rem;
+  text-align: left;
+  vertical-align: top;
+}
+.pre-wrap {
+  white-space: pre-wrap;
 }

@@ -289,6 +289,11 @@ export default function DocumentDetail() {
           {permissions.canManage && <AddTasks doc={doc} onDone={d.reload} />}
         </div>
         <Progress p={doc.progress} wide />
+        {permissions.canManage && doc.source === 'dnis' && tasks.length > 0 && (
+          <p className="muted small">
+            Chuyển cho chuyên viên trên DNIS: mở văn bản trên DNIS, bấm Chuyển xử lý rồi bấm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
+          </p>
+        )}
         {tasks.length ? (
           <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
             <table className="data-table responsive">

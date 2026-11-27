@@ -301,6 +301,9 @@ function BookmarkletHelp() {
           Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản đến</strong>, bấm nút <strong>Gửi sang Quản lý</strong> trên thanh dấu trang. Trang này
           sẽ tự mở với danh sách đã điền sẵn, chỉ việc kiểm tra rồi bấm Nhập.
         </li>
+        <li>
+          Chia việc xong, dùng thêm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> để DNIS tự tích người xử lý ở màn hình Chuyển xử lý.
+        </li>
       </ol>
       <p className="muted small">
         Nút chỉ đọc bảng văn bản đang hiện trên màn hình DNIS và tải file đính kèm của các văn bản bạn chọn nhập, không lấy mật khẩu DNIS. Giữ trang DNIS mở đến khi nhập xong. Nếu DNIS chia nhiều trang, chọn hiện nhiều dòng hơn hoặc bấm nút ở từng trang.

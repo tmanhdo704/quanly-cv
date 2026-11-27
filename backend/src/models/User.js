@@ -30,6 +30,8 @@ const userSchema = new Schema(
     tokenVersion: { type: Number, default: 0 },
     // Chỉ dùng cho phó phòng: nhóm chuyên viên được uỷ quyền giao việc và duyệt.
     scopeMembers: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    // Tên đăng nhập trên DNIS (vd "chienpq.ubxlocquang"): để điền đúng người ở màn hình Chuyển xử lý. Tự ghép theo họ tên lần đầu.
+    dnisUsername: { type: String, trim: true, lowercase: true, maxlength: 100 },
   },
   { timestamps: true },
 );

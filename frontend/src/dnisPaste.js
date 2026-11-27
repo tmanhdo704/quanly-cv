@@ -46,6 +46,7 @@ export function rowFromRecord(r) {
     receivedDate: toIsoDate(r.receivedDate),
     issuer: clean(r.issuer),
     handler: clean(r.handler),
+    ...(/^\d{1,20}$/.test(clean(r.dnisId)) ? { dnisId: clean(r.dnisId) } : {}),
   };
 }
 

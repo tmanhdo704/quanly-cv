@@ -4,6 +4,7 @@ import { LEVELS, PRIORITY_VALUES } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
 import { Document, StoredFile } from '../models/index.js';
 import { Task } from '../models/Task.js';
+import { User } from '../models/User.js';
 import { canViewDocument, documentProgress, withProgress } from '../services/documents.js';
 import { suggestTasks } from '../services/suggest.js';
 import { can } from '../services/permissions.js';
@@ -133,16 +134,21 @@ const importRow = z.object({
   receivedDate: emptyToUndef(dayStart),
   issuer: z.string().trim().max(300).optional().default(''),
   handler: z.string().trim().max(300).optional().default(''),
+  dnisId: z.string().regex(/^\d{1,20}$/).optional(),
 });
 
 const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** Văn bản đã có trong đơn vị: cùng số ký hiệu + ngày ban hành (không có số ký hiệu thì so trích yếu). */
 async function findExisting(unit, row) {
+  if (row.dnisId) {
+    const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisId');
+    if (byId) return byId;
+  }
   const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
   if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
   else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
-  const found = await Document.find(filter).select('_id summary issuer files').limit(5);
+  const found = await Document.find(filter).select('_id summary issuer files dnisId').limit(5);
   return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
 }
 
@@ -159,6 +165,8 @@ router.post('/import', requireLeader, async (req, res) => {
     const key = norm(`${row.number || row.summary}|${row.issuedDate?.toISOString() ?? ''}|${row.number ? row.issuer : ''}`);
     const existing = await findExisting(unit, row);
     if (existing || seen.has(key)) {
+      // Văn bản nhập trước khi phần mềm ghi mã DNIS: ghi bổ sung mã để nút "Điền theo Quản lý" tìm được.
+      if (!dryRun && existing && row.dnisId && !existing.dnisId) await Document.updateOne({ _id: existing._id }, { dnisId: row.dnisId });
       // hasFiles: văn bản đã có nhưng chưa gắn file thì vẫn lấy file từ DNIS bổ sung được.
       results.push({ status: 'duplicate', id: existing ? String(existing._id) : null, hasFiles: existing ? existing.files.length > 0 : undefined });
       continue;
@@ -175,6 +183,99 @@ router.post('/import', requireLeader, async (req, res) => {
     results,
     created: results.filter((r) => r.status === 'created').length,
     duplicates: results.filter((r) => r.status === 'duplicate').length,
+  });
+});
+
+// ───────────────────────── Điền màn hình "Chuyển xử lý" trên DNIS ─────────────────────────
+
+/**
+ * Nút "Điền theo Quản lý" (chạy trên màn hình Chuyển xử lý của DNIS) gửi sang: mã/số ký hiệu văn bản đang mở và danh sách
+ * cán bộ trong cây chọn người nhận { u: tên đăng nhập DNIS, name }. Trả về bản điền: người xử lý chính, phối hợp, nội dung, hạn
+ * theo việc đã chia trong phần mềm. Lãnh đạo vẫn tự kiểm tra và bấm Chuyển trên DNIS.
+ */
+const fillSchema = z.object({
+  doc: z.object({
+    dnisId: z.string().regex(/^\d{1,20}$/).optional().or(z.literal('')),
+    number: z.string().trim().max(100).optional().default(''),
+    issuedDate: z.string().trim().max(20).optional().default(''),
+  }),
+  people: z
+    .array(z.object({ u: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{2,100}$/), name: z.string().trim().max(200) }))
+    .max(3000),
+});
+
+const dmy = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+const isoFromDmy = (s) => {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || '');
+  return m ? new Date(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T00:00:00+07:00`) : null;
+};
+
+async function findForFill(unit, { dnisId, number, issuedDate }) {
+  if (dnisId) {
+    const byId = await Document.findOne({ ...unitFilter(unit), dnisId });
+    if (byId) return byId;
+  }
+  if (!number) return null;
+  const filter = { ...unitFilter(unit), number: { $regex: `^${escapeRegex(number.replace(/\s+/g, ''))}$`, $options: 'i' } };
+  const day = isoFromDmy(issuedDate);
+  if (day) filter.issuedDate = day;
+  const found = await Document.find(filter).sort({ createdAt: -1 }).limit(2);
+  return found.length === 1 ? found[0] : null; // trùng số ký hiệu mà không rõ ngày: không đoán
+}
+
+router.post('/dnis-fill', requireLeader, async (req, res) => {
+  const { doc: ref, people } = parse(fillSchema, req.body);
+  const unit = unitIdOf(req.user);
+  const doc = await findForFill(unit, ref);
+  if (!doc) {
+    throw notFound(
+      `Văn bản ${ref.number || ''} chưa có trong Quản lý công việc. Hãy bấm nút "Gửi sang Quản lý" ở danh sách văn bản đến trên DNIS, nhập văn bản và chia việc trước.`.replace(/\s+/g, ' '),
+    );
+  }
+  if (ref.dnisId && !doc.dnisId) {
+    doc.dnisId = ref.dnisId;
+    await doc.save();
+  }
+  const tasks = await Task.find({ document: doc._id, status: { $nin: ['huy', 'tu_choi'] }, assignee: { $ne: null } })
+    .populate('assignee', 'name dnisUsername')
+    .sort({ role: 1, createdAt: 1 }); // 'chu_tri' đứng trước 'phoi_hop'
+  if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa chia việc trong Quản lý công việc. Hãy chia việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
+
+  // Ghép tài khoản với cán bộ trên DNIS: theo tên đăng nhập DNIS đã lưu, nếu chưa có thì theo họ tên (chỉ khi trùng đúng một người).
+  const byU = new Map(people.map((p) => [p.u, p]));
+  const byName = new Map();
+  for (const p of people) {
+    const k = norm(p.name);
+    byName.set(k, byName.has(k) && byName.get(k).u !== p.u ? null : p);
+  }
+  const matched = new Map(); // userId → { u, name }
+  const missing = [];
+  for (const t of tasks) {
+    const a = t.assignee;
+    const id = String(a._id);
+    if (matched.has(id) || missing.some((m) => m.id === id)) continue;
+    let p = a.dnisUsername ? byU.get(a.dnisUsername) : null;
+    if (!p && !a.dnisUsername) {
+      p = byName.get(norm(a.name)) || null;
+      if (p && !(await User.exists({ dnisUsername: p.u, _id: { $ne: a._id } }))) await User.updateOne({ _id: a._id }, { dnisUsername: p.u });
+    }
+    if (p) matched.set(id, { u: p.u, name: a.name });
+    else missing.push({ id, name: a.name });
+  }
+
+  const main = tasks.find((t) => t.role !== 'phoi_hop') ?? tasks[0];
+  const xlc = matched.get(String(main.assignee._id)) ?? null;
+  const ph = [...matched.entries()].filter(([id]) => id !== String(main.assignee._id)).map(([, v]) => v);
+  const deadline = doc.deadline ?? main.deadline;
+  const lines = tasks.map((t) => `- ${t.assignee.name}${t.role === 'phoi_hop' ? ' (phối hợp)' : ''}: ${t.title} (hạn ${dmy(t.deadline)})`);
+  const comment = (doc.direction || '').trim() || lines.join('\n');
+  res.json({
+    document: { id: String(doc._id), number: doc.number, summary: doc.summary },
+    xlc,
+    ph,
+    missing: missing.map((m) => m.name),
+    comment: comment.slice(0, 4000),
+    deadline: deadline ? dmy(deadline) : '',
   });
 });
 

@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import DocumentDetail from './pages/DocumentDetail.jsx';
 import Documents, { DocumentNew } from './pages/Documents.jsx';
 import DocumentImport from './pages/DocumentImport.jsx';
+import DnisFill from './pages/DnisFill.jsx';
 import Extensions from './pages/Extensions.jsx';
 import { Positions } from './pages/Framework.jsx';
 import Guide from './pages/Guide.jsx';
@@ -83,6 +84,14 @@ function App() {
           element={
             <Allow when={({ can }) => can('nhap_van_ban')}>
               <DocumentImport />
+            </Allow>
+          }
+        />
+        <Route
+          path="van-ban/dien-dnis"
+          element={
+            <Allow when={({ can }) => can('nhap_van_ban')}>
+              <DnisFill />
             </Allow>
           }
         />

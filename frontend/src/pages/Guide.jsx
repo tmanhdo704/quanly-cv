@@ -262,6 +262,11 @@ export default function Guide() {
               danh mục, nhóm, hạn xử lý tìm trong văn bản, kèm lý do dưới mỗi dòng. Văn bản yêu cầu gửi báo cáo với hạn riêng thì có thêm dòng{' '}
               <strong>Báo cáo kết quả</strong> (tính điểm riêng). Xem lại, sửa nếu cần rồi bấm <B primary>Giao việc</B>.
             </li>
+            <li>
+              Chuyển cho chuyên viên trên DNIS (để nhà nước theo dõi): trên DNIS mở văn bản, bấm <strong>Chuyển xử lý</strong>, rồi bấm nút{' '}
+              <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> trên thanh dấu trang (cài một lần). DNIS được tích sẵn người xử lý chính, phối hợp, điền nội dung
+              và hạn đúng như đã chia trong phần mềm. Kiểm tra rồi tự bấm <strong>Chuyển</strong> trên DNIS; nút không bao giờ tự bấm Chuyển.
+            </li>
           </ol>
           <p className="muted small">
             Đề xuất chỉ dựa trên quy tắc và danh mục của phòng, không dùng AI; phần mềm không tự giao việc. Bản scan (ảnh chụp) không đọc được chữ nên hạn xử lý phải

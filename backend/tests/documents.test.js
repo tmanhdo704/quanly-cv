@@ -257,3 +257,70 @@ describe('Đề xuất chia việc (không dùng AI)', () => {
     assert.equal((await tp.get('/api/documents?q=2623')).body.items[0].content, undefined);
   });
 });
+
+describe('Điền màn hình Chuyển xử lý trên DNIS', () => {
+  const people = [
+    { u: 'an.dnis', name: 'An' },
+    { u: 'binh.dnis', name: 'Bình' },
+    { u: 'khac.dnis', name: 'Người khác' },
+  ];
+  let docId;
+
+  it('nhập văn bản kèm mã DNIS, nhập lại cùng mã thì bỏ qua', async () => {
+    const row = { summary: 'Về việc thử điền chuyển xử lý', number: '901/CV-THU', issuedDate: day(-3), issuer: 'Đơn vị thử', dnisId: '7001' };
+    const first = await tp.post('/api/documents/import').send({ rows: [row] });
+    assert.equal(first.status, 201);
+    docId = first.body.results[0].id;
+    const again = await tp.post('/api/documents/import').send({ rows: [{ ...row, number: '901/CV-THU (sửa)' }] });
+    assert.equal(again.body.results[0].status, 'duplicate');
+    assert.equal(again.body.results[0].id, docId);
+  });
+
+  it('văn bản chưa chia việc thì báo, chuyên viên không gọi được', async () => {
+    assert.equal((await an.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7001' }, people })).status, 403);
+    const res = await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7001' }, people });
+    assert.equal(res.status, 400);
+    assert.match(res.body.error ?? res.body.message ?? JSON.stringify(res.body), /chưa chia việc/);
+  });
+
+  it('trả về người xử lý chính, phối hợp, nội dung, hạn và tự ghép tên đăng nhập DNIS', async () => {
+    const add = await tp.post(`/api/documents/${docId}/tasks`).send({
+      tasks: [
+        { title: 'Tham mưu văn bản trả lời', assignee: u.an.id, deadline: day(5) },
+        { title: 'Tổng hợp số liệu', assignee: u.binh.id, deadline: day(4) },
+        { title: 'Việc của Cường', assignee: u.cuong.id, deadline: day(4) },
+      ],
+    });
+    assert.equal(add.status, 201);
+    const res = await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7001', number: '901/CV-THU' }, people });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.document.id, docId);
+    assert.equal(res.body.xlc.u, 'an.dnis');
+    assert.deepEqual(res.body.ph.map((p) => p.u), ['binh.dnis']);
+    assert.deepEqual(res.body.missing, ['Cường']); // không có trong cây cán bộ DNIS
+    assert.match(res.body.comment, /An: Tham mưu văn bản trả lời/);
+    assert.match(res.body.deadline, /^\d{2}\/\d{2}\/\d{4}$/);
+    const admin = await login(ctx.app, 'admin');
+    const users = (await admin.get('/api/users')).body.items;
+    assert.equal(users.find((x) => x.username === 'an').dnisUsername, 'an.dnis');
+  });
+
+  it('tìm theo số ký hiệu + ngày khi chưa có mã; tên trùng hai người thì không ghép bừa', async () => {
+    const r = await tp.post('/api/documents/import').send({ rows: [{ summary: 'Văn bản không mã', number: '902/CV-THU', issuedDate: day(-2) }] });
+    const id = r.body.results[0].id;
+    await tp.post(`/api/documents/${id}/tasks`).send({ tasks: [{ title: 'Việc của Cường', assignee: u.cuong.id, deadline: day(6) }] });
+    const [y, m, d] = day(-2).split('-');
+    const twins = [
+      { u: 'cuong1.dnis', name: 'Cường' },
+      { u: 'cuong2.dnis', name: 'Cường' },
+    ];
+    const res = await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7002', number: '902/CV-THU', issuedDate: `${d}/${m}/${y}` }, people: twins });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.document.id, id);
+    assert.equal(res.body.xlc, null);
+    assert.deepEqual(res.body.missing, ['Cường']);
+    // Mã DNIS được ghi bổ sung: lần sau tìm theo mã.
+    assert.equal((await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7002' }, people })).body.document.id, id);
+    assert.equal((await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '9999', number: 'KHONG-CO' }, people })).status, 404);
+  });
+});

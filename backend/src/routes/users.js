@@ -93,6 +93,8 @@ const updateSchema = z.object({
   staffType: z.enum(STAFF_TYPES).optional(),
   unit: objectId.nullish(),
   active: z.boolean().optional(),
+  // Tên đăng nhập DNIS; chuỗi rỗng = bỏ ghép.
+  dnisUsername: z.string().trim().toLowerCase().regex(/^([a-z0-9._-]{2,100})?$/, 'Tên đăng nhập DNIS không hợp lệ').optional(),
 });
 
 router.patch('/:id', onlyAdmin, async (req, res) => {
@@ -118,6 +120,7 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
     if (data[k] !== undefined) user[k] = data[k];
   }
   if ('email' in req.body) user.email = data.email ?? undefined;
+  if (data.dnisUsername !== undefined) user.dnisUsername = data.dnisUsername || undefined;
   // Khoá tài khoản hoặc đổi vai trò thì các phiên đang đăng nhập phải đăng nhập lại.
   if (roleChanged || deactivated) user.tokenVersion += 1;
   await user.save();

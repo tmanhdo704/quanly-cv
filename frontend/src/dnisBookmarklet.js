@@ -76,6 +76,7 @@ function dnisSend(APP, PATH, M) {
           issuer: g('don_vi_ban_hanh'),
           arrivalNumber: sd ? (sd.textContent || '').replace(/\s+/g, ' ').trim() : '',
           kind: g('hinh_thuc'),
+          dnisId: docId[1],
         });
         var hasFiles = !!tr.querySelector('a[href*="allFileDownload"]') && !!(w.NEORemoting && w.NEORemoting.getRSet);
         if (hasFiles) bundles.push({ win: w, docId: docId[1] });
@@ -269,7 +270,7 @@ export function bookmarkletHref(appOrigin) {
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-const RECORD_KEYS = ['summary', 'number', 'issuedDate', 'receivedDate', 'issuer', 'arrivalNumber', 'kind'];
+const RECORD_KEYS = ['summary', 'number', 'issuedDate', 'receivedDate', 'issuer', 'arrivalNumber', 'kind', 'dnisId'];
 
 /**
  * Kiểm tra gói dữ liệu nhận được, có giới hạn kích thước. Mỗi dòng là mảng chữ các ô (trang thường)
