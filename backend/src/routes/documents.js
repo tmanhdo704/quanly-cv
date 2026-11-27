@@ -238,7 +238,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
   }
   const tasks = await Task.find({ document: doc._id, status: { $nin: ['huy', 'tu_choi'] }, assignee: { $ne: null } })
     .populate('assignee', 'name dnisUsername')
-    .sort({ role: 1, createdAt: 1 }); // 'chu_tri' đứng trước 'phoi_hop'
+    .sort({ role: 1, createdAt: 1, _id: 1 }); // 'chu_tri' trước 'phoi_hop'; giao cùng lúc thì theo thứ tự dòng
   if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa chia việc trong Quản lý công việc. Hãy chia việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
 
   // Ghép tài khoản với cán bộ trên DNIS: theo tên đăng nhập DNIS đã lưu, nếu chưa có thì theo họ tên (chỉ khi trùng đúng một người).
