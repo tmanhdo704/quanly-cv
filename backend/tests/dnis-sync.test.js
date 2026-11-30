@@ -256,6 +256,8 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(first.status, 201);
     assert.equal(first.body.hasText, true);
     assert.equal((await up()).body.saved, 0);
+    const { StoredFile } = await import('../src/models/index.js');
+    assert.equal(await StoredFile.countDocuments(), 0);
     await sync().post('/docs/6005/log', { logs: [table([logRow({ actId: 25, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(1) })])] });
     const t = await Task.findOne({ document: docId });
     assert.equal(new Date(t.deadline.getTime() + 7 * 3600000).toISOString().slice(0, 10), due);
@@ -368,9 +370,8 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     }
   });
 
-  it('file lớn gửi từng mảnh: ghép đúng từng byte, thiếu mảnh thì không nhận, không trùng', async () => {
+  it('file lớn gửi từng mảnh để đọc chữ: thiếu mảnh thì không nhận, không trùng, không lưu file', async () => {
     const { Document, UploadPart } = await import('../src/models/index.js');
-    const { getStorage } = await import('../src/services/storage.js');
     const docId = await newDoc('7101', '41/CV-THU', { hasFiles: true });
     const { randomBytes } = await import('node:crypto');
     const big = Buffer.concat([Buffer.from('%PDF-1.4 khong phai pdf that'), randomBytes(7 * 1024 * 1024)]);
@@ -389,15 +390,15 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     const done = await sync().post(`/docs/7101/big/${upload}/done`, meta);
     assert.equal(done.status, 201);
     assert.equal(done.body.saved, 1);
-    const doc = await Document.findById(docId).populate('files');
-    const chunks = [];
-    for await (const c of await (await getStorage()).get(doc.files[0].key)) chunks.push(c);
-    assert.ok(Buffer.concat(chunks).equals(big));
-    assert.equal(doc.files[0].name, 'Bản vẽ lớn.pdf');
+    const { StoredFile } = await import('../src/models/index.js');
+    const doc = await Document.findById(docId);
+    assert.deepEqual(doc.dnisFiles.map((f) => [f.name, f.size]), [['Bản vẽ lớn.pdf', big.length]]);
+    assert.equal(doc.files.length, 0);
+    assert.equal(await StoredFile.countDocuments(), 0); // không lưu file nào của văn bản DNIS
     assert.equal(await UploadPart.countDocuments(), 0);
     assert.equal((await sync().post('/docs/7101/big', meta)).body.skip, true);
     assert.equal((await sync().post('/docs/7101/big', { ...meta, name: 'virus.exe' })).status, 400);
-    assert.equal((await sync().post('/docs/7101/big', { ...meta, size: 101 * 1024 * 1024 })).status, 400);
+    assert.equal((await sync().post('/docs/7101/big', { ...meta, size: 26 * 1024 * 1024 })).status, 400);
   });
 
   it('còn file lỗi thì lượt sau lấy tiếp, đủ rồi thì thôi', async () => {
@@ -407,7 +408,9 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.deepEqual(await need(), []);
     await sync().post('/docs/7101/files-state', { failed: 1 });
     assert.deepEqual(await need(), ['7101']);
-    await sync().post('/docs/7101/files-state', { failed: 0 });
+    await sync().post('/docs/7101/files-state', { failed: 0, names: ['Bản vẽ lớn.pdf', 'phu-luc.docx'] });
+    const { Document } = await import('../src/models/index.js');
+    assert.deepEqual((await Document.findOne({ dnisId: '7101' })).dnisFiles.map((f) => f.name), ['Bản vẽ lớn.pdf', 'phu-luc.docx']);
     assert.deepEqual(await need(), []);
     for (let i = 0; i < 5; i++) await sync().post('/docs/7101/files-state', { failed: 1 });
     assert.deepEqual(await need(), []); // hỏng mãi thì thôi, không thử vô hạn

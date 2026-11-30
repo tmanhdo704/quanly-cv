@@ -50,6 +50,8 @@ const docFields = {
   receivedDate: emptyToUndef(dayStart),
   handler: z.string().trim().max(300).optional(),
   content: z.string().max(100000).optional(),
+  // File trên DNIS: chỉ ghi tên, không lưu file.
+  dnisFiles: z.array(z.object({ name: z.string().trim().min(1).max(300), size: z.number().int().min(0).optional(), text: z.boolean().optional() })).max(200).optional(),
 };
 
 const taskItem = z.object({
@@ -142,13 +144,13 @@ export const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+
 /** Văn bản đã có trong đơn vị: cùng số ký hiệu + ngày ban hành (không có số ký hiệu thì so trích yếu). */
 export async function findExisting(unit, row) {
   if (row.dnisId) {
-    const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisId');
+    const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisFiles dnisId');
     if (byId) return byId;
   }
   const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
   if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
   else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
-  const found = await Document.find(filter).select('_id summary issuer files dnisId').limit(5);
+  const found = await Document.find(filter).select('_id summary issuer files dnisFiles dnisId').limit(5);
   return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
 }
 
@@ -168,7 +170,7 @@ router.post('/import', requireLeader, async (req, res) => {
       // Văn bản nhập trước khi phần mềm ghi mã DNIS: ghi bổ sung mã để nút "Điền theo Quản lý" tìm được.
       if (!dryRun && existing && row.dnisId && !existing.dnisId) await Document.updateOne({ _id: existing._id }, { dnisId: row.dnisId });
       // hasFiles: văn bản đã có nhưng chưa gắn file thì vẫn lấy file từ DNIS bổ sung được.
-      results.push({ status: 'duplicate', id: existing ? String(existing._id) : null, hasFiles: existing ? existing.files.length > 0 : undefined });
+      results.push({ status: 'duplicate', id: existing ? String(existing._id) : null, hasFiles: existing ? existing.files.length + existing.dnisFiles.length > 0 : undefined });
       continue;
     }
     seen.add(key);

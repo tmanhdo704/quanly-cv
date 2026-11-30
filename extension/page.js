@@ -1,7 +1,7 @@
 // Chạy trong trang DNIS (world MAIN để gọi được hàm của DNIS). Đọc DNIS để gửi sang phần mềm; chỉ điền vào ô khi người dùng bấm "Điền".
 // KHÔNG BAO GIỜ bấm Chuyển, Lưu, Trình, Ký, Trả lại… trên DNIS.
 //  1. Đọc các dòng văn bản đến đang có trên màn hình (và các danh sách đã ghi nhớ, nạp lại trong khung ẩn) → gửi sang phần mềm.
-//  2. Tải file đính kèm của văn bản mới (giống nút tải file của DNIS) → gửi sang phần mềm.
+//  2. PDF của văn bản mới: tải (giống nút tải file của DNIS), gửi sang phần mềm để đọc chữ rồi bỏ. Phần mềm không lưu file; file khác chỉ ghi tên.
 //  3. Đọc "Tổng hợp ý kiến xử lý" của các văn bản phần mềm đang theo dõi → phần mềm tự giao việc theo bước lãnh đạo chuyển.
 //  4. Cửa sổ Chuyển xử lý: hiện bảng gợi ý chia việc của phần mềm; lãnh đạo sửa, bấm Điền rồi tự bấm Chuyển.
 (() => {
@@ -11,7 +11,7 @@
   const EVERY = 5 * 60 * 1000; // mỗi 5 phút
   const RELOAD_LIST = 10 * 60 * 1000; // nạp lại danh sách đã ghi nhớ mỗi 10 phút
   const SMALL_FILE = 3 * 1024 * 1024; // lớn hơn thì gửi từng mảnh
-  const MAX_FILE = 100 * 1024 * 1024; // DNIS cho tối đa 50 MB/file
+  const MAX_FILE = 25 * 1024 * 1024; // PDF lớn hơn thường là bản scan: chỉ ghi tên, không đọc chữ
   const MAX_PAGES = 100; // chặn vòng lặp vô tận khi đọc các trang của danh sách
   const TAB = Math.random().toString(36).slice(2);
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -306,6 +306,10 @@
         w.document.baseURI,
       ).href;
       const name = String(f.name || 'tai-lieu');
+      if (/\.[a-z0-9]{2,5}$/i.test(name) && !/\.pdf$/i.test(name)) {
+        out.push({ name, skip: true }); // không phải PDF: không tải về
+        continue;
+      }
       try {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 300000); // DNIS không trả file thì bỏ qua, không treo cả lượt
@@ -315,7 +319,7 @@
         const blob = await res.blob();
         clearTimeout(timer);
         if (blob.size > MAX_FILE) {
-          out.push({ name, error: 'file lớn hơn 100 MB' });
+          out.push({ name, skip: true });
           continue;
         }
         out.push({ name, mime, blob });
@@ -417,19 +421,19 @@
       }
       let fileNo = 0;
       for (const id of scan.needFiles || []) {
-        progress(`Đang lấy file đính kèm (văn bản ${++fileNo}/${scan.needFiles.length})…`);
+        progress(`Đang đọc chữ trong file đính kèm (văn bản ${++fileNo}/${scan.needFiles.length})…`);
         const files = await filesOf(id);
         await guard(who); // file vừa tải vẫn dưới tên đúng người
         let bad = 0;
         for (const f of files) {
-          const r = f.error ? { ok: false, error: f.error } : await sendFile(who, id, f);
+          const r = f.skip ? { ok: true, saved: 0 } : f.error ? { ok: false, error: f.error } : await sendFile(who, id, f);
           if (r.ok) status.files += r.saved || 0;
           else {
             bad += 1;
             status.errors.push(`${f.name}: ${r.error}`);
           }
         }
-        await send('filesState', { dnisUser: who, dnisId: id, failed: bad });
+        await send('filesState', { dnisUser: who, dnisId: id, failed: bad, names: files.map((f) => f.name.slice(0, 300)) });
       }
       let failed = 0;
       let logNo = 0;

@@ -194,7 +194,23 @@ function DocFiles({ doc, canManage, onChange }) {
     <div className="subsection">
       <h3>File văn bản</h3>
       <ErrorBox error={error} />
-      {doc.files?.length ? <FileList files={doc.files} onRemove={canManage ? remove : undefined} /> : <p className="muted small">Chưa đính kèm file.</p>}
+      {doc.dnisFiles?.length > 0 && (
+        <>
+          <ul className="plain-list">
+            {doc.dnisFiles.map((f) => (
+              <li key={f.name}>{f.name}</li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Phần mềm không lưu file của văn bản DNIS.{' '}
+            <a href="https://dnis.dongnai.gov.vn/" target="_blank" rel="noreferrer">
+              Mở DNIS
+            </a>{' '}
+            và tìm {doc.number ? <strong>{doc.number}</strong> : 'theo trích yếu'} để xem file.
+          </p>
+        </>
+      )}
+      {doc.files?.length ? <FileList files={doc.files} onRemove={canManage ? remove : undefined} /> : !doc.dnisFiles?.length && <p className="muted small">Chưa đính kèm file.</p>}
       {canManage && (
         <label className="btn btn-small">
           <IconAttach size={16} />

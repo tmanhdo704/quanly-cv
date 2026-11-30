@@ -76,7 +76,7 @@ export async function upsertRows(user, unit, rows, now = new Date()) {
       await full.save();
       updated += 1;
     }
-    if (r.hasFiles && (!full.files.length || (full.dnisFileTries > 0 && full.dnisFileTries < MAX_FILE_TRIES)) && full.source === 'dnis' && full.createdAt >= new Date(now.getTime() - 30 * DAY_MS)) needFiles.push(full.dnisId);
+    if (r.hasFiles && ((!full.files.length && !full.dnisFiles.length) || (full.dnisFileTries > 0 && full.dnisFileTries < MAX_FILE_TRIES)) && full.source === 'dnis' && full.createdAt >= new Date(now.getTime() - 30 * DAY_MS)) needFiles.push(full.dnisId);
   }
   return { created, updated, needFiles: [...new Set(needFiles)] };
 }

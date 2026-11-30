@@ -63,7 +63,7 @@ async function handle(msg) {
     case 'bigDone':
       return call(await tokenOf(d.dnisUser), docPath(d, `/big/${encodeURIComponent(d.upload)}/done`), { dnisUser: d.dnisUser, ...json({ name: d.name, size: d.size, mime: d.mime }) });
     case 'filesState':
-      return call(await tokenOf(d.dnisUser), docPath(d, '/files-state'), { dnisUser: d.dnisUser, ...json({ failed: d.failed }) });
+      return call(await tokenOf(d.dnisUser), docPath(d, '/files-state'), { dnisUser: d.dnisUser, ...json({ failed: d.failed, names: d.names || [] }) });
     // Bảng chia việc trong cửa sổ Chuyển xử lý.
     case 'plan':
       return call(await tokenOf(d.dnisUser), docPath(d, '/plan'), { dnisUser: d.dnisUser, ...json({ people: d.people }) });

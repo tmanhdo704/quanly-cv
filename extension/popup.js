@@ -19,7 +19,7 @@ let startedAt = 0;
 
 function resultHtml(s) {
   if (s.notConnected) return `<span class="err">Không gửi gì:</span> tài khoản DNIS <b>${esc(s.dnisUser)}</b> chưa kết nối với phần mềm.`;
-  const lines = [`Lần đồng bộ gần nhất: ${ago(s.at)}`, `Đọc <b>${esc(s.rows)}</b> văn bản trên DNIS · thêm <b>${esc(s.created)}</b> văn bản · <b>${esc(s.files)}</b> file · giao <b>${esc(s.tasks)}</b> việc`];
+  const lines = [`Lần đồng bộ gần nhất: ${ago(s.at)}`, `Đọc <b>${esc(s.rows)}</b> văn bản trên DNIS · thêm <b>${esc(s.created)}</b> văn bản · đọc chữ <b>${esc(s.files)}</b> file · giao <b>${esc(s.tasks)}</b> việc`];
   const errs = s.errors || [];
   if (!errs.length && !s.rows) lines.push('<span class="err">Không thấy bảng văn bản đến.</span> Mở danh sách văn bản đến trên DNIS, đợi bảng hiện rồi bấm lại.');
   else if (!errs.length && !s.created && !s.tasks) lines.push('<span class="ok">Không có gì mới:</span> các văn bản này đã có trong phần mềm.');

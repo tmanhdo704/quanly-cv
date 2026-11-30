@@ -69,7 +69,7 @@ export default function DocumentImport() {
         parsed,
         'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý", hoặc dán như cách dưới đây.',
         nFiles
-          ? `Đã nhận danh sách từ DNIS, ${nFiles} văn bản có file đính kèm. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ tải file từ DNIS, đọc chữ và gắn vào từng văn bản. Giữ trang DNIS mở trong lúc nhập.`
+          ? `Đã nhận danh sách từ DNIS, ${nFiles} văn bản có file đính kèm. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ đọc chữ trong file từ DNIS (không lưu file). Giữ trang DNIS mở trong lúc nhập.`
           : 'Đã nhận danh sách từ DNIS (không thấy link file trong bảng, file vẫn tải rồi kéo thả ở mục 2). Kiểm tra bảng xem trước rồi bấm Nhập.',
       );
     };
@@ -88,7 +88,7 @@ export default function DocumentImport() {
 
   const withFiles = (list) => list.filter((r) => r.dnisFiles?.length).length;
 
-  /** Xin DNIS tải file của các văn bản vừa tạo, đọc chữ PDF ngay trên máy, gắn vào văn bản. */
+  /** Xin DNIS tải file của các văn bản vừa tạo, đọc chữ PDF ngay trên máy và ghi tên file; không lưu file. */
   const attachDnisFiles = async (created) => {
     const opener = window.opener;
     const owner = new Map(); // id gói file trên DNIS → { docId, label }
@@ -107,19 +107,22 @@ export default function DocumentImport() {
         const { docId, label } = owner.get(bundleId);
         for (const reason of errors) if (reason !== 'Văn bản không có file đính kèm') failed.push({ name: label, reason });
         const texts = [];
+        const names = [];
         for (const file of files) {
           try {
             const text = isPdf(file) ? await pdfToText(file).catch(() => '') : '';
-            const fd = new FormData();
-            fd.append('files', file);
-            await api.post(`/documents/${docId}/files`, fd);
+            // Chỉ đọc chữ và ghi tên; không lưu file của văn bản DNIS.
+            names.push({ name: file.name, size: file.size, text: Boolean(text) });
             if (text) texts.push(text);
             ok += 1;
           } catch (err) {
             failed.push({ name: `${file.name} (${label})`, reason: err.status === 413 ? 'file quá lớn để tải lên' : err.message });
           }
         }
-        if (texts.length) await api.patch(`/documents/${docId}`, { content: texts.join('\n\n').slice(0, MAX_CONTENT) }).catch(() => {});
+        if (names.length) {
+          const content = texts.length ? { content: texts.join('\n\n').slice(0, MAX_CONTENT) } : {};
+          await api.patch(`/documents/${docId}`, { dnisFiles: names, ...content }).catch((err) => failed.push({ name: label, reason: err.message }));
+        }
         done += 1;
         setProgress(`Đang lấy file từ DNIS (${done}/${owner.size} văn bản)…`);
       });
@@ -140,7 +143,7 @@ export default function DocumentImport() {
       } finally {
         setProgress('');
       }
-      const fileNote = files.ok ? `, gắn ${files.ok} file` : '';
+      const fileNote = files.ok ? `, đọc ${files.ok} file` : '';
       const failNote = files.failed.length ? ` Không lấy được: ${files.failed.map((f) => `${f.name} (${f.reason})`).join('; ')}.` : '';
       if (res.created === 1 && !existing.length && !files.failed.length) return navigate(`/van-ban/${created[0].docId}`);
       setRows(null);
@@ -149,7 +152,7 @@ export default function DocumentImport() {
         res.created || !existing.length
           ? `Đã nhập ${res.created} văn bản${fileNote}`
           : files.ok
-            ? `Đã gắn ${files.ok} file cho ${existing.length} văn bản đã có`
+            ? `Đã đọc ${files.ok} file của ${existing.length} văn bản đã có`
             : `Chưa lấy được file cho ${existing.length} văn bản đã có`;
       setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`);
     });

@@ -8,7 +8,6 @@ import { can } from '../services/permissions.js';
 import { LEVELS } from '../constants.js';
 import { applyLog, planFor, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
-import { saveUploadedFiles } from '../services/storage.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
 import { badRequest, conflict, forbidden, HttpError, notFound, objectId, parse, sameId } from '../utils.js';
 import { norm } from './documents.js';
@@ -141,7 +140,7 @@ async function docByDnisId(req) {
   return doc;
 }
 
-// File đính kèm của văn bản (tiện ích tải từ DNIS rồi gửi lên, mỗi lần một file). Đọc luôn chữ trong PDF để tìm hạn.
+// PDF của văn bản (tiện ích tải từ DNIS rồi gửi lên, mỗi lần một file): đọc chữ rồi bỏ, không lưu file.
 syncRouter.post('/docs/:dnisId/files', async (req, _res, next) => {
   req.doc = await docByDnisId(req);
   next();
@@ -149,28 +148,33 @@ syncRouter.post('/docs/:dnisId/files', async (req, _res, next) => {
   res.status(201).json(await attach(req, req.doc, req.files ?? []));
 });
 
-const haveFile = async (doc, name, size) => (await Document.findById(doc._id).populate('files', 'name size')).files.some((f) => f.name === name && f.size === size);
+const haveFile = async (doc, name, size) => (await Document.findById(doc._id)).dnisFiles.some((f) => f.name === name && f.size === size);
 
-/** Gắn file vào văn bản (bỏ file đã có cùng tên, cùng dung lượng), đọc chữ trong PDF. */
+/** Đọc chữ trong PDF để tìm hạn và gợi ý chia việc, ghi tên file. KHÔNG lưu file: file gốc xem trên DNIS. */
 async function attach(req, doc, incoming) {
-  const fresh = [];
-  for (const f of incoming) if (!(await haveFile(doc, f.originalname, f.size))) fresh.push(f);
-  const files = await saveUploadedFiles(fresh, { user: req.user, document: doc, kind: 'van_ban_den' });
+  const seen = [];
   const texts = [];
-  // PDF quá lớn (thường là bản scan) thì không đọc chữ, để không quá thời gian của máy chủ.
-  for (const f of fresh) if (f.size <= 25 * 1024 * 1024 && looksLikePdf(f.buffer)) texts.push(await pdfToText(f.buffer));
-  const text = texts.filter(Boolean).join('\n\n');
-  const set = text ? { content: `${doc.content ? `${doc.content}\n\n` : ''}${text}`.slice(0, 100000) } : {};
-  await Document.updateOne({ _id: doc._id }, { $push: { files: { $each: files.map((f) => f._id) } }, $set: set });
-  return { saved: files.length, skipped: incoming.length - fresh.length, hasText: Boolean(text) };
+  for (const f of incoming) {
+    if (await haveFile(doc, f.originalname, f.size)) continue;
+    const text = looksLikePdf(f.buffer) ? await pdfToText(f.buffer) : '';
+    if (text) texts.push(text);
+    seen.push({ name: f.originalname, size: f.size, text: Boolean(text) });
+  }
+  if (seen.length) {
+    const content = texts.length ? { content: `${doc.content ? `${doc.content}\n\n` : ''}${texts.join('\n\n')}`.slice(0, 100000) } : {};
+    // Tên đã ghi sẵn (chưa biết dung lượng) thì thay bằng bản đầy đủ.
+    await Document.updateOne({ _id: doc._id }, { $pull: { dnisFiles: { name: { $in: seen.map((f) => f.name) } } } });
+    await Document.updateOne({ _id: doc._id }, { $push: { dnisFiles: { $each: seen } }, $set: content });
+  }
+  return { saved: seen.length, skipped: incoming.length - seen.length, hasText: texts.length > 0 };
 }
 
-// File lớn: gửi từng mảnh ≤ 3 MB rồi ghép (Vercel không nhận một lần gọi quá ~4,5 MB). DNIS cho tối đa 50 MB/file.
-const MAX_BIG_FILE = 100 * 1024 * 1024;
+// File lớn: gửi từng mảnh ≤ 3 MB rồi ghép để đọc chữ (Vercel không nhận một lần gọi quá ~4,5 MB).
+const MAX_BIG_FILE = 25 * 1024 * 1024; // PDF lớn hơn thường là bản scan, đọc chữ vừa lâu vừa không được
 const PART_SIZE = 3 * 1024 * 1024;
 const bigFile = z.object({
   name: z.string().trim().min(1).max(255),
-  size: z.number().int().min(1).max(MAX_BIG_FILE, 'File lớn hơn 100 MB'),
+  size: z.number().int().min(1).max(MAX_BIG_FILE, 'File lớn hơn 25 MB'),
   mime: z.string().max(150).optional().default('application/octet-stream'),
 });
 const uploadId = z.string().regex(/^[a-f0-9]{32}$/);
@@ -210,8 +214,15 @@ syncRouter.post('/docs/:dnisId/big/:upload/done', async (req, res) => {
 // Lấy file của văn bản xong: còn file lỗi thì lượt sau lấy tiếp (tối đa vài lần).
 syncRouter.post('/docs/:dnisId/files-state', async (req, res) => {
   const doc = await docByDnisId(req);
-  const { failed } = parse(z.object({ failed: z.number().int().min(0).max(1000) }), req.body);
-  await Document.updateOne({ _id: doc._id }, failed ? { $inc: { dnisFileTries: 1 } } : { $unset: { dnisFileTries: 1 } }, { timestamps: false });
+  const { failed, names } = parse(z.object({ failed: z.number().int().min(0).max(1000), names: z.array(z.string().trim().min(1).max(300)).max(200).optional().default([]) }), req.body);
+  // Tên mọi file trên DNIS (file không phải PDF thì không tải về, chỉ ghi tên).
+  const have = new Set((await Document.findById(doc._id)).dnisFiles.map((f) => f.name));
+  const add = [...new Set(names)].filter((n) => !have.has(n)).map((name) => ({ name, text: false }));
+  await Document.updateOne(
+    { _id: doc._id },
+    { ...(failed ? { $inc: { dnisFileTries: 1 } } : { $unset: { dnisFileTries: 1 } }), ...(add.length ? { $push: { dnisFiles: { $each: add } } } : {}) },
+    { timestamps: add.length > 0 },
+  );
   res.json({});
 });
 

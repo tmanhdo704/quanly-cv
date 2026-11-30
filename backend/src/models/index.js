@@ -116,6 +116,8 @@ const documentSchema = new Schema(
     dnisDraft: { type: Schema.Types.Mixed, select: false },
     // Ô đã tích trên DNIS lúc chuyển (lịch sử DNIS không ghi ai xử lý chính): { xlc: [tên đăng nhập], ph: [...], by, at }.
     dnisRoles: { type: Schema.Types.Mixed, select: false },
+    // File đính kèm trên DNIS: chỉ ghi tên, KHÔNG lưu file (xem trên DNIS). text: đã đọc được chữ.
+    dnisFiles: [new Schema({ name: { type: String, maxlength: 300 }, size: Number, text: Boolean }, { _id: false })],
     dnisFileTries: { type: Number, min: 0 }, // số lần lấy file từ DNIS chưa đủ (còn file lỗi thì lượt sau lấy tiếp); 0/không có = đủ
     dnisCheckedAt: Date,
     dnisNote: { type: String, maxlength: 500 },
