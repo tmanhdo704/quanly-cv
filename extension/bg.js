@@ -1,20 +1,29 @@
-// Phần nền: giữ địa chỉ phần mềm + mã kết nối, gọi API /api/dnis-sync của phần mềm.
+// Phần nền: giữ kết nối của từng tài khoản DNIS { <tên đăng nhập DNIS>: { token, name, unit } } và gọi API /api/dnis-sync.
+// Tài khoản DNIS nào chưa kết nối thì không gửi gì. Máy chủ cũng từ chối nếu mã và tài khoản DNIS không khớp.
 const DEFAULT_APP = 'https://quanly.xalocquang.site';
 
-async function cfg() {
-  const { appUrl = DEFAULT_APP, token = '' } = await chrome.storage.local.get(['appUrl', 'token']);
-  return { appUrl: appUrl.replace(/\/+$/, ''), token };
+const store = (keys) => chrome.storage.local.get(keys);
+async function base() {
+  const { appUrl = DEFAULT_APP } = await store(['appUrl']);
+  return `${appUrl.replace(/\/+$/, '')}/api/dnis-sync`;
 }
 
-async function api(path, init = {}) {
-  const { appUrl, token } = await cfg();
-  if (!token) throw new Error('Chưa dán mã kết nối (bấm biểu tượng tiện ích để dán).');
-  const res = await fetch(`${appUrl}/api/dnis-sync${path}`, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
+async function call(token, path, { dnisUser, ...init } = {}) {
+  const headers = { ...(init.headers || {}), Authorization: `Bearer ${token}` };
+  if (dnisUser) headers['X-Dnis-User'] = dnisUser;
+  const res = await fetch((await base()) + path, { ...init, headers });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `Phần mềm trả lỗi ${res.status}`);
   return body;
 }
-const post = (path, data) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+const json = (data) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+
+async function tokenOf(dnisUser) {
+  const { connections = {} } = await store(['connections']);
+  const c = dnisUser && Object.hasOwn(connections, dnisUser) ? connections[dnisUser] : null;
+  if (!c) throw new Error(`Tài khoản DNIS "${dnisUser || 'không rõ'}" chưa kết nối, không gửi gì.`);
+  return c.token;
+}
 
 function b64ToBlob(b64, mime) {
   const bin = atob(b64);
@@ -25,24 +34,57 @@ function b64ToBlob(b64, mime) {
 
 async function handle(msg) {
   const d = msg.data || {};
-  if (msg.type === 'scan') return post('/scan', { rows: d.rows || [] });
-  if (msg.type === 'log') return post(`/docs/${encodeURIComponent(d.dnisId)}/log`, { logs: d.logs || [] });
-  if (msg.type === 'file') {
-    const fd = new FormData();
-    fd.append('files', b64ToBlob(d.b64, d.mime), d.name);
-    return api(`/docs/${encodeURIComponent(d.dnisId)}/files`, { method: 'POST', body: fd });
+  switch (msg.type) {
+    case 'hello': {
+      const { connections = {} } = await store(['connections']);
+      return { connected: Object.hasOwn(connections, d.dnisUser || '') };
+    }
+    case 'scan':
+      return call(await tokenOf(d.dnisUser), '/scan', { dnisUser: d.dnisUser, ...json({ rows: d.rows || [] }) });
+    case 'log':
+      return call(await tokenOf(d.dnisUser), `/docs/${encodeURIComponent(d.dnisId)}/log`, { dnisUser: d.dnisUser, ...json({ logs: d.logs || [] }) });
+    case 'file': {
+      const fd = new FormData();
+      fd.append('files', b64ToBlob(d.b64, d.mime), d.name);
+      return call(await tokenOf(d.dnisUser), `/docs/${encodeURIComponent(d.dnisId)}/files`, { dnisUser: d.dnisUser, method: 'POST', body: fd });
+    }
+    // Đang làm tới bước nào / kết quả lượt vừa xong: cửa sổ tiện ích đang mở tự hiện theo.
+    case 'progress':
+      await chrome.storage.local.set({ progress: { step: String(d.step || ''), at: Date.now() } });
+      return {};
+    case 'status':
+      await chrome.storage.local.set({ lastStatus: { ...d, at: Date.now() }, progress: null });
+      return {};
+    default:
+      throw new Error('Không rõ yêu cầu');
   }
-  if (msg.type === 'status') {
-    await chrome.storage.local.set({ lastStatus: { ...d, at: Date.now() } });
-    return { ok: true };
+}
+
+// Các yêu cầu chỉ cửa sổ tiện ích được gọi (kiểm tra mã, gắn, ngắt kết nối).
+async function fromPopup(msg) {
+  const d = msg.data || {};
+  if (msg.type === 'check') return call(d.token, '/me');
+  if (msg.type === 'bind') {
+    const r = await call(d.token, '/bind', json({ dnisUser: d.dnisUser, fullName: d.fullName }));
+    const { connections = {} } = await store(['connections']);
+    connections[d.dnisUser] = { token: d.token, name: r.name, unit: r.unit };
+    await chrome.storage.local.set({ connections });
+    await chrome.storage.local.remove('token'); // mã lưu kiểu cũ (chưa gắn tài khoản)
+    return r;
   }
-  if (msg.type === 'me') return api('/me');
+  if (msg.type === 'disconnect') {
+    const { connections = {} } = await store(['connections']);
+    delete connections[d.dnisUser];
+    await chrome.storage.local.set({ connections });
+    return {};
+  }
   throw new Error('Không rõ yêu cầu');
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  handle(msg).then(
-    (r) => reply({ ok: true, ...r }),
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  const run = sender.tab && !String(sender.url || '').startsWith(chrome.runtime.getURL('')) ? handle : fromPopup;
+  run(msg).then(
+    (r) => reply({ ...r, ok: true }),
     (e) => reply({ ok: false, error: String((e && e.message) || e) }),
   );
   return true; // trả lời bất đồng bộ

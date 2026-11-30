@@ -30,6 +30,49 @@
       window.postMessage({ __qlcvToBg: id, type, data }, location.origin);
     });
 
+  // ───── DNIS đang đăng nhập tài khoản nào ─────
+  // Phải chắc chắn mới chạy: hai biến của trang DNIS cùng ghi một tên, và hỏi lại máy chủ DNIS thấy phiên hiện tại vẫn là người đó
+  // (đăng nhập người khác ở tab khác thì trang cũ vẫn hiện tên cũ, nhưng mọi lệnh đọc đã chạy dưới tên người mới).
+  const NAME_RE = /^[a-z0-9._-]{2,100}$/;
+  const userOf = (w) => {
+    try {
+      const a = clean(w.user_id_notification).toLowerCase();
+      const b = clean(w.user_id_loginUpdateUser).toLowerCase();
+      return a && a === b && NAME_RE.test(a) ? a : '';
+    } catch (e) {
+      return '';
+    }
+  };
+  const fullName = () => clean((document.getElementById('spanFullNameHomePage') || {}).textContent);
+
+  async function sessionUser() {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(location.href, { credentials: 'include', cache: 'no-store', signal: ctl.signal });
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let text = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (value) text += dec.decode(value, { stream: true });
+        const m = /\buser_id_notification\s*=\s*["']([^"']*)["']/.exec(text);
+        if (m) return clean(m[1]).toLowerCase(); // chỉ đọc phần đầu trang (~70 KB) rồi ngắt
+        if (done || text.length > 2000000) return '';
+      }
+    } catch (e) {
+      return '';
+    } finally {
+      clearTimeout(timer);
+      ctl.abort();
+    }
+  }
+  const guard = async (who) => {
+    const now = await sessionUser();
+    if (!now) throw new Error('Không kiểm tra được tài khoản DNIS đang đăng nhập, dừng để tránh gửi nhầm');
+    if (now !== who) throw new Error('DNIS đã đổi sang tài khoản khác. Tải lại trang DNIS (⌘R hoặc F5)');
+  };
+
   // ───── chỉ một tab DNIS chạy đồng bộ ─────
   const lock = () => {
     try {
@@ -110,21 +153,26 @@
   const scanWindow = (w) => frames(w).flatMap((f) => rowsIn(f.document));
 
   // Ghi nhớ địa chỉ trang danh sách người dùng đã mở, để sau này tự nạp lại trong khung ẩn.
-  function rememberLists() {
+  // Ghi riêng cho từng tài khoản DNIS.
+  const urlKey = (who) => `qlcv-list-urls:${who}`;
+  const loadedKey = (who) => `qlcv-list-loaded:${who}`;
+  function rememberLists(who) {
     try {
-      const urls = JSON.parse(localStorage.getItem('qlcv-list-urls') || '{}');
+      localStorage.removeItem('qlcv-list-urls'); // bản cũ dùng chung mọi tài khoản
+      localStorage.removeItem('qlcv-list-loaded');
+      const urls = JSON.parse(localStorage.getItem(urlKey(who)) || '{}');
       for (const f of frames(window)) {
         const r = rowsIn(f.document);
         if (!r.length) continue;
         urls[r[0].kind] = f.location.href;
       }
-      localStorage.setItem('qlcv-list-urls', JSON.stringify(urls));
+      localStorage.setItem(urlKey(who), JSON.stringify(urls));
     } catch (e) {
       /* bỏ qua */
     }
   }
 
-  function loadHidden(url) {
+  function loadHidden(url, who) {
     return new Promise((resolve) => {
       const ifr = document.createElement('iframe');
       ifr.style.cssText = 'position:absolute;width:1200px;height:800px;left:-99999px;top:0;visibility:hidden';
@@ -141,6 +189,8 @@
         let rows = [];
         try {
           rows = scanWindow(ifr.contentWindow);
+          // Danh sách vừa tải là của tài khoản khác (hoặc không rõ): bỏ.
+          if (rows.length && userOf(ifr.contentWindow) !== who) return finish([]);
         } catch (e) {
           return finish([]);
         }
@@ -202,10 +252,13 @@
       ).href;
       const name = String(f.name || 'tai-lieu');
       try {
-        const res = await fetch(url, { credentials: 'include' });
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 90000); // DNIS không trả file thì bỏ qua, không treo cả lượt
+        const res = await fetch(url, { credentials: 'include', signal: ctl.signal });
         const mime = (res.headers.get('content-type') || '').split(';')[0];
         if (!res.ok || /text\/html/i.test(mime)) throw new Error('DNIS không trả file');
         const blob = await res.blob();
+        clearTimeout(timer);
         if (blob.size > MAX_FILE) {
           out.push({ name, error: 'file lớn hơn 4 MB, tải tay vào phần mềm' });
           continue;
@@ -217,7 +270,7 @@
         });
         out.push({ name, mime, b64 });
       } catch (e) {
-        out.push({ name, error: String(e.message || e) });
+        out.push({ name, error: e.name === 'AbortError' ? 'DNIS không trả file sau 90 giây' : String(e.message || e) });
       }
     }
     return out;
@@ -225,49 +278,76 @@
 
   // ───── một lượt đồng bộ ─────
   let running = false;
+  let step = '';
+  const progress = (t) => {
+    step = t;
+    return send('progress', { step: t });
+  };
   async function cycle(force) {
-    if (running || (!force && !lock())) return;
+    if (running) {
+      if (force) progress(step || 'Đang chạy lượt trước…'); // bấm lại khi đang chạy: chỉ báo đang làm gì
+      return;
+    }
+    if (!force && !lock()) return;
     running = true;
-    const status = { rows: 0, created: 0, tasks: 0, files: 0, errors: [] };
+    const who = userOf(window);
+    const status = { rows: 0, created: 0, tasks: 0, files: 0, errors: [], dnisUser: who };
     try {
-      if (!dnisWin().NEORemoting) throw new Error('Chưa đăng nhập DNIS trên tab này');
-      rememberLists();
+      if (!who) throw new Error('Chưa đăng nhập DNIS trên tab này, hoặc không đọc được tài khoản đang đăng nhập');
+      if (!dnisWin().NEORemoting) throw new Error('Trang DNIS chưa sẵn sàng');
+      // Tài khoản này chưa kết nối: dừng ngay, không đọc danh sách, không gửi gì.
+      const hello = await send('hello', { dnisUser: who });
+      if (!hello.ok) throw new Error(hello.error);
+      if (!hello.connected) {
+        status.notConnected = true;
+        return;
+      }
+      progress('Đang kiểm tra tài khoản DNIS…');
+      await guard(who);
+      progress('Đang đọc bảng văn bản trên DNIS…');
+      rememberLists(who);
       let rows = scanWindow(window);
-      const urls = JSON.parse(localStorage.getItem('qlcv-list-urls') || '{}');
-      const loaded = JSON.parse(localStorage.getItem('qlcv-list-loaded') || '{}');
+      const urls = JSON.parse(localStorage.getItem(urlKey(who)) || '{}');
+      const loaded = JSON.parse(localStorage.getItem(loadedKey(who)) || '{}');
       for (const kind of ['pending', 'done']) {
         if (!urls[kind] || rows.some((r) => r.kind === kind) || Date.now() - (loaded[kind] || 0) < RELOAD_LIST) continue;
+        progress(kind === 'pending' ? 'Đang tải lại danh sách chờ xử lý (tối đa 1 phút)…' : 'Đang tải lại danh sách đã xử lý (tối đa 1 phút)…');
         loaded[kind] = Date.now();
-        localStorage.setItem('qlcv-list-loaded', JSON.stringify(loaded));
-        rows = rows.concat(await loadHidden(urls[kind]));
+        localStorage.setItem(loadedKey(who), JSON.stringify(loaded));
+        rows = rows.concat(await loadHidden(urls[kind], who));
       }
       const seen = new Set();
       rows = rows.filter((r) => !seen.has(r.kind + r.dnisId) && seen.add(r.kind + r.dnisId));
       status.rows = rows.length;
-      const scan = await send('scan', { rows: rows.slice(0, 300) });
+      progress(`Đọc được ${rows.length} văn bản, đang gửi sang phần mềm…`);
+      await guard(who);
+      const scan = await send('scan', { dnisUser: who, rows: rows.slice(0, 300) });
       if (!scan.ok) throw new Error(scan.error);
       status.created = scan.created || 0;
+      let fileNo = 0;
       for (const id of scan.needFiles || []) {
-        for (const f of await filesOf(id)) {
+        progress(`Đang lấy file đính kèm (văn bản ${++fileNo}/${scan.needFiles.length})…`);
+        const files = await filesOf(id);
+        await guard(who); // file vừa tải vẫn dưới tên đúng người
+        for (const f of files) {
           if (f.error) {
             status.errors.push(`${f.name}: ${f.error}`);
             continue;
           }
-          const r = await send('file', { dnisId: id, name: f.name, mime: f.mime, b64: f.b64 });
+          const r = await send('file', { dnisUser: who, dnisId: id, name: f.name, mime: f.mime, b64: f.b64 });
           if (r.ok) status.files += r.saved || 0;
           else status.errors.push(`${f.name}: ${r.error}`);
         }
       }
       let failed = 0;
+      let logNo = 0;
+      const found = [];
       for (const id of scan.watch || []) {
+        progress(`Đang đọc lịch sử xử lý (văn bản ${++logNo}/${scan.watch.length})…`);
         try {
           const logs = await logsOf(id);
           failed = 0;
-          if (logs.length) {
-            const r = await send('log', { dnisId: id, logs });
-            if (r.ok) status.tasks += (r.created || []).length;
-            else status.errors.push(r.error);
-          }
+          if (logs.length) found.push({ id, logs });
         } catch (e) {
           // Một văn bản đọc lỗi thì bỏ qua, đọc tiếp văn bản khác; lỗi 2 lần liền (thường là hết phiên) thì dừng lượt này.
           status.errors.push(String(e.message || e));
@@ -275,17 +355,33 @@
         }
         await sleep(300); // nhẹ nhàng với máy chủ DNIS
       }
+      if (found.length) {
+        await guard(who);
+        for (const { id, logs } of found) {
+          const r = await send('log', { dnisUser: who, dnisId: id, logs });
+          if (r.ok) status.tasks += (r.created || []).length;
+          else status.errors.push(r.error);
+        }
+      }
     } catch (e) {
       status.errors.push(String(e.message || e));
     } finally {
       running = false;
-      status.errors = status.errors.slice(0, 10);
+      status.errors = [...new Set(status.errors)].slice(0, 10);
       await send('status', status);
     }
   }
 
   window.addEventListener('message', (e) => {
-    if (e.source === window && e.data && e.data.__qlcvRunNow) cycle(true);
+    if (e.source !== window || !e.data) return;
+    if (e.data.__qlcvRunNow) cycle(true);
+    else if (typeof e.data.__qlcvWho === 'string' && !('who' in e.data)) {
+      const id = e.data.__qlcvWho;
+      const who = userOf(window);
+      const answer = (w) => window.postMessage({ __qlcvWho: id, who: w }, location.origin);
+      if (!who) answer(null);
+      else sessionUser().then((now) => answer(now === who ? { dnisUser: who, fullName: fullName() } : null));
+    }
   });
   setTimeout(() => cycle(false), 8000); // để trang DNIS nạp xong danh sách
   setInterval(() => cycle(false), EVERY);

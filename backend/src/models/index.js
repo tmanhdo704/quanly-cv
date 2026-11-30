@@ -111,6 +111,7 @@ const documentSchema = new Schema(
     // Mã văn bản đến trên DNIS (dòng <tr id="vb_<mã>">, ô #txt_id ở màn hình Chuyển xử lý): để nút "Điền theo Quản lý" tìm đúng văn bản.
     dnisId: { type: String, trim: true, maxlength: 30 },
     // Lần tiện ích DNIS đọc lịch sử xử lý gần nhất; ghi chú khi chưa tự tạo được việc (vd chưa rõ ai xử lý chính).
+    dnisFrom: { type: String, maxlength: 100 }, // tài khoản DNIS đã gửi văn bản này sang
     dnisCheckedAt: Date,
     dnisNote: { type: String, maxlength: 500 },
     // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.

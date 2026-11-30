@@ -58,7 +58,7 @@ export async function upsertRows(user, unit, rows, now = new Date()) {
     if (!doc) {
       const fresh = r.kind === 'pending' || (row.receivedDate && row.receivedDate >= new Date(start.getTime() - 3 * DAY_MS));
       if (!fresh) continue;
-      doc = await Document.create({ ...row, handler: xlc, deadline, source: 'dnis', createdBy: user._id, unit });
+      doc = await Document.create({ ...row, handler: xlc, deadline, source: 'dnis', dnisFrom: user.dnisSync?.dnisUser, createdBy: user._id, unit });
       created += 1;
       if (r.hasFiles) needFiles.push(row.dnisId);
       continue;

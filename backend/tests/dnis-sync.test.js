@@ -31,9 +31,10 @@ const ago = (min) => new Date(Date.now() - min * 60000);
 let ctx;
 let tp;
 let token;
+let dnisUser = 'tp.dnis'; // tài khoản DNIS tiện ích đang gửi kèm
 const sync = () => ({
-  get: (url) => request(ctx.app).get(`/api/dnis-sync${url}`).set('Authorization', `Bearer ${token}`),
-  post: (url, body) => request(ctx.app).post(`/api/dnis-sync${url}`).set('Authorization', `Bearer ${token}`).send(body),
+  get: (url) => request(ctx.app).get(`/api/dnis-sync${url}`).set('Authorization', `Bearer ${token}`).set('X-Dnis-User', dnisUser),
+  post: (url, body) => request(ctx.app).post(`/api/dnis-sync${url}`).set('Authorization', `Bearer ${token}`).set('X-Dnis-User', dnisUser).send(body),
 });
 
 before(async () => {
@@ -73,6 +74,38 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(me.body.name, 'Trưởng phòng');
   });
 
+  it('khoá theo tài khoản DNIS: chưa gắn, sai người, bản cũ đều không nhận gì', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const { User } = await import('../src/models/User.js');
+    const rows = [{ dnisId: '4900', kind: 'pending', summary: 'Không được vào', number: '1/X' }];
+    const bind = (body) => request(ctx.app).post('/api/dnis-sync/bind').set('Authorization', `Bearer ${token}`).send(body);
+    assert.equal((await sync().post('/scan', { rows })).status, 409); // chưa gắn
+    // DNIS đang đăng nhập người khác: không gắn được
+    assert.match((await bind({ dnisUser: 'manh.dnis', fullName: 'Người Khác' })).body.error, /khác với Trưởng phòng/);
+    // Tài khoản DNIS đã thuộc người khác trong phần mềm
+    await User.updateOne({ username: 'an' }, { dnisUsername: 'an.dnis' });
+    assert.match((await bind({ dnisUser: 'an.dnis', fullName: 'Trưởng phòng' })).body.error, /đã gắn với An/);
+    assert.equal((await bind({ dnisUser: 'tp.dnis', fullName: ' trưởng  phòng ' })).status, 200);
+    assert.equal((await tp.get('/api/dnis-token')).body.dnisUser, 'tp.dnis');
+    // Đã gắn rồi thì không chuyển sang tài khoản DNIS khác được
+    assert.match((await bind({ dnisUser: 'tp2.dnis', fullName: 'Trưởng phòng' })).body.error, /đã gắn với tài khoản DNIS "tp.dnis"/);
+    // Gửi bằng tài khoản DNIS khác, hoặc bản cũ không gửi tài khoản: mọi đường đều từ chối
+    const raw = (method, url) => request(ctx.app)[method](`/api/dnis-sync${url}`).set('Authorization', `Bearer ${token}`);
+    for (const who of ['manh.dnis', '']) {
+      const h = (r) => (who ? r.set('X-Dnis-User', who) : r);
+      assert.equal((await h(raw('post', '/scan')).send({ rows })).status, 409);
+      assert.equal((await h(raw('get', '/watch'))).status, 409);
+      assert.equal((await h(raw('post', '/docs/4900/log')).send({ logs: [] })).status, 409);
+      assert.equal((await h(raw('post', '/docs/4900/files')).attach('files', Buffer.from('x'), 'a.pdf')).status, 409);
+    }
+    assert.equal(await Document.countDocuments(), 0);
+    // Tạo mã mới: phải gắn lại, và vẫn chỉ gắn được đúng tài khoản cũ
+    token = (await tp.post('/api/dnis-token')).body.token;
+    assert.equal((await sync().post('/scan', { rows })).status, 409);
+    assert.equal((await bind({ dnisUser: 'tp2.dnis', fullName: 'Trưởng phòng' })).status, 409);
+    assert.equal((await bind({ dnisUser: 'tp.dnis', fullName: 'Trưởng phòng' })).status, 200);
+  });
+
   it('đọc danh sách: văn bản chờ xử lý được nhập, văn bản cũ đã xử lý thì không', async () => {
     const today = fmt(new Date()).slice(0, 10);
     const res = await sync().post('/scan', {
@@ -87,6 +120,8 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.deepEqual(res.body.needFiles, ['5001']);
     assert.ok(res.body.watch.includes('5001'));
     assert.equal((await tp.get('/api/documents')).body.total, 2);
+    const { Document } = await import('../src/models/index.js');
+    assert.equal((await Document.findOne({ dnisId: '5001' })).dnisFrom, 'tp.dnis');
     // Đọc lại: không nhân đôi
     assert.equal((await sync().post('/scan', { rows: [{ dnisId: '5001', kind: 'pending', summary: 'Về việc thử đồng bộ một người', number: '11/CV-THU', issuedDate: today }] })).body.created, 0);
   });
@@ -216,7 +251,7 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     const pdf = Buffer.from(
       `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF`,
     );
-    const up = () => request(ctx.app).post('/api/dnis-sync/docs/6005/files').set('Authorization', `Bearer ${token}`).attach('files', pdf, 'vb.pdf');
+    const up = () => request(ctx.app).post('/api/dnis-sync/docs/6005/files').set('Authorization', `Bearer ${token}`).set('X-Dnis-User', dnisUser).attach('files', pdf, 'vb.pdf');
     const first = await up();
     assert.equal(first.status, 201);
     assert.equal(first.body.hasText, true);

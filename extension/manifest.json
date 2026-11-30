@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quản lý công việc – DNIS",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Tự đưa văn bản đến và việc lãnh đạo chuyển trên DNIS sang phần mềm Quản lý công việc. Chỉ đọc DNIS, không gửi gì thay người dùng.",
   "permissions": ["storage"],
   "host_permissions": ["https://dnis.dongnai.gov.vn/*", "https://quanly.xalocquang.site/*"],

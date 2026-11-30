@@ -9,7 +9,8 @@ import { applyLog, upsertRows, watchList, withPerms } from '../services/dnisSync
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
 import { saveUploadedFiles } from '../services/storage.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
-import { forbidden, HttpError, notFound, parse } from '../utils.js';
+import { conflict, forbidden, HttpError, notFound, parse } from '../utils.js';
+import { norm } from './documents.js';
 
 /**
  * Tiện ích Chrome "Quản lý công việc – DNIS": chạy trên máy lãnh đạo/văn thư khi đang mở DNIS, chỉ ĐỌC DNIS rồi gửi sang đây.
@@ -26,7 +27,7 @@ const mayConnect = (user) => can(user, 'nhap_van_ban');
 
 tokenRouter.get('/', async (req, res) => {
   const u = await User.findById(req.user._id).select('+dnisSync');
-  res.json({ allowed: mayConnect(req.user), active: Boolean(u.dnisSync?.hash), createdAt: u.dnisSync?.createdAt, lastUsedAt: u.dnisSync?.lastUsedAt });
+  res.json({ allowed: mayConnect(req.user), active: Boolean(u.dnisSync?.hash), createdAt: u.dnisSync?.createdAt, lastUsedAt: u.dnisSync?.lastUsedAt, dnisUser: u.dnisSync?.dnisUser ?? null });
 });
 
 tokenRouter.post('/', async (req, res) => {
@@ -63,7 +64,41 @@ syncRouter.use(async (req, _res, next) => {
 });
 
 syncRouter.get('/me', async (req, res) => {
-  res.json({ name: req.user.name, unit: req.user.$locals.unit?.name ?? '', since: req.user.dnisSync.createdAt });
+  res.json({ name: req.user.name, unit: req.user.$locals.unit?.name ?? '', since: req.user.dnisSync.createdAt, dnisUser: req.user.dnisSync.dnisUser ?? null });
+});
+
+// ───────────── Khoá theo tài khoản DNIS ─────────────
+// Mỗi mã kết nối chỉ nhận dữ liệu của đúng một tài khoản DNIS, và mỗi tài khoản DNIS chỉ gắn với một tài khoản phần mềm.
+// Nhờ vậy máy đang cài mã của người này mà DNIS đăng nhập người khác (máy dùng thử, sang máy khác hỗ trợ) thì không gửi nhầm.
+
+const dnisUserSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{2,100}$/, 'Không đọc được tài khoản DNIS đang đăng nhập.');
+
+syncRouter.post('/bind', async (req, res) => {
+  const { dnisUser, fullName } = parse(z.object({ dnisUser: dnisUserSchema, fullName: z.string().trim().max(200).optional().default('') }), req.body);
+  const me = req.user;
+  const bound = me.dnisSync.dnisUser;
+  if (bound && bound !== dnisUser) throw conflict(`Mã này đã gắn với tài khoản DNIS "${bound}", không dùng cho "${dnisUser}" được. Dùng mã của đúng người đang đăng nhập DNIS.`);
+  if (me.dnisUsername && me.dnisUsername !== dnisUser) {
+    throw conflict(`Tài khoản phần mềm ${me.name} ghi tên đăng nhập DNIS là "${me.dnisUsername}", còn DNIS đang đăng nhập "${dnisUser}".`);
+  }
+  const other = await User.findOne({ _id: { $ne: me._id }, $or: [{ dnisUsername: dnisUser }, { 'dnisSync.dnisUser': dnisUser }] }).select('name');
+  if (other) throw conflict(`Tài khoản DNIS "${dnisUser}" đã gắn với ${other.name} trong phần mềm.`);
+  // Chưa được quản trị ghi sẵn tên đăng nhập DNIS thì họ tên hai bên phải trùng.
+  if (!me.dnisUsername && norm(fullName) !== norm(me.name)) {
+    throw conflict(`DNIS đang đăng nhập "${fullName || dnisUser}", khác với ${me.name} trong phần mềm. Nếu đúng là một người, nhờ quản trị ghi "Tên đăng nhập DNIS" là ${dnisUser} trong Quản lý tài khoản.`);
+  }
+  await User.updateOne({ _id: me._id }, { dnisUsername: dnisUser, 'dnisSync.dnisUser': dnisUser });
+  res.json({ name: me.name, unit: me.$locals.unit?.name ?? '', dnisUser });
+});
+
+// Mọi đường nhận dữ liệu bên dưới: tài khoản DNIS gửi kèm phải đúng tài khoản đã gắn.
+syncRouter.use((req, _res, next) => {
+  const sent = String(req.get('x-dnis-user') || '').trim().toLowerCase();
+  const bound = req.user.dnisSync.dnisUser;
+  if (!sent) throw conflict('Tiện ích bản cũ không cho biết tài khoản DNIS nên phần mềm không nhận. Cập nhật tiện ích ở trang Cá nhân.');
+  if (!bound) throw conflict('Mã kết nối chưa gắn với tài khoản DNIS nào. Mở tiện ích để gắn.');
+  if (sent !== bound) throw conflict(`DNIS đang đăng nhập "${sent}" nhưng mã kết nối là của "${bound}", phần mềm không nhận.`);
+  next();
 });
 
 const dnisId = z.string().regex(/^\d{1,20}$/);
