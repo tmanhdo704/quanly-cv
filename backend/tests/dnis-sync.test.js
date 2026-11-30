@@ -261,6 +261,158 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(new Date(t.deadline.getTime() + 7 * 3600000).toISOString().slice(0, 10), due);
   });
 
+  const dayPlus = (n) => new Date(Date.now() + n * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
+  const vn = (d) => new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(0, 10);
+  const everyone = [TP, AN, BINH, CUONG];
+  const tasksOf = async (docId) => {
+    const { Task } = await import('../src/models/Task.js');
+    return (await Task.find({ document: docId }).populate('assignee', 'name').sort({ createdAt: 1, _id: 1 })).map((t) => ({ who: t.assignee.name, title: t.title, role: t.role, share: t.share, due: vn(t.deadline), co: t.coordinationOf && String(t.coordinationOf), id: String(t._id) }));
+  };
+
+  it('văn bản yêu cầu báo cáo có hạn riêng: tự giao thêm việc báo cáo cho người xử lý chính, nhiều máy gửi cũng không trùng', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const docId = await newDoc('7001', '31/KH-THU', { xlc: 'An' });
+    await Document.updateOne({ _id: docId }, { content: `Hoàn thành triển khai trước ngày ${dayPlus(6).split('-').reverse().join('/')}. Gửi báo cáo kết quả về Phòng trước ngày ${dayPlus(12).split('-').reverse().join('/')}.` });
+    const logs = [table([logRow({ actId: 31, by: TP, to: [AN, BINH], action: 'Chuyển xử lý', at: ago(1) })])];
+    await Promise.all([1, 2, 3].map(() => sync().post('/docs/7001/log', { logs })));
+    const ts = await tasksOf(docId);
+    assert.deepEqual(ts.map((t) => `${t.who}|${t.role}`).sort(), ['An|chu_tri', 'An|chu_tri', 'Bình|phoi_hop']);
+    const rep = ts.find((t) => /^Báo cáo kết quả/.test(t.title));
+    assert.equal(rep.who, 'An');
+    assert.equal(rep.due, dayPlus(12));
+    assert.equal(rep.share, 100);
+    assert.equal(ts.find((t) => t.who === 'An' && t !== rep).due, dayPlus(6));
+    assert.deepEqual((await sync().post('/docs/7001/log', { logs })).body.created, []);
+  });
+
+  it('bảng chia việc sửa trên DNIS: chưa chuyển thì chưa giao; chuyển rồi giao đúng bảng', async () => {
+    const docId = await newDoc('7002', '32/CV-THU');
+    const plan = await sync().post('/docs/7002/plan', { people: everyone });
+    assert.equal(plan.status, 200);
+    assert.deepEqual(plan.body.choices.map((c) => c.name).sort(), ['An', 'Bình', 'Cường']); // không có chính mình
+    const rows = [
+      { title: 'Việc chính đã sửa', u: 'binh.dnis', role: 'chu_tri', deadline: dayPlus(9), level: 'N3' },
+      { title: 'Phối hợp số liệu', u: 'an.dnis', role: 'phoi_hop', deadline: dayPlus(5) },
+      { title: 'Báo cáo riêng', u: 'binh.dnis', role: 'chu_tri', deadline: dayPlus(15) },
+    ];
+    assert.equal((await sync().post('/docs/7002/draft', { people: everyone, rows })).status, 200);
+    assert.deepEqual(await tasksOf(docId), []);
+    // Lần mở sau thấy lại bảng đã sửa
+    assert.deepEqual((await sync().post('/docs/7002/plan', { people: everyone })).body.rows.map((r) => [r.title, r.u, r.role, r.deadline]), rows.map((r) => [r.title, r.u, r.role, r.deadline]));
+    // Không chuyển xử lý thì không giao
+    assert.deepEqual((await sync().post('/docs/7002/log', { logs: [table([logRow({ actId: 32, by: VT, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(1) })])] })).body.created, []);
+    const logs = [table([logRow({ actId: 33, by: TP, to: [AN, BINH], action: 'Chuyển xử lý', at: ago(0) })])];
+    await Promise.all([1, 2].map(() => sync().post('/docs/7002/log', { logs })));
+    const ts = await tasksOf(docId);
+    assert.equal(ts.length, 3);
+    const main = ts.find((t) => t.title === 'Việc chính đã sửa');
+    assert.deepEqual([main.who, main.role, main.due, main.share], ['Bình', 'chu_tri', dayPlus(9), 80]);
+    const ph = ts.find((t) => t.title === 'Phối hợp số liệu');
+    assert.deepEqual([ph.who, ph.role, ph.due, ph.share, ph.co], ['An', 'phoi_hop', dayPlus(5), 20, main.id]);
+    assert.equal(ts.find((t) => t.title === 'Báo cáo riêng').share, 100);
+    assert.deepEqual((await sync().post('/docs/7002/log', { logs })).body.created, []);
+  });
+
+  it('người có trong bảng mà không chuyển thì không giao và báo; người chuyển thêm ngoài bảng vẫn được giao', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const docId = await newDoc('7003', '33/CV-THU');
+    await sync().post('/docs/7003/draft', { people: everyone, rows: [
+      { title: 'Chính', u: 'an.dnis', role: 'chu_tri', deadline: dayPlus(5) },
+      { title: 'Phối hợp', u: 'cuong.dnis', role: 'phoi_hop', deadline: dayPlus(5) },
+    ] });
+    const logs = [table([logRow({ actId: 34, by: TP, to: [AN, BINH], action: 'Chuyển xử lý', at: ago(0) })])];
+    for (let i = 0; i < 2; i++) await sync().post('/docs/7003/log', { logs });
+    assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}`).sort(), ['An|chu_tri', 'Bình|phoi_hop']);
+    assert.match((await Document.findById(docId)).dnisNote, /Cường có trong bảng chia việc nhưng không được chuyển/);
+  });
+
+  it('ô đã tích lúc chuyển cho biết ai xử lý chính, không cần mở danh sách đã xử lý', async () => {
+    const docId = await newDoc('7004', '34/CV-THU');
+    await sync().post('/docs/7004/roles', { xlc: ['cuong.dnis'], ph: ['an.dnis'] });
+    await sync().post('/docs/7004/log', { logs: [table([logRow({ actId: 35, by: TP, to: [AN, CUONG], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}`).sort(), ['An|phoi_hop', 'Cường|chu_tri']);
+  });
+
+  it('bảng của người khác, hoặc lần chuyển trước khi soạn bảng, thì không dùng', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const docId = await newDoc('7005', '35/CV-THU');
+    await sync().post('/docs/7005/draft', { people: everyone, rows: [{ title: 'KHÔNG DÙNG', u: 'an.dnis', role: 'chu_tri', deadline: dayPlus(3) }] });
+    await sync().post('/docs/7005/log', { logs: [table([logRow({ actId: 36, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(40) })])] });
+    assert.ok((await tasksOf(docId)).every((t) => t.title !== 'KHÔNG DÙNG'));
+    const doc2 = await newDoc('7006', '36/CV-THU');
+    await sync().post('/docs/7006/draft', { people: everyone, rows: [{ title: 'KHÔNG DÙNG', u: 'an.dnis', role: 'chu_tri', deadline: dayPlus(3) }] });
+    await Document.updateOne({ _id: doc2 }, { 'dnisDraft.by': await userId('binh') });
+    await sync().post('/docs/7006/log', { logs: [table([logRow({ actId: 37, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.ok((await tasksOf(doc2)).every((t) => t.title !== 'KHÔNG DÙNG'));
+  });
+
+  it('bảng sai thì không lưu; chuyên viên không thấy bảng nháp', async () => {
+    await newDoc('7007', '37/CV-THU');
+    const bad = (rows) => sync().post('/docs/7007/draft', { people: everyone, rows });
+    const row = (o) => ({ title: 'x', u: 'an.dnis', role: 'chu_tri', deadline: dayPlus(3), ...o });
+    assert.match((await bad([row({ deadline: dayPlus(-1) })])).body.error, /hạn phải sau/);
+    assert.match((await bad([row({ u: 'la.dnis' })])).body.error, /chọn người thực hiện/);
+    assert.match((await bad([row({ u: 'tp.dnis' })])).body.error, /chọn người thực hiện/); // không giao cho chính mình
+    assert.match((await bad([row({ role: 'phoi_hop' })])).body.error, /ít nhất một người xử lý chính/);
+    assert.match((await bad([row(), row({ role: 'phoi_hop' })])).body.error, /vừa xử lý chính vừa phối hợp/);
+    assert.equal((await bad([])).status, 400);
+    assert.equal((await sync().post('/docs/999999/plan', { people: [] })).status, 404);
+    const { Document } = await import('../src/models/index.js');
+    const id = String((await Document.findOne({ dnisId: '7002' }))._id);
+    const an = await login(ctx.app, 'an');
+    for (const who of [an, tp]) {
+      const r = await who.get(`/api/documents/${id}`);
+      assert.equal(r.status, 200);
+      assert.equal(JSON.stringify(r.body).includes('dnisDraft'), false);
+      assert.equal(JSON.stringify((await who.get('/api/documents')).body).includes('dnisDraft'), false);
+    }
+  });
+
+  it('file lớn gửi từng mảnh: ghép đúng từng byte, thiếu mảnh thì không nhận, không trùng', async () => {
+    const { Document, UploadPart } = await import('../src/models/index.js');
+    const { getStorage } = await import('../src/services/storage.js');
+    const docId = await newDoc('7101', '41/CV-THU', { hasFiles: true });
+    const { randomBytes } = await import('node:crypto');
+    const big = Buffer.concat([Buffer.from('%PDF-1.4 khong phai pdf that'), randomBytes(7 * 1024 * 1024)]);
+    const meta = { name: 'Bản vẽ lớn.pdf', size: big.length, mime: 'application/pdf' };
+    const start = await sync().post('/docs/7101/big', meta);
+    assert.equal(start.status, 201);
+    const { upload, partSize } = start.body;
+    const put = (i, buf, who = dnisUser) => request(ctx.app).put(`/api/dnis-sync/docs/7101/big/${upload}/${i}`).set('Authorization', `Bearer ${token}`).set('X-Dnis-User', who).set('Content-Type', 'application/octet-stream').send(buf);
+    const n = Math.ceil(big.length / partSize);
+    assert.equal(n, 3);
+    assert.equal((await put(0, big.subarray(0, partSize), 'manh.dnis')).status, 409); // sai tài khoản DNIS
+    for (const i of [2, 0]) assert.equal((await put(i, big.subarray(i * partSize, (i + 1) * partSize))).status, 200);
+    assert.match((await sync().post(`/docs/7101/big/${upload}/done`, meta)).body.error, /chưa đủ/);
+    assert.equal((await put(1, big.subarray(partSize, 2 * partSize))).status, 200);
+    assert.equal((await put(1, big.subarray(partSize, 2 * partSize))).status, 200); // gửi lại một mảnh không sao
+    const done = await sync().post(`/docs/7101/big/${upload}/done`, meta);
+    assert.equal(done.status, 201);
+    assert.equal(done.body.saved, 1);
+    const doc = await Document.findById(docId).populate('files');
+    const chunks = [];
+    for await (const c of await (await getStorage()).get(doc.files[0].key)) chunks.push(c);
+    assert.ok(Buffer.concat(chunks).equals(big));
+    assert.equal(doc.files[0].name, 'Bản vẽ lớn.pdf');
+    assert.equal(await UploadPart.countDocuments(), 0);
+    assert.equal((await sync().post('/docs/7101/big', meta)).body.skip, true);
+    assert.equal((await sync().post('/docs/7101/big', { ...meta, name: 'virus.exe' })).status, 400);
+    assert.equal((await sync().post('/docs/7101/big', { ...meta, size: 101 * 1024 * 1024 })).status, 400);
+  });
+
+  it('còn file lỗi thì lượt sau lấy tiếp, đủ rồi thì thôi', async () => {
+    const today = fmt(new Date()).slice(0, 10);
+    const rows = [{ dnisId: '7101', kind: 'pending', summary: 'Văn bản thử 41/CV-THU', number: '41/CV-THU', issuedDate: today, hasFiles: true }];
+    const need = async () => (await sync().post('/scan', { rows })).body.needFiles;
+    assert.deepEqual(await need(), []);
+    await sync().post('/docs/7101/files-state', { failed: 1 });
+    assert.deepEqual(await need(), ['7101']);
+    await sync().post('/docs/7101/files-state', { failed: 0 });
+    assert.deepEqual(await need(), []);
+    for (let i = 0; i < 5; i++) await sync().post('/docs/7101/files-state', { failed: 1 });
+    assert.deepEqual(await need(), []); // hỏng mãi thì thôi, không thử vô hạn
+  });
+
   it('thu hồi mã thì tiện ích không gửi được nữa', async () => {
     await tp.delete('/api/dnis-token');
     assert.equal((await sync().get('/me')).status, 401);

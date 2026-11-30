@@ -196,6 +196,7 @@ export async function suggestTasks(user, doc, unit, now = new Date()) {
   if (report) {
     const rep = rankCatalog(items.filter((it) => /bao cao/.test(foldKeep(`${it.output} ${it.detail}`))), { summary: `báo cáo ${doc.summary}`, content: '' })[0];
     rows.push({
+      kind: 'bao_cao',
       title: `Báo cáo kết quả thực hiện ${doc.number || 'văn bản'}`.slice(0, 300),
       assignee: rows[0].assignee,
       deadline: report.date,

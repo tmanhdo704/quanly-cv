@@ -1,15 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Router } from 'express';
+import { raw, Router } from 'express';
 import { z } from 'zod';
-import { uploadFiles } from '../middleware/upload.js';
-import { Document } from '../models/index.js';
+import { allowedFile, uploadFiles } from '../middleware/upload.js';
+import { Document, UploadPart } from '../models/index.js';
 import { User } from '../models/User.js';
 import { can } from '../services/permissions.js';
-import { applyLog, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
+import { LEVELS } from '../constants.js';
+import { applyLog, planFor, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
 import { saveUploadedFiles } from '../services/storage.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
-import { conflict, forbidden, HttpError, notFound, parse } from '../utils.js';
+import { badRequest, conflict, forbidden, HttpError, notFound, objectId, parse, sameId } from '../utils.js';
 import { norm } from './documents.js';
 
 /**
@@ -135,7 +136,7 @@ syncRouter.get('/watch', async (req, res) => {
 
 async function docByDnisId(req) {
   const id = parse(dnisId, req.params.dnisId);
-  const doc = await Document.findOne({ ...unitFilter(unitIdOf(req.user)), dnisId: id });
+  const doc = await Document.findOne({ ...unitFilter(unitIdOf(req.user)), dnisId: id }).select('+dnisDraft +dnisRoles');
   if (!doc) throw notFound('Văn bản chưa có trong phần mềm.');
   return doc;
 }
@@ -145,17 +146,119 @@ syncRouter.post('/docs/:dnisId/files', async (req, _res, next) => {
   req.doc = await docByDnisId(req);
   next();
 }, uploadFiles('files'), async (req, res) => {
-  const doc = req.doc;
-  const known = new Set((await Document.findById(doc._id).populate('files', 'name size')).files.map((f) => `${f.name}|${f.size}`));
-  const fresh = (req.files ?? []).filter((f) => !known.has(`${f.originalname}|${f.size}`));
+  res.status(201).json(await attach(req, req.doc, req.files ?? []));
+});
+
+const haveFile = async (doc, name, size) => (await Document.findById(doc._id).populate('files', 'name size')).files.some((f) => f.name === name && f.size === size);
+
+/** Gắn file vào văn bản (bỏ file đã có cùng tên, cùng dung lượng), đọc chữ trong PDF. */
+async function attach(req, doc, incoming) {
+  const fresh = [];
+  for (const f of incoming) if (!(await haveFile(doc, f.originalname, f.size))) fresh.push(f);
   const files = await saveUploadedFiles(fresh, { user: req.user, document: doc, kind: 'van_ban_den' });
-  doc.files.push(...files.map((f) => f._id));
   const texts = [];
-  for (const f of fresh) if (looksLikePdf(f.buffer)) texts.push(await pdfToText(f.buffer));
+  // PDF quá lớn (thường là bản scan) thì không đọc chữ, để không quá thời gian của máy chủ.
+  for (const f of fresh) if (f.size <= 25 * 1024 * 1024 && looksLikePdf(f.buffer)) texts.push(await pdfToText(f.buffer));
   const text = texts.filter(Boolean).join('\n\n');
-  if (text) doc.content = `${doc.content ? `${doc.content}\n\n` : ''}${text}`.slice(0, 100000);
-  await doc.save();
-  res.status(201).json({ saved: files.length, skipped: (req.files?.length ?? 0) - fresh.length, hasText: Boolean(text) });
+  const set = text ? { content: `${doc.content ? `${doc.content}\n\n` : ''}${text}`.slice(0, 100000) } : {};
+  await Document.updateOne({ _id: doc._id }, { $push: { files: { $each: files.map((f) => f._id) } }, $set: set });
+  return { saved: files.length, skipped: incoming.length - fresh.length, hasText: Boolean(text) };
+}
+
+// File lớn: gửi từng mảnh ≤ 3 MB rồi ghép (Vercel không nhận một lần gọi quá ~4,5 MB). DNIS cho tối đa 50 MB/file.
+const MAX_BIG_FILE = 100 * 1024 * 1024;
+const PART_SIZE = 3 * 1024 * 1024;
+const bigFile = z.object({
+  name: z.string().trim().min(1).max(255),
+  size: z.number().int().min(1).max(MAX_BIG_FILE, 'File lớn hơn 100 MB'),
+  mime: z.string().max(150).optional().default('application/octet-stream'),
+});
+const uploadId = z.string().regex(/^[a-f0-9]{32}$/);
+
+syncRouter.post('/docs/:dnisId/big', async (req, res) => {
+  const doc = await docByDnisId(req);
+  const { name, size } = parse(bigFile, req.body);
+  if (!allowedFile(name)) throw badRequest(`Không nhận loại file của "${name}".`);
+  if (await haveFile(doc, name, size)) return res.json({ skip: true });
+  return res.status(201).json({ upload: randomBytes(16).toString('hex'), partSize: PART_SIZE });
+});
+
+syncRouter.put('/docs/:dnisId/big/:upload/:i', raw({ type: 'application/octet-stream', limit: PART_SIZE }), async (req, res) => {
+  const doc = await docByDnisId(req);
+  const upload = parse(uploadId, req.params.upload);
+  const i = parse(z.coerce.number().int().min(0).max(MAX_BIG_FILE / PART_SIZE), req.params.i);
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw badRequest('Mảnh file trống.');
+  const mine = await UploadPart.findOne({ upload }).select('user document').lean();
+  if (mine && (!sameId(mine.user, req.user._id) || !sameId(mine.document, doc._id))) throw notFound('Không tìm thấy lượt gửi file.');
+  await UploadPart.updateOne({ upload, i }, { $set: { user: req.user._id, document: doc._id, data: req.body, createdAt: new Date() } }, { upsert: true });
+  res.json({});
+});
+
+syncRouter.post('/docs/:dnisId/big/:upload/done', async (req, res) => {
+  const doc = await docByDnisId(req);
+  const upload = parse(uploadId, req.params.upload);
+  const { name, size, mime } = parse(bigFile, req.body);
+  if (!allowedFile(name)) throw badRequest(`Không nhận loại file của "${name}".`);
+  const parts = await UploadPart.find({ upload, user: req.user._id, document: doc._id }).sort({ i: 1 });
+  const buffer = Buffer.concat(parts.map((p) => p.data));
+  if (parts.some((p, i) => p.i !== i) || buffer.length !== size) throw badRequest(`File "${name}" gửi chưa đủ, lượt sau gửi lại.`);
+  const out = await attach(req, doc, [{ originalname: name, buffer, size, mimetype: mime }]);
+  await UploadPart.deleteMany({ upload });
+  res.status(201).json(out);
+});
+
+// Lấy file của văn bản xong: còn file lỗi thì lượt sau lấy tiếp (tối đa vài lần).
+syncRouter.post('/docs/:dnisId/files-state', async (req, res) => {
+  const doc = await docByDnisId(req);
+  const { failed } = parse(z.object({ failed: z.number().int().min(0).max(1000) }), req.body);
+  await Document.updateOne({ _id: doc._id }, failed ? { $inc: { dnisFileTries: 1 } } : { $unset: { dnisFileTries: 1 } }, { timestamps: false });
+  res.json({});
+});
+
+const person = z.object({ u: dnisUserSchema, name: z.string().trim().max(200) });
+const peopleSchema = z.array(person).max(3000);
+const mayAssign = (req, _res, next) => {
+  if (!can(req.user, 'giao_viec')) throw forbidden('Tài khoản này không có quyền giao việc.');
+  next();
+};
+
+// Gợi ý chia việc hiện trong cửa sổ Chuyển xử lý trên DNIS.
+syncRouter.post('/docs/:dnisId/plan', mayAssign, async (req, res) => {
+  const doc = await docByDnisId(req);
+  const { people } = parse(z.object({ people: peopleSchema }), req.body);
+  res.json(await planFor(req.user, doc, people));
+});
+
+// Lãnh đạo sửa xong, bấm "Điền": lưu bảng (chưa giao việc nào).
+const draftSchema = z.object({
+  people: peopleSchema,
+  rows: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1, 'Nhập nội dung công việc').max(300),
+        u: dnisUserSchema,
+        role: z.enum(['chu_tri', 'phoi_hop']),
+        deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Chọn hạn'),
+        level: z.enum(LEVELS).optional(),
+        catalogItem: objectId.nullish(),
+      }),
+    )
+    .min(1, 'Bảng chia việc chưa có dòng nào')
+    .max(20),
+});
+syncRouter.post('/docs/:dnisId/draft', mayAssign, async (req, res) => {
+  const doc = await docByDnisId(req);
+  const { rows, people } = parse(draftSchema, req.body);
+  await saveDraft(req.user, doc, rows, people);
+  res.json({ saved: rows.length });
+});
+
+// Ô xử lý chính / phối hợp đang tích trên DNIS.
+syncRouter.post('/docs/:dnisId/roles', mayAssign, async (req, res) => {
+  const doc = await docByDnisId(req);
+  const roles = parse(z.object({ xlc: z.array(dnisUserSchema).max(100), ph: z.array(dnisUserSchema).max(300) }), req.body);
+  await saveRoles(req.user, doc, roles);
+  res.json({});
 });
 
 const logSchema = z.object({ logs: z.array(z.string().max(400000)).max(6) });

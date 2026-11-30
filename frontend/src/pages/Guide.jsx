@@ -263,9 +263,10 @@ export default function Guide() {
               <strong>Báo cáo kết quả</strong> (tính điểm riêng). Xem lại, sửa nếu cần rồi bấm <B primary>Giao việc</B>.
             </li>
             <li>
-              Chuyển cho chuyên viên trên DNIS (để nhà nước theo dõi): trên DNIS mở văn bản, bấm <strong>Chuyển xử lý</strong>, rồi bấm nút{' '}
-              <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> trên thanh dấu trang (cài một lần). DNIS được tích sẵn người xử lý chính, phối hợp, điền nội dung
-              và hạn đúng như đã chia trong phần mềm. Kiểm tra rồi tự bấm <strong>Chuyển</strong> trên DNIS; nút không bao giờ tự bấm Chuyển.
+              Chuyển cho chuyên viên trên DNIS: máy có cài tiện ích DNIS (<Link to="/ca-nhan">Trang cá nhân</Link>) thì mở văn bản trên DNIS, bấm{' '}
+              <strong>Chuyển xử lý</strong>, xem và sửa bảng <strong>Gợi ý chia việc</strong>, bấm <strong>Điền vào DNIS</strong>, kiểm tra rồi tự bấm{' '}
+              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Máy không cài tiện ích thì chia việc trong phần mềm rồi dùng nút{' '}
+              <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
             </li>
           </ol>
           <p className="muted small">

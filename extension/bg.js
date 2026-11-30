@@ -13,10 +13,12 @@ async function call(token, path, { dnisUser, ...init } = {}) {
   if (dnisUser) headers['X-Dnis-User'] = dnisUser;
   const res = await fetch((await base()) + path, { ...init, headers });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `Phần mềm trả lỗi ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(body.error || (res.status === 413 ? 'Phần mềm không nhận vì dữ liệu quá lớn' : `Phần mềm trả lỗi ${res.status}`)), { status: res.status });
   return body;
 }
 const json = (data) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+
+const docPath = (d, rest) => `/docs/${encodeURIComponent(d.dnisId)}${rest}`;
 
 async function tokenOf(dnisUser) {
   const { connections = {} } = await store(['connections']);
@@ -48,6 +50,27 @@ async function handle(msg) {
       fd.append('files', b64ToBlob(d.b64, d.mime), d.name);
       return call(await tokenOf(d.dnisUser), `/docs/${encodeURIComponent(d.dnisId)}/files`, { dnisUser: d.dnisUser, method: 'POST', body: fd });
     }
+    // File lớn gửi từng mảnh.
+    case 'big':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/big'), { dnisUser: d.dnisUser, ...json({ name: d.name, size: d.size, mime: d.mime }) });
+    case 'bigPart':
+      return call(await tokenOf(d.dnisUser), docPath(d, `/big/${encodeURIComponent(d.upload)}/${Number(d.i)}`), {
+        dnisUser: d.dnisUser,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: b64ToBlob(d.b64, 'application/octet-stream'),
+      });
+    case 'bigDone':
+      return call(await tokenOf(d.dnisUser), docPath(d, `/big/${encodeURIComponent(d.upload)}/done`), { dnisUser: d.dnisUser, ...json({ name: d.name, size: d.size, mime: d.mime }) });
+    case 'filesState':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/files-state'), { dnisUser: d.dnisUser, ...json({ failed: d.failed }) });
+    // Bảng chia việc trong cửa sổ Chuyển xử lý.
+    case 'plan':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/plan'), { dnisUser: d.dnisUser, ...json({ people: d.people }) });
+    case 'draft':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/draft'), { dnisUser: d.dnisUser, ...json({ people: d.people, rows: d.rows }) });
+    case 'roles':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/roles'), { dnisUser: d.dnisUser, ...json({ xlc: d.xlc, ph: d.ph }) });
     // Đang làm tới bước nào / kết quả lượt vừa xong: cửa sổ tiện ích đang mở tự hiện theo.
     case 'progress':
       await chrome.storage.local.set({ progress: { step: String(d.step || ''), at: Date.now() } });
@@ -85,7 +108,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const run = sender.tab && !String(sender.url || '').startsWith(chrome.runtime.getURL('')) ? handle : fromPopup;
   run(msg).then(
     (r) => reply({ ...r, ok: true }),
-    (e) => reply({ ok: false, error: String((e && e.message) || e) }),
+    (e) => reply({ ok: false, error: String((e && e.message) || e), status: e && e.status }),
   );
   return true; // trả lời bất đồng bộ
 });

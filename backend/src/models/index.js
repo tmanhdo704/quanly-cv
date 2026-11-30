@@ -112,6 +112,11 @@ const documentSchema = new Schema(
     dnisId: { type: String, trim: true, maxlength: 30 },
     // Lần tiện ích DNIS đọc lịch sử xử lý gần nhất; ghi chú khi chưa tự tạo được việc (vd chưa rõ ai xử lý chính).
     dnisFrom: { type: String, maxlength: 100 }, // tài khoản DNIS đã gửi văn bản này sang
+    // Bảng chia việc lãnh đạo đã xem, sửa trong cửa sổ Chuyển xử lý trên DNIS: { rows: [{ title, user, role, deadline, level, catalogItem }], by, at }.
+    dnisDraft: { type: Schema.Types.Mixed, select: false },
+    // Ô đã tích trên DNIS lúc chuyển (lịch sử DNIS không ghi ai xử lý chính): { xlc: [tên đăng nhập], ph: [...], by, at }.
+    dnisRoles: { type: Schema.Types.Mixed, select: false },
+    dnisFileTries: { type: Number, min: 0 }, // số lần lấy file từ DNIS chưa đủ (còn file lỗi thì lượt sau lấy tiếp); 0/không có = đủ
     dnisCheckedAt: Date,
     dnisNote: { type: String, maxlength: 500 },
     // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.
@@ -126,6 +131,18 @@ documentSchema.index({ createdAt: -1 });
 documentSchema.index({ dnisId: 1 }, { partialFilterExpression: { dnisId: { $type: 'string' } } });
 documentSchema.index({ updatedAt: -1 });
 export const Document = mongoose.model('Document', documentSchema);
+
+// Mảnh của file lớn tiện ích DNIS đang gửi lên (Vercel chỉ nhận ~4,5 MB mỗi lần gọi). Ghép xong thì xoá; gửi dở thì tự hết hạn sau 2 giờ.
+const uploadPartSchema = new Schema({
+  upload: { type: String, required: true },
+  i: { type: Number, required: true },
+  user: { ...ref('User'), required: true },
+  document: { ...ref('Document'), required: true },
+  data: { type: Buffer, required: true },
+  createdAt: { type: Date, default: Date.now, expires: 7200 },
+});
+uploadPartSchema.index({ upload: 1, i: 1 }, { unique: true });
+export const UploadPart = mongoose.model('UploadPart', uploadPartSchema);
 
 const notificationSchema = new Schema(
   {

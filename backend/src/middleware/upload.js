@@ -14,6 +14,8 @@ export function fixFileName(name) {
   return decoded.includes('�') ? name : decoded;
 }
 
+export const allowedFile = (name) => ALLOWED_EXT.has(path.extname(name || '').toLowerCase());
+
 export function uploadFiles(field = 'files') {
   return multer({
     storage: multer.memoryStorage(),

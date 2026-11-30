@@ -43,8 +43,9 @@ export default function DnisExtension() {
     <section className="card narrow">
       <h2>Tiện ích DNIS (tự đồng bộ)</h2>
       <p>
-        Cài một lần trên máy tính có dùng DNIS. Khi DNIS đang mở và đã đăng nhập, tiện ích tự đưa <strong>văn bản đến</strong> (kèm file) sang phần mềm, và khi
-        lãnh đạo <strong>chuyển xử lý</strong> trên DNIS thì phần mềm tự giao việc cho đúng người. Tiện ích chỉ đọc DNIS, không bấm hay gửi gì thay đồng chí.
+        Cài một lần trên máy tính có dùng DNIS. Khi DNIS đang mở và đã đăng nhập, tiện ích tự đưa <strong>văn bản đến</strong> (kèm file) sang phần mềm. Khi lãnh đạo
+        mở <strong>Chuyển xử lý</strong>, tiện ích hiện <strong>bảng gợi ý chia việc</strong>: sửa, bấm Điền, rồi tự bấm Chuyển trên DNIS; chuyển xong phần mềm giao việc
+        theo bảng đó. Tiện ích không bao giờ tự bấm Chuyển.
       </p>
       <p className="muted small">
         {s.active
