@@ -324,3 +324,15 @@ describe('Điền màn hình Chuyển xử lý trên DNIS', () => {
     assert.equal((await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '9999', number: 'KHONG-CO' }, people })).status, 404);
   });
 });
+
+describe('Ghép tên đăng nhập DNIS trong Quản lý tài khoản', () => {
+  it('quản trị sửa được, không cho hai tài khoản trùng, chuỗi rỗng là bỏ ghép', async () => {
+    const admin = await login(ctx.app, 'admin');
+    assert.equal((await admin.patch(`/api/users/${u.cuong.id}`).send({ dnisUsername: 'cuong.dnis' })).status, 200);
+    assert.equal((await admin.patch(`/api/users/${u.binh.id}`).send({ dnisUsername: 'cuong.dnis' })).status, 409);
+    assert.equal((await admin.patch(`/api/users/${u.binh.id}`).send({ dnisUsername: 'Có dấu' })).status, 400);
+    const cleared = await admin.patch(`/api/users/${u.cuong.id}`).send({ dnisUsername: '' });
+    assert.equal(cleared.body.user.dnisUsername, undefined);
+    assert.equal((await tp.patch(`/api/users/${u.cuong.id}`).send({ dnisUsername: 'x.dnis' })).status, 403);
+  });
+});

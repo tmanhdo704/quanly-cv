@@ -3720,3 +3720,15 @@ th.num {
 .pre-wrap {
   white-space: pre-wrap;
 }
+
+/* Trang cá nhân → Tiện ích DNIS: mã kết nối hiện một lần */
+.token-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  background: #fff;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  margin: var(--sp-2) 0;
+  color: var(--ink);
+}

@@ -137,10 +137,10 @@ const importRow = z.object({
   dnisId: z.string().regex(/^\d{1,20}$/).optional(),
 });
 
-const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+export const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** Văn bản đã có trong đơn vị: cùng số ký hiệu + ngày ban hành (không có số ký hiệu thì so trích yếu). */
-async function findExisting(unit, row) {
+export async function findExisting(unit, row) {
   if (row.dnisId) {
     const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisId');
     if (byId) return byId;

@@ -120,6 +120,9 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
     if (data[k] !== undefined) user[k] = data[k];
   }
   if ('email' in req.body) user.email = data.email ?? undefined;
+  if (data.dnisUsername && (await User.exists({ dnisUsername: data.dnisUsername, _id: { $ne: user._id } }))) {
+    throw conflict('Tên đăng nhập DNIS này đã ghép với tài khoản khác.');
+  }
   if (data.dnisUsername !== undefined) user.dnisUsername = data.dnisUsername || undefined;
   // Khoá tài khoản hoặc đổi vai trò thì các phiên đang đăng nhập phải đăng nhập lại.
   if (roleChanged || deactivated) user.tokenVersion += 1;

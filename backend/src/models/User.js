@@ -30,8 +30,14 @@ const userSchema = new Schema(
     tokenVersion: { type: Number, default: 0 },
     // Chỉ dùng cho phó phòng: nhóm chuyên viên được uỷ quyền giao việc và duyệt.
     scopeMembers: [{ type: Schema.Types.ObjectId, ref: 'User' }],
-    // Tên đăng nhập trên DNIS (vd "chienpq.ubxlocquang"): để điền đúng người ở màn hình Chuyển xử lý. Tự ghép theo họ tên lần đầu.
+    // Tên đăng nhập trên DNIS (vd "nguyenvana.donvi"): để điền đúng người ở màn hình Chuyển xử lý. Tự ghép theo họ tên lần đầu.
     dnisUsername: { type: String, trim: true, lowercase: true, maxlength: 100 },
+    // Mã kết nối của tiện ích Chrome "Quản lý công việc – DNIS" (chỉ lưu bản băm SHA-256; mã gốc hiện một lần khi tạo).
+    dnisSync: {
+      type: new Schema({ hash: String, createdAt: Date, lastUsedAt: Date }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true },
 );
@@ -43,8 +49,11 @@ userSchema.set('toJSON', {
     delete ret._id;
     delete ret.passwordHash;
     delete ret.tokenVersion;
+    delete ret.dnisSync;
     return ret;
   },
 });
+
+userSchema.index({ 'dnisSync.hash': 1 }, { partialFilterExpression: { 'dnisSync.hash': { $type: 'string' } } });
 
 export const User = mongoose.model('User', userSchema);

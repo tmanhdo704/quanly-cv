@@ -13,6 +13,7 @@ import cronRouter from './routes/cron.js';
 import kpiRouter from './routes/kpi.js';
 import permissionsRouter from './routes/permissions.js';
 import documentsRouter from './routes/documents.js';
+import { syncRouter as dnisSyncRouter, tokenRouter as dnisTokenRouter } from './routes/dnisSync.js';
 import { positionsRouter } from './routes/framework.js';
 import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
@@ -25,12 +26,15 @@ export function createApp() {
   app.set('trust proxy', env.trustProxy);
   app.disable('x-powered-by');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use('/api/dnis-sync', express.json({ limit: '3mb' })); // lịch sử xử lý DNIS có thể dài
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use('/api/auth', authRouter);
   app.use('/api/cron', cronRouter);
+  // Tiện ích Chrome DNIS: đăng nhập bằng mã kết nối riêng (không dùng cookie).
+  app.use('/api/dnis-sync', dnisSyncRouter);
 
   // Mọi API dưới đây đều cần đăng nhập và đã đổi mật khẩu tạm.
   const api = express.Router();
@@ -52,6 +56,7 @@ export function createApp() {
   api.use('/dashboard', dashboardRouter);
   api.use('/stats', statsRouter);
   api.use('/documents', documentsRouter);
+  api.use('/dnis-token', dnisTokenRouter);
   app.use('/api', api);
 
   // Chạy trên máy (một địa chỉ cho cả giao diện và API): đặt FRONTEND_DIST trỏ tới thư mục frontend/dist đã build.

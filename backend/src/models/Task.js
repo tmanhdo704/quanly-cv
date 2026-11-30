@@ -83,6 +83,8 @@ const taskSchema = new Schema(
     seedTag: { type: String, index: true },
     // Chuyên viên tự ghi nhận (việc được chuyển qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI.
     selfReported: { type: Boolean, default: false },
+    // Việc do tiện ích DNIS tự tạo khi lãnh đạo chuyển văn bản trên DNIS: "<mã văn bản đến>|<tên đăng nhập DNIS người nhận>".
+    dnisRef: { type: String },
 
     // ── Chấm kết quả thực hiện nhiệm vụ (Hướng dẫn của UBND xã Lộc Quang, mục V) ──
     // Điểm chấm của sản phẩm (theo Phụ lục III, hoặc lãnh đạo chấm theo nhóm N1–N5); hệ số quy đổi = điểm ÷ 5.
@@ -125,6 +127,8 @@ const taskSchema = new Schema(
 
 taskSchema.index({ assignee: 1, status: 1 });
 taskSchema.index({ deadline: 1 });
+// Mỗi lần chuyển trên DNIS chỉ thành một việc, kể cả khi nhiều máy cùng gửi.
+taskSchema.index({ dnisRef: 1 }, { unique: true, partialFilterExpression: { dnisRef: { $type: 'string' } } });
 taskSchema.index({ createdBy: 1 });
 taskSchema.index({ updatedAt: -1 });
 

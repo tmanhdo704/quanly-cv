@@ -36,6 +36,7 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
     staffType: initial?.staffType ?? 'cong_chuc',
     unit: initial?.unit ?? (initial ? (units[0]?.id ?? '') : (defaultUnit ?? '')),
     active: initial?.active ?? true,
+    dnisUsername: initial?.dnisUsername ?? '',
   });
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -44,7 +45,10 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
     e.preventDefault();
     const body = { name: form.name, username: form.username, email: form.email, role: form.role, position: form.position, staffType: form.staffType };
     if (form.role !== 'admin') body.unit = form.unit || null;
-    if (!isNew) body.active = form.active;
+    if (!isNew) {
+      body.active = form.active;
+      body.dnisUsername = form.dnisUsername.trim();
+    }
     run(async () => {
       const data = isNew ? await api.post('/users', body) : await api.patch(`/users/${initial.id}`, body);
       onSaved(data);
@@ -107,6 +111,14 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
                   </option>
                 ))}
               </select>
+            </Field>
+          )}
+          {!isNew && form.role !== 'admin' && (
+            <Field
+              label="Tên đăng nhập DNIS"
+              hint="Để nút “Điền theo Quản lý” tích đúng người trên DNIS. Thường tự ghép theo họ tên ở lần dùng đầu; chỉ cần sửa khi tên trên DNIS khác. Ví dụ: nguyenvana.donvi"
+            >
+              <input value={form.dnisUsername} onChange={set('dnisUsername')} autoComplete="off" />
             </Field>
           )}
         </div>

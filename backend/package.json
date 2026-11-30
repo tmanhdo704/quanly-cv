@@ -24,6 +24,7 @@
     "import:2026": "node --env-file-if-exists=.env scripts/import-2026.js",
     "import:danh-muc-2025": "node --env-file-if-exists=.env scripts/import-danh-muc-2025.js",
     "import:ttdvth": "node --env-file-if-exists=.env scripts/import-ttdvth-bao-cao.js",
+    "kho": "node --env-file-if-exists=.env scripts/kho-luu-tru.js",
     "vc:quy-tu-phieu-nam": "node --env-file-if-exists=.env scripts/vc-quy-tu-phieu-nam.js"
   },
   "dependencies": {
@@ -37,6 +38,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.0",
     "multer": "^2.0.2",
+    "pdfjs-dist": "^5.7.284",
     "zod": "^3.25.0"
   },
   "devDependencies": {

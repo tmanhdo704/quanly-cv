@@ -1,6 +1,7 @@
 import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS, STAFF_TYPE_LABELS } from '../labels.js';
 import ChangePassword from './ChangePassword.jsx';
+import DnisExtension from '../components/DnisExtension.jsx';
 
 /** Trang cá nhân: thông tin tài khoản (chỉ xem) và đổi mật khẩu. Mở bằng cách bấm vào tên ở góc dưới menu trái. */
 export default function Profile() {
@@ -28,6 +29,7 @@ export default function Profile() {
         </dl>
         <p className="muted small">Cần sửa họ tên, chức vụ hoặc đơn vị, đồng chí báo cho quản trị hệ thống.</p>
       </section>
+      <DnisExtension />
       <ChangePassword />
     </div>
   );

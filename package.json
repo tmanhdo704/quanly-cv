@@ -5,5 +5,8 @@
   "type": "module",
   "engines": {
     "node": "22.x"
+  },
+  "scripts": {
+    "pack:extension": "rm -f frontend/public/tien-ich-dnis.zip && mkdir -p frontend/public && cd extension && zip -qrX ../frontend/public/tien-ich-dnis.zip . -x \".*\""
   }
 }
