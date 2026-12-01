@@ -23,7 +23,7 @@ export const PERMISSIONS = [
     label: 'Tự ghi nhận việc của mình (khi được chuyển văn bản qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI',
     defaults: { lanh_dao: false, chuyen_vien: true },
   },
-  { key: 'nhap_van_ban', label: 'Nhập văn bản đến và chia việc', defaults: { lanh_dao: true, chuyen_vien: false } },
+  { key: 'nhap_van_ban', label: 'Nhập văn bản đến và giao việc', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'phe_duyet', label: 'Phê duyệt kết quả, cho ý kiến gia hạn, sửa/giao lại/huỷ việc', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_toan_phong', label: 'Xem công việc của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_kpi_phong', label: 'Xem KPI của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },

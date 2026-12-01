@@ -217,14 +217,14 @@ export default function Guide() {
         <section className="card" id="lanh-dao">
           <h2>5. Dành cho lãnh đạo phòng (trưởng phòng, phó phòng)</h2>
 
-          <h3>5.1. Nhập văn bản đến và chia việc</h3>
+          <h3>5.1. Nhập văn bản đến và giao việc</h3>
           <ol className="steps">
             <li>
-              Vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B primary>Nhập văn bản và chia việc</B>.
+              Văn bản không có trên DNIS (bản giấy, email…): vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Nhập thủ công</B>.
             </li>
-            <li>Nhập số, ký hiệu; ngày ban hành; cơ quan ban hành (Thành uỷ, UBND…); trích yếu; ý kiến chỉ đạo; hạn xử lý chung; đính kèm file văn bản.</li>
+            <li>Nhập số ký hiệu; ngày văn bản; đơn vị ban hành (Thành uỷ, UBND…); trích yếu; ý kiến chỉ đạo; hạn xử lý; đính kèm file văn bản.</li>
             <li>
-              Ở phần <strong>Phân công thực hiện</strong>, mỗi dòng là một công việc: nhập nội dung, chọn người thực hiện, hạn (để trống = hạn chung), độ khó. Bấm{' '}
+              Ở phần <strong>Giao việc</strong>, mỗi dòng là một công việc: nhập nội dung, chọn người thực hiện, hạn (để trống = hạn chung), độ khó. Bấm{' '}
               <B>Thêm dòng công việc</B> để chia cho nhiều người.
             </li>
             <li>
@@ -240,17 +240,17 @@ export default function Guide() {
           <p>Không phải gõ lại văn bản đã có trên DNIS:</p>
           <ol className="steps">
             <li>
-              Trên DNIS, mở danh sách <strong>Văn bản đến</strong>, bôi đen các dòng cần lấy (kéo từ cột STT đến hết cột XLC) hoặc bấm ⌘A / Ctrl+A cả trang, rồi
+              Trên DNIS, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>, bôi đen các dòng cần lấy (kéo từ cột STT đến hết cột cuối) hoặc bấm ⌘A / Ctrl+A cả trang, rồi
               sao chép (⌘C / Ctrl+C).
             </li>
             <li>
-              Trong phần mềm, vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Dán từ DNIS</B>, bấm vào ô viền nét đứt và dán (⌘V / Ctrl+V). Xem trước rồi bấm{' '}
+              Trong phần mềm, vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B primary>Lấy từ DNIS</B>, bấm vào ô viền nét đứt và dán (⌘V / Ctrl+V). Xem trước rồi bấm{' '}
               <B primary>Nhập</B>. Văn bản đã nhập trước đó tự bỏ qua, không bị trùng.
               <br />
               <span className="muted small">
-                Nhanh hơn: trong trang Dán từ DNIS, mở mục <strong>Cách nhanh</strong> và kéo nút <strong>Gửi sang Quản lý</strong> lên thanh dấu trang của trình
-                duyệt (làm một lần). Từ đó, đang xem danh sách Văn bản đến trên DNIS chỉ cần bấm nút này, phần mềm tự mở với danh sách đã điền sẵn, không cần bôi đen
-                và dán. Khi bấm Nhập, phần mềm đọc chữ trong file PDF từ DNIS để tìm hạn và gợi ý chia việc, không lưu file (giữ trang DNIS mở đến khi
+                Nhanh hơn: trong trang Lấy từ DNIS, mở mục <strong>Cách nhanh</strong> và kéo nút <strong>Gửi sang Quản lý</strong> lên thanh dấu trang của trình
+                duyệt (làm một lần). Từ đó, đang xem danh sách văn bản chờ xử lý trên DNIS chỉ cần bấm nút này, phần mềm tự mở với danh sách đã điền sẵn, không cần bôi đen
+                và dán. Khi bấm Nhập, phần mềm đọc chữ trong file PDF từ DNIS để tìm hạn và gợi ý giao việc, không lưu file (giữ trang DNIS mở đến khi
                 xong). Xem file thì mở trên DNIS.
               </span>
             </li>
@@ -259,14 +259,14 @@ export default function Guide() {
               đúng văn bản (file đọc ngay trên máy, không gửi đi đâu).
             </li>
             <li>
-              Mở văn bản (tab <strong>Chưa chia việc</strong>), bấm <B primary>Chia việc</B>. Phần mềm đề xuất sẵn người thực hiện (theo cột XLC hoặc danh mục), mục
+              Trang <Link to="/van-ban">Văn bản đến</Link> mở sẵn mục <strong>Chờ xử lý</strong> (giống DNIS). Bấm <B primary>Giao việc</B> ở dòng văn bản. Phần mềm đề xuất sẵn người thực hiện (theo người xử lý chính (XLC) hoặc danh mục), mục
               danh mục, nhóm, hạn xử lý tìm trong văn bản, kèm lý do dưới mỗi dòng. Văn bản yêu cầu gửi báo cáo với hạn riêng thì có thêm dòng{' '}
               <strong>Báo cáo kết quả</strong> (tính điểm riêng). Xem lại, sửa nếu cần rồi bấm <B primary>Giao việc</B>.
             </li>
             <li>
               Chuyển cho chuyên viên trên DNIS: máy có cài tiện ích DNIS (<Link to="/ca-nhan">Trang cá nhân</Link>) thì mở văn bản trên DNIS, bấm{' '}
               <strong>Chuyển xử lý</strong>, xem và sửa bảng <strong>Gợi ý chia việc</strong>, bấm <strong>Điền vào DNIS</strong>, kiểm tra rồi tự bấm{' '}
-              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Máy không cài tiện ích thì chia việc trong phần mềm rồi dùng nút{' '}
+              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Máy không cài tiện ích thì giao việc trong phần mềm rồi dùng nút{' '}
               <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
             </li>
           </ol>

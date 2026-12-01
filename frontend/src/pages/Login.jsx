@@ -37,7 +37,7 @@ export default function Login() {
           <ul>
             <li>
               <IconDocument />
-              <span>Nhập văn bản đến, chia việc cho từng cán bộ kèm hạn xử lý.</span>
+              <span>Nhận văn bản đến, giao việc cho từng cán bộ kèm hạn xử lý.</span>
             </li>
             <li>
               <IconAccept />

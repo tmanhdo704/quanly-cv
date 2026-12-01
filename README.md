@@ -248,7 +248,7 @@ Các chức năng bật/tắt theo nhóm (trang **Phân quyền**, có hiệu l�
 |---|---|---|
 | Giao việc cho người khác | ✓ | |
 | Tự ghi nhận việc của mình (việc được chuyển qua phần mềm văn bản của tỉnh); lãnh đạo phê duyệt kết quả mới tính KPI | | ✓ |
-| Nhập văn bản đến và chia việc | ✓ | |
+| Nhập văn bản đến và giao việc | ✓ | |
 | Phê duyệt kết quả, cho ý kiến gia hạn, sửa/giao lại/huỷ việc | ✓ | |
 | Xem công việc của cả phòng | ✓ | |
 | Xem KPI của cả phòng | ✓ | |

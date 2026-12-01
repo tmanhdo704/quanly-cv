@@ -4,7 +4,7 @@ import { IconPlus } from './icons.jsx';
 export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', level: 'N2' });
 
 /**
- * Bảng nhập nhiều công việc một lúc (chia việc từ văn bản đến).
+ * Bảng nhập nhiều công việc một lúc (giao việc từ văn bản đến).
  * Mỗi dòng: nội dung công việc, người thực hiện, hạn xử lý (để trống = hạn chung), độ khó.
  */
 export function TaskRows({ rows, setRows, users, defaultDeadline }) {

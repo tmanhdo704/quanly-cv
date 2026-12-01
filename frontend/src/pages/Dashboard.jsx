@@ -289,7 +289,7 @@ function workTabs({ leader, mine, reload, hasMine }) {
       { key: 'qua-han', label: 'Quá hạn', count: leader.overdue.length, content: list(leader.overdue, (t) => <TaskLine key={t.id} t={t} />, 'Không có việc quá hạn.') },
       {
         key: 'van-ban',
-        label: 'Văn bản',
+        label: 'Văn bản đến',
         count: leader.documents.length,
         content: list(
           leader.documents,
@@ -306,7 +306,7 @@ function workTabs({ leader, mine, reload, hasMine }) {
               <DocStatus doc={doc} />
             </Link>
           ),
-          'Chưa có văn bản đang xử lý.',
+          'Không có văn bản chờ xử lý hoặc đang xử lý.',
         ),
       },
       { key: 'theo-nguoi', label: 'Theo người', content: <Workload rows={leader.workload} /> },

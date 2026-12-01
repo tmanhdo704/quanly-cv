@@ -9,7 +9,7 @@ import { formatDate } from '../labels.js';
 import { IconBack } from '../components/icons.jsx';
 import PdfAttach from '../components/PdfAttach.jsx';
 
-/** Dán bảng "Văn bản đến" từ DNIS → tạo văn bản (chưa chia việc) trong phần mềm. */
+/** Dán bảng "Văn bản đến" từ DNIS → tạo văn bản (chờ xử lý) trong phần mềm. */
 export default function DocumentImport() {
   const navigate = useNavigate();
   const [rows, setRows] = useState(null); // [{...row, status, id, pick}]
@@ -154,7 +154,7 @@ export default function DocumentImport() {
           : files.ok
             ? `Đã đọc ${files.ok} file của ${existing.length} văn bản đã có`
             : `Chưa lấy được file cho ${existing.length} văn bản đã có`;
-      setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chưa chia việc" để giao việc.`);
+      setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chờ xử lý" để giao việc.`);
     });
 
   return (
@@ -162,15 +162,15 @@ export default function DocumentImport() {
       <p>
         <Link to="/van-ban" className="back-link">
           <IconBack size={16} />
-          Danh sách văn bản
+          Văn bản đến
         </Link>
       </p>
-      <h1>Nhận văn bản đến từ DNIS</h1>
+      <h1>Lấy văn bản từ DNIS</h1>
       <BookmarkletHelp />
       <h2>1. Dán danh sách văn bản</h2>
       <ol className="muted">
-        <li>Trên DNIS, mở danh sách <strong>Văn bản đến</strong>.</li>
-        <li>Bôi đen các dòng cần lấy (kéo chuột từ cột Trích yếu dòng đầu đến cột XLC dòng cuối), hoặc bấm <strong>Ctrl+A</strong> (⌘A trên Mac) để chọn cả trang.</li>
+        <li>Trên DNIS, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>.</li>
+        <li>Bôi đen các dòng cần lấy (kéo chuột từ cột Trích yếu dòng đầu đến cột cuối của dòng cuối), hoặc bấm <strong>Ctrl+A</strong> (⌘A trên Mac) để chọn cả trang.</li>
         <li>Bấm <strong>Ctrl+C</strong> (⌘C), rồi bấm vào ô dưới đây và <strong>Ctrl+V</strong> (⌘V).</li>
       </ol>
       <p className="muted small">Văn bản đã nhập trước đó (cùng số ký hiệu và ngày) sẽ tự bỏ qua, nên dán lại cả trang cũng không bị trùng. File PDF tải từ DNIS rồi đính kèm trong từng văn bản.</p>
@@ -179,7 +179,7 @@ export default function DocumentImport() {
       <ErrorBox error={error} />
       {note && (
         <p className="alert alert-ok">
-          {note} {!rows && <Link to="/van-ban?status=chua_giao">Xem văn bản chưa chia việc</Link>}
+          {note} {!rows && <Link to="/van-ban?status=chua_giao">Xem văn bản chờ xử lý</Link>}
         </p>
       )}
 
@@ -192,10 +192,10 @@ export default function DocumentImport() {
                 <tr>
                   <th className="stt">Nhập</th>
                   <th>Số đến</th>
-                  <th>Số, ký hiệu · Ngày</th>
+                  <th>Số ký hiệu · Ngày văn bản</th>
                   <th>Trích yếu</th>
                   <th>Đơn vị ban hành</th>
-                  <th>XLC</th>
+                  <th>Xử lý chính (XLC)</th>
                   {fromDnis && <th>File</th>}
                 </tr>
               </thead>
@@ -223,13 +223,13 @@ export default function DocumentImport() {
                       )}
                     </td>
                     <td data-label="Số đến">{r.arrivalNumber || '—'}</td>
-                    <td data-label="Số, ký hiệu">
+                    <td data-label="Số ký hiệu">
                       <strong>{r.number || '—'}</strong>
                       {r.issuedDate && <div className="muted small">{formatDate(`${r.issuedDate}T00:00:00+07:00`)}</div>}
                     </td>
                     <td className="col-title">{r.summary}</td>
                     <td data-label="Đơn vị ban hành">{r.issuer || '—'}</td>
-                    <td data-label="XLC">{r.handler || '—'}</td>
+                    <td data-label="Xử lý chính (XLC)">{r.handler || '—'}</td>
                     {fromDnis && (
                       <td data-label="File" title={(r.dnisFiles ?? []).map((f) => f.name).join('\n')}>
                         {r.dnisFiles?.length ? 'Có' : '—'}
@@ -301,11 +301,11 @@ function BookmarkletHelp() {
           </a>
         </li>
         <li>
-          Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản đến</strong>, bấm nút <strong>Gửi sang Quản lý</strong> trên thanh dấu trang. Trang này
+          Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>, bấm nút <strong>Gửi sang Quản lý</strong> trên thanh dấu trang. Trang này
           sẽ tự mở với danh sách đã điền sẵn, chỉ việc kiểm tra rồi bấm Nhập.
         </li>
         <li>
-          Chia việc xong, dùng thêm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> để DNIS tự tích người xử lý ở màn hình Chuyển xử lý.
+          Giao việc xong, dùng thêm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> để DNIS tự tích người xử lý ở màn hình Chuyển xử lý.
         </li>
       </ol>
       <p className="muted small">

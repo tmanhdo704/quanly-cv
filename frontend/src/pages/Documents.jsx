@@ -32,19 +32,46 @@ export function Progress({ p, wide }) {
 
 export const docLabel = (d) => [d.number, d.summary].filter(Boolean).join(' – ');
 
+// Các mục theo cách gọi của DNIS. "Chờ xử lý" (chưa giao việc cho ai) là mục mở đầu tiên.
+const DOC_TABS = [
+  ['chua_giao', 'Chờ xử lý'],
+  ['dang_xu_ly', 'Đang xử lý'],
+  ['qua_han', 'Quá hạn'],
+  ['hoan_thanh', 'Hoàn thành'],
+  ['', 'Tất cả'],
+];
+
+const EMPTY_TEXT = {
+  chua_giao: 'Không còn văn bản chờ xử lý.',
+  dang_xu_ly: 'Không có văn bản đang xử lý.',
+  qua_han: 'Không có văn bản quá hạn.',
+  hoan_thanh: 'Chưa có văn bản hoàn thành.',
+  '': 'Chưa có văn bản nào.',
+};
+
 export default function Documents() {
   const { can } = useAuth();
   const isLeader = can('nhap_van_ban');
+  // Chuyên viên chỉ thấy văn bản có việc của mình nên không có mục "Chờ xử lý".
+  const seesAll = isLeader || can('xem_toan_phong');
+  const tabs = seesAll ? DOC_TABS : DOC_TABS.slice(1);
   const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState(params.get('q') || '');
-  const status = params.get('status') ?? 'dang_xu_ly';
-  const list = useApi(() => api.get(`/documents${qs({ q: params.get('q'), status: status || undefined })}`), [params.toString()]);
+  const search = params.get('q') || '';
+  const [q, setQ] = useState(search);
+  const status = params.get('status') ?? tabs[0][0];
+  const list = useApi(() => api.get(`/documents${qs({ q: search || undefined, status: status || undefined })}`), [search, status]);
   useOnDataChange(list.reload);
   const update = (patch) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) next.set(k, v);
     setParams(next, { replace: true });
   };
+  const pending = status === 'chua_giao';
+  const counts = list.data?.counts;
+  // Đang tìm kiếm thì hiện số ở mọi mục, để biết văn bản nằm ở mục nào; bình thường không cần đếm văn bản đã xong.
+  const countOf = (key) => (key && (search || key !== 'hoan_thanh') ? counts?.[key] : 0);
+  // Từ trang chi tiết bấm quay lại thì về đúng mục đang xem.
+  const from = params.size ? `?${params}` : '';
 
   return (
     <div>
@@ -52,26 +79,21 @@ export default function Documents() {
         <h1>Văn bản đến</h1>
         {isLeader && (
           <div className="row">
-            <Link to="/van-ban/nhap-dnis" className="btn">
-              Dán từ DNIS
-            </Link>
-            <Link to="/van-ban/moi" className="btn btn-primary">
+            <Link to="/van-ban/moi" className="btn">
               <IconPlus size={16} />
-              Nhập văn bản và chia việc
+              Nhập thủ công
+            </Link>
+            <Link to="/van-ban/nhap-dnis" className="btn btn-primary">
+              Lấy từ DNIS
             </Link>
           </div>
         )}
       </div>
       <div className="tabs">
-        {[
-          ['chua_giao', 'Chưa chia việc'],
-          ['dang_xu_ly', 'Đang xử lý'],
-          ['qua_han', 'Có việc quá hạn'],
-          ['hoan_thanh', 'Hoàn thành'],
-          ['', 'Tất cả'],
-        ].map(([v, l]) => (
-          <button key={v} className={status === v ? 'tab active' : 'tab'} onClick={() => update({ status: v })}>
+        {tabs.map(([v, l]) => (
+          <button key={v} type="button" className={status === v ? 'tab active' : 'tab'} aria-pressed={status === v} onClick={() => update({ status: v })}>
             {l}
+            {countOf(v) > 0 && <span className="count-pill">{countOf(v)}</span>}
           </button>
         ))}
       </div>
@@ -82,7 +104,7 @@ export default function Documents() {
           update({ q: q.trim() });
         }}
       >
-        <input type="search" placeholder="Tìm theo số, ký hiệu, trích yếu, cơ quan ban hành…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Tìm theo số đến, số ký hiệu, trích yếu, đơn vị ban hành…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn">Tìm kiếm</button>
       </form>
       <ErrorBox error={list.error} />
@@ -94,49 +116,70 @@ export default function Documents() {
             <thead>
               <tr>
                 <th className="stt">STT</th>
-                <th>Số, ký hiệu · Ngày</th>
+                <th>Số đến</th>
                 <th>Trích yếu</th>
-                <th>Cơ quan ban hành</th>
-                <th>Hạn xử lý</th>
-                <th>Tiến độ</th>
-                <th>Trạng thái</th>
+                <th>Số ký hiệu</th>
+                <th>Đơn vị ban hành</th>
+                {!pending && <th>Hạn xử lý</th>}
+                {!pending && <th>Tiến độ</th>}
+                {pending && isLeader && <th />}
               </tr>
             </thead>
             <tbody>
               {list.data.items.map((d, i) => (
                 <tr key={d.id} className={d.docStatus === 'qua_han' ? 'row-overdue' : ''}>
                   <td className="stt">{i + 1}</td>
-                  <td data-label="Số, ký hiệu">
-                    <strong>{d.number || '—'}</strong>
-                    {d.issuedDate && <div className="muted small">{formatDate(d.issuedDate)}</div>}
-                    {d.arrivalNumber && <div className="muted small">Số đến {d.arrivalNumber}</div>}
+                  <td data-label="Số đến">
+                    <strong>{d.arrivalNumber || '—'}</strong>
+                    {d.receivedDate && <div className="muted small">{formatDate(d.receivedDate)}</div>}
                   </td>
                   <td className="col-title">
-                    <Link to={`/van-ban/${d.id}`} className="task-title">
+                    <Link to={`/van-ban/${d.id}`} state={{ from }} className="task-title">
                       {d.summary}
                     </Link>
+                    {pending && d.deadline && <div className="muted small">Hạn xử lý {formatDate(d.deadline)}</div>}
                   </td>
-                  <td data-label="Cơ quan ban hành">{d.issuer || '—'}</td>
-                  <td data-label="Hạn xử lý">{formatDate(d.deadline)}</td>
-                  <td data-label="Tiến độ">
-                    <Progress p={d.progress} />
+                  <td data-label="Số ký hiệu">
+                    {d.number || '—'}
+                    {d.issuedDate && <div className="muted small">{formatDate(d.issuedDate)}</div>}
                   </td>
-                  <td data-label="Trạng thái">
-                    <DocStatus doc={d} />
-                  </td>
+                  <td data-label="Đơn vị ban hành">{d.issuer || '—'}</td>
+                  {!pending && <td data-label="Hạn xử lý">{formatDate(d.deadline)}</td>}
+                  {!pending && (
+                    <td data-label="Tiến độ">
+                      {!status && <DocStatus doc={d} />}
+                      {d.progress.total > 0 && <Progress p={d.progress} />}
+                    </td>
+                  )}
+                  {pending && isLeader && (
+                    <td className="row-action">
+                      <Link to={`/van-ban/${d.id}?giao=1`} state={{ from }} className="btn btn-small">
+                        Giao việc
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      ) : search ? (
+        <Empty>
+          Không có văn bản khớp với “{search}”{status ? ' ở mục này' : ''}.{' '}
+          {status && (
+            <button type="button" className="link" onClick={() => update({ status: '' })}>
+              Tìm trong tất cả văn bản
+            </button>
+          )}
+        </Empty>
       ) : (
-        <Empty>{isLeader ? 'Chưa có văn bản. Bấm "+ Nhập văn bản và chia việc" để bắt đầu.' : 'Chưa có văn bản nào giao việc cho đồng chí.'}</Empty>
+        <Empty>{seesAll ? EMPTY_TEXT[status] : 'Chưa có văn bản nào giao việc cho đồng chí ở mục này.'}</Empty>
       )}
     </div>
   );
 }
 
-/** Trang nhập văn bản đến và chia việc cho nhiều người trong một lần. */
+/** Trang nhập văn bản đến và giao việc cho nhiều người trong một lần. */
 export function DocumentNew() {
   const navigate = useNavigate();
   const users = useAssignableUsers();
@@ -149,7 +192,7 @@ export function DocumentNew() {
   const submit = (e) => {
     e.preventDefault();
     const tasks = rowsToPayload(rows);
-    if (!tasks.length) return setError(new Error('Thêm ít nhất một dòng công việc để chia việc.'));
+    if (!tasks.length) return setError(new Error('Thêm ít nhất một dòng công việc để giao việc.'));
     run(async () => {
       const { document } = await api.post('/documents', { ...form, tasks });
       if (files.length) {
@@ -163,19 +206,19 @@ export function DocumentNew() {
 
   return (
     <form className="card" onSubmit={submit}>
-      <h1>Nhập văn bản đến và chia việc</h1>
-      <p className="muted">Nhập thông tin văn bản (ví dụ công văn của Thành uỷ), sau đó chia thành các công việc cụ thể cho từng người. Mỗi người sẽ nhận được thông báo.</p>
+      <h1>Nhập văn bản đến</h1>
+      <p className="muted">Nhập thông tin văn bản (ví dụ công văn của Thành uỷ), sau đó giao việc cụ thể cho từng người. Mỗi người sẽ nhận được thông báo.</p>
       <ErrorBox error={error || users.error} />
 
       <h2>1. Thông tin văn bản</h2>
       <div className="grid-3">
-        <Field label="Số, ký hiệu">
+        <Field label="Số ký hiệu">
           <input value={form.number} onChange={set('number')} placeholder="Ví dụ: 125-CV/TU" />
         </Field>
-        <Field label="Ngày ban hành">
+        <Field label="Ngày văn bản">
           <input type="date" value={form.issuedDate} onChange={set('issuedDate')} />
         </Field>
-        <Field label="Cơ quan ban hành">
+        <Field label="Đơn vị ban hành">
           <input list="issuers" value={form.issuer} onChange={set('issuer')} placeholder="Ví dụ: Thành uỷ" />
           <datalist id="issuers">
             {ISSUERS.map((x) => (
@@ -191,7 +234,7 @@ export function DocumentNew() {
         <textarea rows={3} value={form.direction} onChange={set('direction')} placeholder="Yêu cầu chung đối với các đồng chí được giao việc…" />
       </Field>
       <div className="grid-2">
-        <Field label="Hạn xử lý chung" hint="Các dòng công việc để trống hạn sẽ dùng hạn này.">
+        <Field label="Hạn xử lý" hint="Các dòng công việc để trống hạn sẽ dùng hạn này.">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} />
         </Field>
         <Field label="File văn bản (bản scan, PDF, Word…)" hint="Người được giao việc xem được các file này.">
@@ -199,7 +242,7 @@ export function DocumentNew() {
         </Field>
       </div>
 
-      <h2>2. Phân công thực hiện</h2>
+      <h2>2. Giao việc</h2>
       <TaskRows rows={rows} setRows={setRows} users={users.items} defaultDeadline={form.deadline} />
 
       <div className="row subsection">

@@ -866,6 +866,10 @@ fieldset.scope legend {
 }
 
 /* ───────────── Bảng dữ liệu ───────────── */
+.data-table td.row-action {
+  text-align: right;
+  white-space: nowrap;
+}
 .table-wrap {
   overflow-x: auto;
   border: 1px solid transparent;
@@ -1898,6 +1902,11 @@ a.stat:hover {
   .data-table.responsive td.col-title {
     grid-column: 1 / -1;
     padding-bottom: var(--sp-2);
+  }
+  .data-table.responsive td.row-action {
+    grid-column: 1 / -1;
+    text-align: left;
+    padding-top: var(--sp-2);
   }
   .data-table.responsive td.col-level {
     white-space: normal;

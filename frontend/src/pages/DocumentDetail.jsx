@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, fileUrl } from '../api/client.js';
 import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
@@ -33,7 +33,7 @@ function ReadContent({ doc, onChange }) {
       <p className="muted small">
         {scan
           ? 'File PDF là bản scan (ảnh chụp), không có chữ để đọc. Phần mềm vẫn đề xuất người và danh mục theo trích yếu, còn hạn xử lý đồng chí tự chọn.'
-          : 'Chưa đọc nội dung file PDF. Đọc nội dung để phần mềm tìm hạn xử lý và đề xuất chia việc chính xác hơn.'}
+          : 'Chưa đọc nội dung file PDF. Đọc nội dung để phần mềm tìm hạn xử lý và đề xuất giao việc chính xác hơn.'}
       </p>
       <ErrorBox error={error} />
       {!scan && (
@@ -102,15 +102,29 @@ function AddTasks({ doc, onDone }) {
     setRows([{ ...first, catalogItem: a, level: a.complexity ?? first.level, assignee: first.assignee || performer?.id || '' }, ...rest]);
   };
   const { busy, error, setError, run } = useAction();
+  // Bấm "Giao việc" ngay ở danh sách Chờ xử lý (?giao=1): mở sẵn bảng giao việc.
+  const [params] = useSearchParams();
+  const autoOpened = useRef(false);
+  const ready = params.get('giao') === '1' && !doc.progress.total && !users.loading;
+  useEffect(() => {
+    if (!ready || autoOpened.current) return;
+    autoOpened.current = true;
+    start();
+  }, [ready]);
+  const formRef = useRef(null);
+  useEffect(() => {
+    if (open && autoOpened.current) formRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   if (!open)
     return (
       <button className="btn btn-primary" onClick={start} disabled={users.loading || loadingSuggest}>
         <IconPlus size={16} />
-        {loadingSuggest ? 'Đang đề xuất…' : doc.progress.total ? 'Giao thêm việc' : 'Chia việc'}
+        {loadingSuggest ? 'Đang đề xuất…' : doc.progress.total ? 'Giao thêm việc' : 'Giao việc'}
       </button>
     );
   return (
     <form
+      ref={formRef}
       className="subsection"
       onSubmit={(e) => {
         e.preventDefault();
@@ -124,10 +138,10 @@ function AddTasks({ doc, onDone }) {
         });
       }}
     >
-      <h3>{doc.progress.total ? 'Giao thêm việc' : 'Chia việc'}</h3>
+      {doc.progress.total > 0 && <h3>Giao thêm việc</h3>}
       {!doc.progress.total && (
         <p className="muted small">
-          Phần mềm đã đề xuất sẵn theo cột XLC trên DNIS, danh mục sản phẩm và hạn ghi trong văn bản{doc.content ? '' : ' (chưa có nội dung PDF nên chưa tìm được hạn)'}. Đồng chí
+          Phần mềm đã đề xuất sẵn theo người xử lý chính (XLC) trên DNIS, danh mục sản phẩm và hạn ghi trong văn bản{doc.content ? '' : ' (chưa có nội dung PDF nên chưa tìm được hạn)'}. Đồng chí
           xem lại, sửa nếu cần rồi bấm Giao việc.
         </p>
       )}
@@ -169,7 +183,7 @@ function DocFiles({ doc, canManage, onChange }) {
     files.forEach((f) => fd.append('files', f));
     run(async () => {
       await api.post(`/documents/${doc.id}/files`, fd);
-      // Chưa có nội dung văn bản: đọc chữ trong PDF vừa đính kèm (ngay trên máy) để đề xuất chia việc, tìm hạn.
+      // Chưa có nội dung văn bản: đọc chữ trong PDF vừa đính kèm (ngay trên máy) để đề xuất giao việc, tìm hạn.
       if (!doc.content && canManage) {
         try {
           const texts = [];
@@ -225,6 +239,7 @@ function DocFiles({ doc, canManage, onChange }) {
 export default function DocumentDetail() {
   const { id } = useParams();
   const d = useApi(() => api.get(`/documents/${id}`), [id]);
+  const { state } = useLocation();
   useOnDataChange(d.reload);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
@@ -233,9 +248,9 @@ export default function DocumentDetail() {
   return (
     <div>
       <p>
-        <Link to="/van-ban" className="back-link">
+        <Link to={`/van-ban${state?.from ?? ''}`} className="back-link">
           <IconBack size={16} />
-          Danh sách văn bản
+          Văn bản đến
         </Link>
       </p>
       <div className="card">
@@ -245,15 +260,15 @@ export default function DocumentDetail() {
         </div>
         <dl className="meta">
           <div>
-            <dt>Số, ký hiệu</dt>
+            <dt>Số ký hiệu</dt>
             <dd>{doc.number || '—'}</dd>
           </div>
           <div>
-            <dt>Ngày ban hành</dt>
+            <dt>Ngày văn bản</dt>
             <dd>{formatDate(doc.issuedDate)}</dd>
           </div>
           <div>
-            <dt>Cơ quan ban hành</dt>
+            <dt>Đơn vị ban hành</dt>
             <dd>{doc.issuer || '—'}</dd>
           </div>
           {doc.arrivalNumber && (
@@ -266,12 +281,12 @@ export default function DocumentDetail() {
           )}
           {doc.handler && (
             <div>
-              <dt>XLC trên DNIS</dt>
+              <dt>Xử lý chính (XLC)</dt>
               <dd>{doc.handler}</dd>
             </div>
           )}
           <div>
-            <dt>Hạn xử lý chung</dt>
+            <dt>Hạn xử lý</dt>
             <dd>{formatDate(doc.deadline)}</dd>
           </div>
           <div>
@@ -301,10 +316,10 @@ export default function DocumentDetail() {
 
       <section className="card">
         <div className="row-between">
-          <h2>Tiến độ thực hiện</h2>
+          <h2>{doc.progress.total ? 'Tiến độ thực hiện' : 'Giao việc'}</h2>
           {permissions.canManage && <AddTasks doc={doc} onDone={d.reload} />}
         </div>
-        <Progress p={doc.progress} wide />
+        {doc.progress.total > 0 && <Progress p={doc.progress} wide />}
         {permissions.canManage && doc.dnisNote && <p className="alert alert-warn">Tiện ích DNIS chưa tự giao hết việc: {doc.dnisNote}.</p>}
         {permissions.canManage && doc.source === 'dnis' && tasks.length > 0 && (
           <p className="muted small">
@@ -349,7 +364,7 @@ export default function DocumentDetail() {
             </table>
           </div>
         ) : (
-          <p className="muted">Chưa chia việc.</p>
+          <p className="muted">Văn bản chờ xử lý, chưa giao việc cho ai.</p>
         )}
       </section>
     </div>

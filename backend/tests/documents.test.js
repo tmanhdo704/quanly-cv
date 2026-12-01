@@ -192,6 +192,37 @@ describe('Dán văn bản đến từ DNIS', () => {
   });
 });
 
+describe('Mục Chờ xử lý', () => {
+  it('đếm theo mục, sắp như DNIS (ngày đến mới nhất, số đến lớn hơn lên trước); giao việc xong thì rời mục Chờ xử lý', async () => {
+    const row = (arrivalNumber, receivedDate) => ({ summary: `Sắp xếp ${arrivalNumber}`, number: `${arrivalNumber}/SX`, arrivalNumber, issuedDate: receivedDate, receivedDate, issuer: 'UBND xã' });
+    // Nhập theo thứ tự lộn xộn; 99 < 100 phải so theo số, không theo chữ.
+    await tp.post('/api/documents/import').send({ rows: [row('99', '2026-11-25'), row('98', '2026-11-28'), row('100', '2026-11-25')] });
+    const list = (await tp.get('/api/documents?status=chua_giao&q=Sắp xếp')).body;
+    assert.deepEqual(list.items.map((d) => d.arrivalNumber), ['98', '100', '99']);
+    assert.deepEqual(list.counts, { chua_giao: 3, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0 });
+    assert.equal(list.items[0].docStatusLabel, 'Chờ xử lý');
+
+    // Số trên menu trùng số của mục Chờ xử lý, không phụ thuộc tìm kiếm.
+    const pending = async () => (await tp.get('/api/documents?status=chua_giao')).body.total;
+    const nav = async (who) => (await who.get('/api/sync')).body.counts['van-ban'];
+    assert.equal(await nav(tp), await pending());
+    assert.equal(await nav(an), undefined);
+
+    const before = await nav(tp);
+    const given = await tp.post(`/api/documents/${list.items[0].id}/tasks`).send({ tasks: [{ title: 'Xử lý', assignee: u.an.id, deadline: day(3) }] });
+    assert.equal(given.status, 201, JSON.stringify(given.body));
+    assert.equal(await nav(tp), before - 1);
+    assert.equal(await pending(), before - 1);
+    const after = (await tp.get('/api/documents?status=dang_xu_ly&q=Sắp xếp')).body;
+    assert.deepEqual([after.total, after.counts.chua_giao, after.counts.dang_xu_ly], [1, 2, 1]);
+
+    // Huỷ việc duy nhất thì văn bản trở lại Chờ xử lý.
+    await tp.post(`/api/tasks/${given.body.tasks[0].id}/cancel`).send({ reason: 'Giao nhầm', note: 'Giao nhầm' });
+    assert.equal(await nav(tp), before);
+    assert.equal(await pending(), before);
+  });
+});
+
 describe('Đề xuất chia việc (không dùng AI)', () => {
   it('tìm hạn trong văn bản, tách dòng báo cáo, đặt tên việc theo loại văn bản', async () => {
     const { findDeadlines, mainTitle } = await import('../src/services/suggest.js');
@@ -280,7 +311,7 @@ describe('Điền màn hình Chuyển xử lý trên DNIS', () => {
     assert.equal((await an.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7001' }, people })).status, 403);
     const res = await tp.post('/api/documents/dnis-fill').send({ doc: { dnisId: '7001' }, people });
     assert.equal(res.status, 400);
-    assert.match(res.body.error ?? res.body.message ?? JSON.stringify(res.body), /chưa chia việc/);
+    assert.match(res.body.error ?? res.body.message ?? JSON.stringify(res.body), /chưa giao việc/);
   });
 
   it('trả về người xử lý chính, phối hợp, nội dung, hạn và tự ghép tên đăng nhập DNIS', async () => {

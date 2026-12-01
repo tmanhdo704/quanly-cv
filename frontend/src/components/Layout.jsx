@@ -214,7 +214,7 @@ export default function Layout() {
             {isLeader &&
               views.slice(1).map((v) => <ViewItem key={v.key} view={v} counts={counts} isLeader={isLeader} />)}
             {isLeader && (
-              <Item to="/van-ban" icon={IconDocument}>
+              <Item to="/van-ban" icon={IconDocument} count={counts?.['van-ban']} tone="warn">
                 Văn bản đến
               </Item>
             )}

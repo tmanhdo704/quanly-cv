@@ -8,7 +8,7 @@ const docOption = (d) => `${d.number || '(không số)'} – ${d.summary.slice(0
 
 /**
  * Kéo thả nhiều file PDF tải từ DNIS: đọc chữ trong file, tìm số ký hiệu để gắn vào đúng văn bản,
- * lưu chữ đọc được làm "nội dung văn bản" (để đề xuất chia việc, tìm hạn).
+ * lưu chữ đọc được làm "nội dung văn bản" (để đề xuất giao việc, tìm hạn).
  */
 export default function PdfAttach({ refreshKey }) {
   const docs = useApi(() => api.get('/documents'), [refreshKey]);
@@ -58,7 +58,7 @@ export default function PdfAttach({ refreshKey }) {
       <h2>2. Gắn file PDF vào văn bản</h2>
       <p className="muted small">
         Tải file PDF của văn bản từ DNIS (biểu tượng ở cột Files), rồi kéo thả tất cả vào đây. Phần mềm đọc chữ trong file ngay trên máy này, tìm số ký hiệu để gắn
-        vào đúng văn bản. Nội dung đọc được dùng để đề xuất chia việc và tìm hạn xử lý.
+        vào đúng văn bản. Nội dung đọc được dùng để đề xuất giao việc và tìm hạn xử lý.
       </p>
       <label
         className={`drop-zone ${over ? 'over' : ''}`}
@@ -95,7 +95,7 @@ export default function PdfAttach({ refreshKey }) {
               <Link to={`/van-ban/${d.id}`}>{d.number || d.summary.slice(0, 30)}</Link>
             </span>
           ))}
-          . Mở văn bản để xem đề xuất chia việc.
+          . Mở văn bản để xem đề xuất giao việc.
         </div>
       )}
       {rows.length > 0 && (

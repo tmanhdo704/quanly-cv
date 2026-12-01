@@ -5,7 +5,7 @@ import { uploadFiles } from '../middleware/upload.js';
 import { Document, StoredFile } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { canViewDocument, documentProgress, withProgress } from '../services/documents.js';
+import { canViewDocument, documentProgress, documentStatus, sortByArrival, withProgress } from '../services/documents.js';
 import { suggestTasks } from '../services/suggest.js';
 import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
@@ -94,12 +94,20 @@ router.get('/', async (req, res) => {
     const re = { $regex: escapeRegex(q.q), $options: 'i' };
     filter.$or = [{ summary: re }, { number: re }, { issuer: re }, { arrivalNumber: re }];
   }
-  const docs = await Document.find(filter).select('-content').sort({ createdAt: -1 }).limit(300).populate('createdBy', 'name');
+  // Tính trạng thái trên mọi văn bản (chỉ lấy vài trường) rồi mới cắt 300 dòng, để văn bản cũ chưa giao không bị sót.
   const now = new Date();
-  const progress = await documentProgress(docs.map((d) => d._id), now);
-  let items = docs.map((d) => withProgress(d, progress, now));
-  if (q.status) items = items.filter((d) => d.docStatus === q.status);
-  res.json({ items, total: items.length });
+  const all = await Document.find(filter).select('deadline receivedDate arrivalNumber createdAt').lean();
+  const progress = await documentProgress(all.map((d) => d._id), now);
+  const counts = { chua_giao: 0, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0 };
+  const matched = all.filter((d) => {
+    const status = documentStatus(d, progress.get(String(d._id)), now);
+    counts[status] += 1;
+    return !q.status || status === q.status;
+  });
+  const ids = sortByArrival(matched).slice(0, 300).map((d) => d._id);
+  const full = new Map((await Document.find({ _id: { $in: ids } }).select('-content').populate('createdBy', 'name')).map((d) => [String(d._id), d]));
+  const items = ids.filter((id) => full.has(String(id))).map((id) => withProgress(full.get(String(id)), progress, now));
+  res.json({ items, total: matched.length, counts });
 });
 
 // ───────────────────────── Tạo văn bản + chia việc ─────────────────────────
@@ -231,7 +239,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
   const doc = await findForFill(unit, ref);
   if (!doc) {
     throw notFound(
-      `Văn bản ${ref.number || ''} chưa có trong Quản lý công việc. Hãy bấm nút "Gửi sang Quản lý" ở danh sách văn bản đến trên DNIS, nhập văn bản và chia việc trước.`.replace(/\s+/g, ' '),
+      `Văn bản ${ref.number || ''} chưa có trong Quản lý công việc. Hãy bấm nút "Gửi sang Quản lý" ở danh sách văn bản đến trên DNIS, nhập văn bản và giao việc trước.`.replace(/\s+/g, ' '),
     );
   }
   if (ref.dnisId && !doc.dnisId) {
@@ -241,7 +249,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
   const tasks = await Task.find({ document: doc._id, status: { $nin: ['huy', 'tu_choi'] }, assignee: { $ne: null } })
     .populate('assignee', 'name dnisUsername')
     .sort({ role: 1, createdAt: 1, _id: 1 }); // 'chu_tri' trước 'phoi_hop'; giao cùng lúc thì theo thứ tự dòng
-  if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa chia việc trong Quản lý công việc. Hãy chia việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
+  if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa giao việc trong Quản lý công việc. Hãy giao việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
 
   // Ghép tài khoản với cán bộ trên DNIS: theo tên đăng nhập DNIS đã lưu, nếu chưa có thì theo họ tên (chỉ khi trùng đúng một người).
   const byU = new Map(people.map((p) => [p.u, p]));

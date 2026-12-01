@@ -68,7 +68,7 @@ export default function DnisFill() {
       <p>
         <Link to="/van-ban" className="back-link">
           <IconBack size={16} />
-          Danh sách văn bản
+          Văn bản đến
         </Link>
       </p>
       <h1>Điền Chuyển xử lý trên DNIS</h1>
@@ -82,7 +82,7 @@ export default function DnisFill() {
       <ErrorBox error={error} />
       {error && (
         <p className="muted small">
-          Văn bản phải được nhập vào phần mềm (nút <Link to="/van-ban/nhap-dnis">Gửi sang Quản lý</Link>) và chia việc trước, rồi mới điền sang DNIS được.
+          Văn bản phải được nhập vào phần mềm (nút <Link to="/van-ban/nhap-dnis">Gửi sang Quản lý</Link>) và giao việc trước, rồi mới điền sang DNIS được.
         </p>
       )}
 
@@ -155,7 +155,7 @@ export function FillHelp() {
       </ol>
       <h2>Cách dùng</h2>
       <ol className="muted">
-        <li>Chia việc cho văn bản trong phần mềm như thường lệ.</li>
+        <li>Giao việc cho văn bản trong phần mềm như thường lệ.</li>
         <li>
           Trên DNIS, mở văn bản đó, bấm <strong>Chuyển xử lý</strong>.
         </li>
