@@ -416,6 +416,38 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.deepEqual(await need(), []); // hỏng mãi thì thôi, không thử vô hạn
   });
 
+  it('bước chuyển ở cấp trên (cho đơn vị, cho lãnh đạo phòng) không gây cảnh báo; người lạ chuyển thẳng cho chuyên viên thì báo', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const { Task } = await import('../src/models/Task.js');
+    const CAP_TREN = { name: 'Lãnh đạo Xã Thử', u: 'lanhdaoxa.dnis' };
+    const VT_XA = { name: 'Văn thư Xã Thử', u: 'vanthuxa.dnis' };
+    const docId = await newDoc('7201', '51/CV-THU');
+    const xa = table([
+      logRow({ actId: 51, by: VT_XA, to: [CAP_TREN], action: 'Chuyển xử lý', at: ago(9) }),
+      logRow({ actId: 52, by: CAP_TREN, to: [{ name: 'Phòng Thử' }, { name: 'Phòng Khác' }], action: 'Chuyển xử lý', at: ago(8) }),
+      logRow({ actId: 53, by: CAP_TREN, to: [], action: 'Chuyển xử lý', at: ago(7) }),
+      logRow({ actId: 54, by: VT_XA, to: [TP], action: 'Chuyển tiếp văn bản', at: ago(6) }),
+    ]);
+    const r1 = await sync().post('/docs/7201/log', { logs: [xa] });
+    assert.deepEqual(r1.body, { created: [], notes: [] });
+    assert.equal((await Document.findById(docId)).dnisNote, undefined);
+    // Lãnh đạo phòng chuyển tiếp thì vẫn giao bình thường, không kèm cảnh báo về cấp trên
+    const phong = table([logRow({ actId: 55, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(1) })]);
+    const r2 = await sync().post('/docs/7201/log', { logs: [phong, xa] });
+    assert.deepEqual(r2.body, { created: [{ name: 'An', role: 'chu_tri' }], notes: [] });
+    // Người chưa ghép được mà chuyển thẳng cho chuyên viên của phòng: không tự giao, nhưng phải báo
+    const doc2 = await newDoc('7202', '52/CV-THU');
+    const r3 = await sync().post('/docs/7202/log', { logs: [table([logRow({ actId: 56, by: CAP_TREN, to: [BINH], action: 'Chuyển xử lý', at: ago(1) })])] });
+    assert.deepEqual(r3.body.created, []);
+    assert.match(r3.body.notes.join(), /Lãnh đạo Xã Thử chuyển văn bản cho Bình trên DNIS/);
+    assert.match((await Document.findById(doc2)).dnisNote, /Lãnh đạo Xã Thử/);
+    assert.equal(await Task.countDocuments({ document: doc2 }), 0);
+    // Cảnh báo cũ (của bản trước) tự mất ở lần đọc sau
+    await Document.updateOne({ _id: docId }, { dnisNote: 'Võ Thử chuyển văn bản trên DNIS nhưng chưa ghép được' });
+    await sync().post('/docs/7201/log', { logs: [phong, xa] });
+    assert.equal((await Document.findById(docId)).dnisNote, undefined);
+  });
+
   it('thu hồi mã thì tiện ích không gửi được nữa', async () => {
     await tp.delete('/api/dnis-token');
     assert.equal((await sync().get('/me')).status, 401);

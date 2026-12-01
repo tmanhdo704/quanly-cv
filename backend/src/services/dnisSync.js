@@ -259,7 +259,10 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
   for (const e of events) {
     const actor = await mapUser(e.by);
     if (!actor) {
-      notes.push(`${e.by.name} chuyển văn bản trên DNIS nhưng chưa ghép được với tài khoản trong phần mềm`);
+      // Lịch sử có cả các bước ở cấp trên (UBND xã chuyển cho các phòng, cho lãnh đạo phòng): không phải việc của phòng nên bỏ qua.
+      // Chỉ báo khi người chưa ghép được chuyển thẳng cho chuyên viên của phòng (có thể là lãnh đạo phòng tên viết khác).
+      const staff = e.to.filter((p) => p.u).map(mapper).filter((u) => u && u.role !== 'lanh_dao');
+      if (staff.length) notes.push(`${e.by.name} chuyển văn bản cho ${staff.map((u) => u.name).join(', ')} trên DNIS nhưng chưa ghép được với tài khoản trong phần mềm nên chưa giao`);
       continue;
     }
     await withPerms(actor);
