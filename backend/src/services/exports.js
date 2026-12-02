@@ -237,7 +237,7 @@ export function personQuarterBook({ period, row, tasks, assessment, unit }) {
       t.majorReturns || '',
       n2(t.klCL),
       t.objectiveDelay != null ? 'x' : '',
-      [t.outcomeLabel, t.objectiveDelay ? `Khách quan: ${t.objectiveDelay}` : '', t.extended ? `Gia hạn từ ${formatDateVN(t.originalDeadline)}` : ''].filter(Boolean).join('; '),
+      [t.outcomeLabel, t.returns ? `Bị trả ${t.returns} lần${t.continuous ? ' (việc cập nhật liên tục, không trừ)' : ''}` : '', t.objectiveDelay ? `Khách quan: ${t.objectiveDelay}` : '', t.extended ? `Gia hạn từ ${formatDateVN(t.originalDeadline)}` : ''].filter(Boolean).join('; '),
     ];
     const sum = (k) => n2(counted.reduce((s, t) => s + (t[k] ?? 0), 0));
     const rows = [

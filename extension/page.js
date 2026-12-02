@@ -1,6 +1,7 @@
 // Chạy trong trang DNIS (world MAIN để gọi được hàm của DNIS). Đọc DNIS để gửi sang phần mềm; chỉ điền vào ô khi người dùng bấm "Điền".
 // KHÔNG BAO GIỜ bấm Chuyển, Lưu, Trình, Ký, Trả lại… trên DNIS.
-//  1. Đọc các dòng văn bản đến đang có trên màn hình (và các danh sách đã ghi nhớ, nạp lại trong khung ẩn) → gửi sang phần mềm.
+//  1. Đọc danh sách văn bản đến chờ xử lý và đã xử lý (địa chỉ lấy từ menu DNIS, nạp trong khung ẩn; không phụ thuộc trang đang mở) → gửi sang phần mềm.
+//     Văn bản đã xử lý trước lúc kết nối thì không nhập, không giao việc.
 //  2. PDF của văn bản mới: tải (giống nút tải file của DNIS), gửi sang phần mềm để đọc chữ rồi bỏ. Phần mềm không lưu file; file khác chỉ ghi tên.
 //  3. Đọc "Tổng hợp ý kiến xử lý" của các văn bản phần mềm đang theo dõi → phần mềm tự giao việc theo bước lãnh đạo chuyển.
 //  4. Cửa sổ Chuyển xử lý: hiện bảng gợi ý chia việc của phần mềm; lãnh đạo sửa, bấm Điền rồi tự bấm Chuyển.
@@ -176,6 +177,28 @@
     }
   }
 
+  // Địa chỉ danh sách lấy từ menu của DNIS: <a href='javascript:link("m3065","<cấu hình>","", " ",0,0,"&…&6yXl=VAN_BAN_DEN_CA_NHAN&TFbm5O..=CaNhan…")'>.
+  // Không bấm menu, chỉ ghép địa chỉ đúng như hàm link() của DNIS để nạp trong khung ẩn.
+  const LINK_RE = /^javascript:link\("([^"]*)","([^"]*)","([^"]*)","[^"]*",[^,]*,[^,]*,"([^"]*)"\)/;
+  // Có tài khoản ghi "Văn bản Cá nhân chờ xử lý" (…=CaNhan), có tài khoản ghi "Văn bản đến chờ xử lý" (không ghi loại). Không lấy "Văn bản Đơn vị".
+  const isPending = (p) => /&6yXl=VAN_BAN_DEN_CA_NHAN&/.test(p) && !/&TFbm5O\.\.=(?!CaNhan(&|$))/.test(p);
+  const isPersonal = (p) => /&TFbm5O\.\.=CaNhan(&|$)/.test(p);
+  const isDone = (p) => /&6yXl=VAN_BAN_DA_XU_LY&CE9X635XCcHXCW\.\.=1(&|$)/.test(p);
+  function menuLists() {
+    const out = {};
+    for (const f of frames(window)) {
+      let base = ['/qlvbdh_dnigov/main?IzL1Dx9w5BxmCEtw5A9c6Bnb=CEt1CzAwJyHx4yjbTq9vCBtuTt9fCcPbUo..&IyLlCc5f5w5fCES.=', '&CBAkTA9f5o..='];
+      const src = typeof f.link === 'function' ? /refreshUrl\s*=\s*"([^"]+)"\s*\+\s*config\s*\+\s*"([^"]+)"/.exec(String(f.link)) : null;
+      if (src) base = [src[1], src[2]];
+      for (const a of f.document.querySelectorAll('a[href^="javascript:link("]')) {
+        const m = LINK_RE.exec(a.getAttribute('href') || '');
+        const kind = m && (isPending(m[4]) ? 'pending' : isDone(m[4]) ? 'done' : '');
+        if (kind && (!out[kind] || (kind === 'pending' && isPersonal(m[4])))) out[kind] = new URL(base[0] + m[2] + base[1] + m[1] + m[4] + m[3], location.href).href;
+      }
+    }
+    return out;
+  }
+
   // Danh sách DNIS chia trang (đối tượng `page` của DNIS). Số trang của danh sách trong một cửa sổ.
   const pager = (w) => {
     try {
@@ -221,6 +244,7 @@
   }
   let missedPages = 0;
 
+  // Trả về các dòng; [] nếu danh sách rỗng; null nếu không tải được (hết phiên, mạng…).
   function loadHidden(url, who, stopAt) {
     return new Promise((resolve) => {
       const ifr = document.createElement('iframe');
@@ -228,6 +252,7 @@
       ifr.setAttribute('aria-hidden', 'true');
       ifr.src = url;
       let tries = 0;
+      let empty = 0;
       const cacheKey = `pageCache_${who}`; // DNIS nhớ trang đang xem ở đây và xoá khi nạp: giữ lại cho người dùng
       const cached = sessionStorage.getItem(cacheKey);
       const finish = (rows) => {
@@ -242,14 +267,21 @@
         try {
           rows = scanWindow(ifr.contentWindow);
           // Danh sách vừa tải là của tài khoản khác (hoặc không rõ): bỏ.
-          if (rows.length && userOf(ifr.contentWindow) !== who) return finish([]);
+          if (rows.length && userOf(ifr.contentWindow) !== who) return finish(null);
+          // DNIS đã vẽ xong vùng danh sách mà không có dòng nào: danh sách rỗng, không phải chờ hết giờ.
+          const drawn = frames(ifr.contentWindow).some((f) => {
+            const box = f.document.getElementById('div_data_list');
+            return box && box.innerHTML.trim() && userOf(f) === who;
+          });
+          empty = drawn && !rows.length ? empty + 1 : 0;
+          if (empty >= 4) return finish([]);
         } catch (e) {
-          return finish([]);
+          return finish(null);
         }
         if (rows.length) {
           clearInterval(poll);
           readPages(ifr.contentWindow, rows, who, stopAt).then(finish, () => finish(rows));
-        } else if (tries > 40) finish(rows); // tối đa ~60 giây
+        } else if (tries > 40) finish(null); // tối đa ~60 giây
       }, 1500);
       document.body.appendChild(ifr);
     });
@@ -362,7 +394,8 @@
     step = t;
     return send('progress', { step: t });
   };
-  async function cycle(force) {
+  // onlyId: đang cần một văn bản có sẵn trên màn hình (bấm "Đưa vào phần mềm") thì không nạp lại các danh sách.
+  async function cycle(force, onlyId) {
     if (running) {
       if (force) progress(step || 'Đang chạy lượt trước…'); // bấm lại khi đang chạy: chỉ báo đang làm gì
       return;
@@ -386,39 +419,90 @@
       await guard(who);
       progress('Đang đọc bảng văn bản trên DNIS…');
       rememberLists(who);
-      let rows = scanWindow(window);
-      const urls = JSON.parse(localStorage.getItem(urlKey(who)) || '{}');
+      const seen = new Set();
+      const scan = { needFiles: [], watch: [], probe: [] };
+      const byId = new Map();
+      const sendRows = async (list) => {
+        const rows = list.filter((r) => !seen.has(r.kind + r.dnisId) && seen.add(r.kind + r.dnisId));
+        status.rows += rows.length;
+        for (const r of rows) if (r.kind === 'done') byId.set(r.dnisId, r);
+        await guard(who);
+        for (let i = 0; i < rows.length; i += 50) {
+          progress(`Đang gửi văn bản ${Math.min(i + 50, rows.length)}/${rows.length}…`);
+          const r = await send('scan', { dnisUser: who, rows: rows.slice(i, i + 50) });
+          if (!r.ok) throw new Error(r.error);
+          status.created += r.created || 0;
+          scan.needFiles.push(...(r.needFiles || []));
+          scan.probe.push(...(r.probe || []));
+          scan.watch = [...new Set([...scan.watch, ...(r.watch || [])])];
+        }
+      };
+      const screen = scanWindow(window);
+      const quick = Boolean(onlyId) && screen.some((r) => r.dnisId === onlyId);
+      // Văn bản chờ xử lý được gửi trước, không phải đợi danh sách đã xử lý.
+      await sendRows(screen.filter((r) => r.kind === 'pending'));
+      const menu = menuLists();
+      const urls = { ...JSON.parse(localStorage.getItem(urlKey(who)) || '{}'), ...menu };
       const loaded = JSON.parse(localStorage.getItem(loadedKey(who)) || '{}');
-      for (const kind of ['pending', 'done']) {
-        // Danh sách đang mở mà có nhiều trang thì vẫn đọc trong khung ẩn để lấy đủ các trang.
-        const shown = rows.some((r) => r.kind === kind);
-        if (!urls[kind] || (shown && pagesOf(window) < 2)) continue;
-        if (!(force && shown) && Date.now() - (loaded[kind] || 0) < RELOAD_LIST) continue;
-        progress(kind === 'pending' ? 'Đang tải lại danh sách chờ xử lý (tối đa 1 phút)…' : 'Đang tải lại danh sách đã xử lý (tối đa 1 phút)…');
-        loaded[kind] = Date.now();
-        localStorage.setItem(loadedKey(who), JSON.stringify(loaded));
+      for (const kind of quick ? [] : ['pending', 'done']) {
+        // Danh sách đang mở có thể đã cũ hoặc mới là một trang: vẫn nạp bản mới trong khung ẩn.
+        const shown = screen.some((r) => r.kind === kind);
+        if (shown && kind === 'done') await sendRows(screen.filter((r) => r.kind === 'done'));
+        if (shown && !menu[kind] && pagesOf(window) < 2) continue;
+        if (!urls[kind]) {
+          if (kind === 'pending') status.errors.push('Chưa thấy menu "Văn bản Cá nhân chờ xử lý" trên DNIS nên chưa đọc được danh sách đó: mở mục này một lần');
+          continue;
+        }
+        if (!force && Date.now() - (loaded[kind] || 0) < RELOAD_LIST) continue;
+        progress(kind === 'pending' ? 'Đang tải danh sách chờ xử lý (tối đa 1 phút)…' : 'Đang tải danh sách đã xử lý (tối đa 1 phút)…');
         // Danh sách đã xử lý: dừng khi cả trang đều là văn bản đến quá 7 ngày (chỉ cần các lần chuyển gần đây).
         const old = (r) => {
           const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(r.receivedDate || '');
           return m && Date.now() - new Date(+m[3], m[2] - 1, +m[1]).getTime() > 7 * 86400000;
         };
-        rows = rows.concat(await loadHidden(urls[kind], who, kind === 'done' ? (list) => list.every(old) : null));
+        const got = await loadHidden(urls[kind], who, kind === 'done' ? (list) => list.every(old) : null);
+        if (!got) {
+          status.errors.push(`Không tải được danh sách ${kind === 'pending' ? 'chờ xử lý' : 'đã xử lý'} (DNIS chậm hoặc đã hết phiên đăng nhập)`);
+          continue;
+        }
+        loaded[kind] = Date.now();
+        localStorage.setItem(loadedKey(who), JSON.stringify(loaded));
+        await sendRows(got.filter((r) => r.kind === kind));
       }
-      const seen = new Set();
-      rows = rows.filter((r) => !seen.has(r.kind + r.dnisId) && seen.add(r.kind + r.dnisId));
-      status.rows = rows.length;
-      if (missedPages) status.errors.push(`${missedPages} trang của danh sách không tải được, lượt sau đọc lại`);
-      progress(`Đọc được ${rows.length} văn bản, đang gửi sang phần mềm…`);
-      await guard(who);
-      const scan = { needFiles: [], watch: [] };
-      for (let i = 0; i < Math.max(1, rows.length); i += 50) {
-        if (rows.length > 50) progress(`Đang gửi văn bản ${Math.min(i + 50, rows.length)}/${rows.length}…`);
-        const r = await send('scan', { dnisUser: who, rows: rows.slice(i, i + 50) });
+      // Không có dòng nào để gửi: vẫn hỏi phần mềm đang theo dõi những văn bản nào.
+      if (!seen.size) {
+        await guard(who);
+        const r = await send('scan', { dnisUser: who, rows: [] });
         if (!r.ok) throw new Error(r.error);
-        status.created += r.created || 0;
-        scan.needFiles.push(...(r.needFiles || []));
-        scan.watch = [...new Set([...scan.watch, ...(r.watch || [])])];
+        scan.watch = r.watch || [];
       }
+      if (missedPages) status.errors.push(`${missedPages} trang của danh sách không tải được, lượt sau đọc lại`);
+      // Văn bản đã xử lý mà phần mềm chưa có: đọc lịch sử, phần mềm chỉ nhập nếu được chuyển sau lúc kết nối. Mỗi văn bản hỏi lại sau 1 giờ.
+      const probedKey = `qlcv-probed:${who}`;
+      const probed = JSON.parse(localStorage.getItem(probedKey) || '{}');
+      for (const k of Object.keys(probed)) if (Date.now() - probed[k] > 3600000) delete probed[k];
+      let probeNo = 0;
+      for (const id of quick ? [] : [...new Set(scan.probe)].filter((x) => force || !probed[x])) {
+        progress(`Đang xem văn bản đã xử lý có phải mới chuyển không (${++probeNo})…`);
+        try {
+          const logs = await logsOf(id);
+          await guard(who);
+          const r = logs.length ? await send('probe', { dnisUser: who, row: byId.get(id), logs }) : { ok: true };
+          if (!r.ok) throw new Error(r.error);
+          probed[id] = Date.now();
+          if (r.created) {
+            status.created += r.created;
+            scan.needFiles.push(...(r.needFiles || []));
+            scan.watch = [...new Set([...scan.watch, id])];
+          }
+        } catch (e) {
+          status.errors.push(String(e.message || e));
+          break;
+        }
+        await sleep(300);
+      }
+      localStorage.setItem(probedKey, JSON.stringify(probed));
+      scan.needFiles = [...new Set(scan.needFiles)];
       let fileNo = 0;
       for (const id of scan.needFiles || []) {
         progress(`Đang đọc chữ trong file đính kèm (văn bản ${++fileNo}/${scan.needFiles.length})…`);
@@ -511,13 +595,14 @@
     table { width: 100%; border-collapse: collapse; margin: 8px 0; } th { text-align: left; font-size: 12px; color: #475467; padding: 2px 4px; } td { padding: 3px 4px; vertical-align: top; }
     input, select { font: inherit; width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #c7ccd1; border-radius: 6px; background: #fff; color: inherit; }
     button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; cursor: pointer; } button.g { background: #fff; color: #1d4ed8; } button.x { border: 0; background: none; color: #991b1b; padding: 4px 6px; } button:disabled { opacity: .55; }
+    .alarm { margin: 8px 0; padding: 8px 10px; border: 1px solid #f59e0b; border-left: 5px solid #b45309; border-radius: 6px; background: #fffbeb; color: #7c2d12; } .alarm button { padding: 3px 12px; background: #b45309; border-color: #b45309; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }`;
 
   function drawPanel(msg, kind) {
     const p = panel;
     const body = p.body;
     body.replaceChildren();
-    const head = el('div', { className: 'top' }, el('b', { className: 't', textContent: 'Gợi ý chia việc (Quản lý công việc)' }), el('button', { className: 'g', type: 'button', textContent: p.open ? 'Thu gọn' : 'Mở ra', onclick: () => ((p.open = !p.open), drawPanel()) }));
+    const head = el('div', { className: 'top' }, el('b', { className: 't', textContent: 'Gợi ý giao việc (Quản lý công việc)' }), el('button', { className: 'g', type: 'button', textContent: p.open ? 'Thu gọn' : 'Mở ra', onclick: () => ((p.open = !p.open), drawPanel()) }));
     body.append(head);
     if (!p.open) return;
     const say = (t, c) => body.append(el('div', { className: c || '', textContent: t }));
@@ -528,7 +613,7 @@
         el('div', { className: 'row' }, el('button', { type: 'button', textContent: 'Đưa vào phần mềm', onclick: async () => {
           p.state = 'loading';
           drawPanel();
-          await cycle(true);
+          await cycle(true, p.dnisId);
           if (panel === p) loadPlan();
         } }), el('span', { className: 'muted', textContent: 'hoặc chuyển như bình thường, không cần bảng này' })),
       );
@@ -540,6 +625,9 @@
       return undefined;
     }
     const { plan } = p;
+    p.warnEl = el('div');
+    body.append(p.warnEl);
+    drawWarn(p);
     if (plan.existing.length) say(`Đã giao trong phần mềm: ${plan.existing.map((t) => `${t.name} – ${t.title}`).join('; ')}. Những người này không bị giao lần nữa.`, 'warn');
     if (!plan.hasContent) say('Chưa đọc được chữ trong file nên hạn chỉ là tạm tính 7 ngày.', 'warn');
     const tb = el('tbody');
@@ -599,6 +687,48 @@
     if (panel === p) drawPanel();
   }
 
+  const ROLE_BOXES = ['rd_unit_emp', 'chk_unit_emp_xuly'];
+  const personName = (p, u) => (u === p.who ? 'chính đồng chí' : (p.people.find((x) => x.u === u) || { name: u }).name);
+  // Người đang được tích mà không nằm trong bảng. Chưa điền thì chỉ xét ô tích sẵn của chính lãnh đạo (người khác có thể do lãnh đạo tự tích).
+  const outside = (p, d) => [...new Set(ROLE_BOXES.flatMap((c) => ticked(d, c)))].filter((u) => (p.inTable ? !p.inTable.includes(u) : u === p.who));
+  /** Bỏ tích (chạy đúng xử lý của DNIS). Trả về { off: đã bỏ, left: DNIS không cho bỏ }. */
+  function untick(d, users) {
+    const off = new Set();
+    for (const c of ROLE_BOXES) {
+      for (const b of boxes(d, c)) {
+        const u = clean(b.value).toLowerCase();
+        if (!b.checked || !users.includes(u)) continue;
+        b.click();
+        off.add(u);
+        const tr = b.closest('tr');
+        if (tr) tr.style.background = '';
+      }
+    }
+    return { off: [...off], left: [...off].filter((u) => ROLE_BOXES.some((c) => ticked(d, c).includes(u))) };
+  }
+  function drawWarn(p) {
+    if (!p.warnEl) return;
+    const now = modalNow();
+    const list = now && now.id === p.dnisId ? outside(p, now.d) : [];
+    const sig = list.join();
+    if (p.warnEl.dataset.sig === sig) return;
+    p.warnEl.dataset.sig = sig;
+    p.warnEl.replaceChildren();
+    p.warnEl.className = list.length ? 'alarm' : '';
+    if (!list.length) return;
+    p.warnEl.append(
+      el('b', { textContent: `Đang tích người ngoài bảng: ${list.map((u) => personName(p, u)).join(', ')}. ` }),
+      el('span', { textContent: 'Chuyển đi mà còn ô này thì DNIS vẫn ghi người đó xử lý. ' }),
+      el('button', { type: 'button', textContent: 'Bỏ tích', onclick: () => {
+        const at = modalNow();
+        if (panel !== p || !at || at.id !== p.dnisId) return;
+        const r = untick(at.d, list);
+        drawWarn(p);
+        if (r.left.length) drawPanel(`DNIS không cho bỏ tích ${r.left.map((u) => personName(p, u)).join(', ')}, bỏ bằng tay.`, 'err');
+      } }),
+    );
+  }
+
   const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
   async function fillNow() {
     const p = panel;
@@ -637,8 +767,13 @@
       await sleep(400); // DNIS có thể tự bỏ tích người trước (chỉ cho một người xử lý chính)
       for (const u of xlc) if (!(find('rd_unit_emp', u) || {}).checked) problems.push(`DNIS không giữ ô Xử lý chính của ${nameOf(u)}`);
       for (const u of ph) if (!(find('chk_unit_emp_xuly', u) || {}).checked) problems.push(`DNIS không giữ ô Phối hợp của ${nameOf(u)}`);
-      const extra = uniq([...ticked(d, 'rd_unit_emp'), ...ticked(d, 'chk_unit_emp_xuly')]).filter((u) => !xlc.includes(u) && !ph.includes(u));
-      if (extra.length) problems.push(`đang tích thêm người ngoài bảng: ${extra.map((u) => (p.people.find((x) => x.u === u) || { name: u }).name).join(', ')}`);
+      // Văn thư trình lên thường tích sẵn chính lãnh đạo: chuyển đi mà còn ô này thì lãnh đạo vẫn bị ghi là người xử lý chính.
+      const self = untick(d, [p.who]);
+      if (self.left.length) problems.push('DNIS không cho bỏ ô tích của chính đồng chí, bỏ bằng tay');
+      else if (self.off.length) problems.push('đã bỏ ô tích sẵn của chính đồng chí');
+      p.inTable = [...xlc, ...ph];
+      const extra = outside(p, d);
+      if (extra.length) problems.push(`đang tích thêm người ngoài bảng: ${extra.map((u) => personName(p, u)).join(', ')}`);
       const put = (id, v) => {
         const x = d.getElementById(id);
         if (!x) return;
@@ -665,19 +800,81 @@
     return undefined;
   }
 
-  // Ghi lại ô đang tích (lịch sử DNIS không ghi ai xử lý chính). Chỉ là gợi ý vai trò, không giao việc.
+  // Hạn đang gõ trên DNIS (dd/mm/yyyy → yyyy-mm-dd). DNIS chỉ gửi hạn khi ô đang hiện.
+  const hanIn = (d, id) => {
+    const x = d.getElementById(id);
+    const m = x && x.getClientRects().length && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(clean(x.value));
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  };
+
+  // Gửi lần lượt: hai lần ghi sát nhau mà tới sai thứ tự thì bản cũ đè bản mới.
+  const sendRoles = (p, r) => (p.chain = (p.chain || Promise.resolve()).then(() => send('roles', { dnisUser: p.who, dnisId: p.dnisId, ...r })));
+
+  // Ghi lại ô đang tích và hạn (lịch sử DNIS không ghi ai xử lý chính, hạn bao nhiêu). Chỉ là gợi ý, không giao việc.
   async function noteRoles(p) {
     const d = p.f.document;
-    const xlc = ticked(d, 'rd_unit_emp');
-    const ph = ticked(d, 'chk_unit_emp_xuly');
-    const sig = `${xlc}|${ph}`;
+    const r = { xlc: ticked(d, 'rd_unit_emp'), ph: ticked(d, 'chk_unit_emp_xuly'), xem: ticked(d, 'chk_unit_emp_xem'), deadline: hanIn(d, 'txtHanXuLyBanHanh') };
+    const sig = JSON.stringify(r);
+    if (p.state === 'ready') drawWarn(p);
     if (sig === p.roleSig || p.state !== 'ready') return;
     p.roleSig = sig;
-    if (xlc.length || ph.length) await send('roles', { dnisUser: p.who, dnisId: p.dnisId, xlc, ph });
+    p.touched = p.touched || r.xlc.length + r.ph.length > 0;
+    if (r.xlc.length || r.ph.length || r.xem.length) await sendRoles(p, r);
+  }
+
+  // DNIS có cửa sổ Chuyển xử lý thứ hai ("Chuyển tiếp văn bản", bảng #dt_ds_chuyentiep). Ở đây chỉ ghi lại ô đang tích và hạn, không thêm gì vào màn hình.
+  let fwd = null; // { f, dnisId, who, sig, connected, next, touched }
+  function forwardNow() {
+    for (const f of frames(window)) {
+      const grid = f.document.getElementById('dt_ds_chuyentiep');
+      const id = clean(f.current_id);
+      // Chuyển hàng loạt: một lần chuyển nhiều văn bản, không biết ô tích là của văn bản nào nên không ghi.
+      if (grid && grid.getClientRects().length && /^\d+$/.test(id) && Number(f.state_chuyen_hangloat) !== 1 && Number(f.isChuyenhangLoat) !== 1) return { f, grid, id };
+    }
+    return null;
+  }
+  function forwardTicks({ f, grid }) {
+    const names = (sel) => [...new Set([...grid.querySelectorAll(sel)].filter((b) => b.checked).map((b) => clean(b.value).split('|')[0].toLowerCase()).filter((u) => NAME_RE.test(u) && !/^u\d+$/.test(u)))];
+    // Mẫu bảng cũ không có cột "Xem để biết": chk_chuyentiep là xử lý chính, chk_chuyentiep_ph là phối hợp.
+    const hasXem = [...grid.querySelectorAll('th')].some((h) => /xem để biết/i.test(clean(h.textContent)));
+    const main = 'input[name="rdo_chuyentiep"], input[name="rd_unit_emp"]';
+    const a = names('input[name="chk_chuyentiep"]');
+    const b = names('input[name="chk_chuyentiep_ph"]');
+    const xlc = [...new Set([...names(main), ...(hasXem ? [] : a)])];
+    const ph = (hasXem ? a : b).filter((u) => !xlc.includes(u));
+    const xem = (hasXem ? b : []).filter((u) => !xlc.includes(u) && !ph.includes(u));
+    return { xlc, ph, xem, deadline: hanIn(f.document, 'txtHanXuLyChuyenTiep') };
+  }
+  async function watchForward() {
+    const now = forwardNow();
+    if (fwd && (!now || now.id !== fwd.dnisId || now.f !== fwd.f)) {
+      const p = fwd;
+      fwd = null;
+      if (p.touched) afterClose(p);
+    }
+    if (!now) return;
+    if (!fwd) {
+      const who = userOf(window);
+      if (!who || userOf(now.f) !== who) return;
+      const p = (fwd = { f: now.f, dnisId: now.id, who, sig: '', next: 0 });
+      const hello = await send('hello', { dnisUser: who });
+      p.connected = hello.ok && hello.connected;
+      return;
+    }
+    const p = fwd;
+    if (!p.connected || Date.now() < p.next) return;
+    const r = forwardTicks(now);
+    const sig = JSON.stringify(r);
+    if (sig === p.sig || !(r.xlc.length || r.ph.length || r.xem.length)) return;
+    p.sig = sig;
+    p.touched = true;
+    const res = await sendRoles(p, r);
+    if (!res.ok && p.sig === sig) (p.sig = ''), (p.next = Date.now() + 15000); // văn bản chưa có trong phần mềm, mất mạng…: thử lại sau
   }
 
   // Cửa sổ vừa đóng: có thể vừa chuyển → đọc lịch sử văn bản đó ngay, không chờ lượt 5 phút.
   async function afterClose(p) {
+    await p.chain;
     for (const ms of [4000, 12000, 30000]) {
       await sleep(ms);
       try {
@@ -701,7 +898,7 @@
       const p = panel;
       panel = null;
       p.host.remove();
-      if (p.roleSig && p.roleSig !== '|') afterClose(p);
+      if (p.touched) afterClose(p);
     }
     if (!now) return;
     if (panel) {
@@ -724,9 +921,11 @@
     loadPlan();
   }
   setInterval(watchModal, 1200);
+  setInterval(watchForward, 1200);
   // Bấm nút trong cửa sổ (kể cả Chuyển): ghi ô đang tích trước khi DNIS xử lý. Không chặn, không bấm thay.
   document.addEventListener('click', (e) => {
     if (panel && e.target && e.target.closest && e.target.closest('#modalNewVanBan .modal-footer')) noteRoles(panel);
+    if (fwd) watchForward();
   }, true);
 
   window.addEventListener('message', (e) => {

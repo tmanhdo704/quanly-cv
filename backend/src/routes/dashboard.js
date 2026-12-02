@@ -19,7 +19,7 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority level difficulty selfReported deadline originalDeadline assignee createdBy assignedAt completedAt declineReason statusHistory catalog.section document';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt declineReason statusHistory catalog.section document';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
 const brief = (t, now) => {
   const s = serializeTask(t, now);

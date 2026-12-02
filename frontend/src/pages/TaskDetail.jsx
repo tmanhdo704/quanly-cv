@@ -15,7 +15,7 @@ import {
   todayInput,
 } from '../labels.js';
 import { DeclineModal, RequestModal } from '../components/TaskActions.jsx';
-import { PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
+import { ContinuousField, PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
 import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
@@ -84,6 +84,7 @@ export default function TaskDetail() {
               {task.originalDeadline && toDateInput(task.originalDeadline) !== toDateInput(task.deadline) && (
                 <span className="muted small"> (ban đầu {formatDate(task.originalDeadline)})</span>
               )}
+              {task.deadlineTentative && <TentativeDeadline task={task} canConfirm={p.canEdit} onDone={reload} />}
             </dd>
           </div>
           <div>
@@ -186,6 +187,8 @@ export default function TaskDetail() {
         )}
       </section>
 
+      <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} />
+
       <ExtensionsSection task={task} extensions={extensions} p={p} onChange={reload} />
 
       <section className="card">
@@ -232,7 +235,7 @@ function NextStep({ task, p, extensions }) {
     title = 'Kết quả bị trả lại để chỉnh sửa';
     body = (
       <>
-        Đọc ý kiến của {leader} ở mục <strong>Kết quả thực hiện</strong>, chỉnh sửa, rồi gửi lại ở mục <strong>Báo cáo lại kết quả</strong> bên dưới.
+        Đọc ý kiến của {leader} ở mục <strong>Kết quả thực hiện</strong> hoặc <strong>Các lần bị trả</strong>, chỉnh sửa, rồi gửi lại ở mục <strong>Báo cáo lại kết quả</strong> bên dưới.
       </>
     );
   } else if (p.canSubmit) {
@@ -425,9 +428,39 @@ function Actions({ task, p, onChange }) {
   );
 }
 
+/** Lãnh đạo chuyển trên DNIS không ghi hạn, văn bản cũng không ghi: phần mềm tạm đặt, chưa tính chậm. */
+function TentativeDeadline({ task, canConfirm, onDone }) {
+  const { busy, error, run } = useAction();
+  const open = !['hoan_thanh', 'huy'].includes(task.status);
+  return (
+    <div className="small">
+      <span className="warn">Hạn tạm</span> <span className="muted">(DNIS và văn bản không ghi hạn): chưa tính chậm.</span>
+      {canConfirm && open && (
+        <div>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api.patch(`/tasks/${task.id}`, { confirmDeadline: true });
+                onDone();
+              })
+            }
+          >
+            Xác nhận hạn này
+          </button>{' '}
+          <span className="muted">hoặc đặt hạn khác ở Sửa thông tin.</span>
+        </div>
+      )}
+      <ErrorBox error={error} />
+    </div>
+  );
+}
+
 function EditModal({ task, onClose, onSaved }) {
   const early = ['tao', 'giao', 'tu_choi'].includes(task.status);
-  const canEditDeadline = early || task.selfReported;
+  const canEditDeadline = early || task.selfReported || task.deadlineTentative;
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({
     title: task.title,
@@ -438,6 +471,7 @@ function EditModal({ task, onClose, onSaved }) {
     quantity: task.quantity ?? 1,
     share: task.share ?? 100,
     unplanned: Boolean(task.unplanned),
+    continuous: Boolean(task.continuous),
   });
   const [score, setScore] = useState({ level: levelOf(task), points: task.points ?? task.catalog?.points ?? '' });
   const { busy, error, run } = useAction();
@@ -445,7 +479,7 @@ function EditModal({ task, onClose, onSaved }) {
 
   const submit = (e) => {
     e.preventDefault();
-    const body = { title: form.title, description: form.description, priority: form.priority, unplanned: form.unplanned };
+    const body = { title: form.title, description: form.description, priority: form.priority, unplanned: form.unplanned, continuous: form.continuous };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
     if (Number(form.quantity) !== (task.quantity ?? 1)) body.quantity = Number(form.quantity);
     if (Number(form.share) !== (task.share ?? 100)) body.share = Number(form.share);
@@ -474,6 +508,7 @@ function EditModal({ task, onClose, onSaved }) {
         </Field>
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
         <UnplannedField checked={form.unplanned} onChange={(v) => setForm({ ...form, unplanned: v })} />
+        <ContinuousField checked={form.continuous} onChange={(v) => setForm({ ...form, continuous: v })} />
         <div className="grid-2">
           <Field label="Ưu tiên">
             <select value={form.priority} onChange={set('priority')}>
@@ -506,8 +541,11 @@ function EditModal({ task, onClose, onSaved }) {
                 </select>
               </Field>
             </>
-          ) : task.selfReported ? (
-            <Field label="Hạn xử lý" hint="Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).">
+          ) : task.selfReported || task.deadlineTentative ? (
+            <Field
+              label="Hạn xử lý"
+              hint={task.deadlineTentative ? 'Hạn tạm do phần mềm đặt: lãnh đạo được đặt lại (có lưu lịch sử).' : 'Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).'}
+            >
               <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
             </Field>
           ) : (
@@ -534,7 +572,7 @@ function KpiMeta({ task }) {
   const points = vc ? null : (task.points ?? task.catalog?.points);
   const qty = task.quantity ?? 1;
   const share = task.share ?? 100;
-  const late = task.status === 'hoan_thanh' && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
+  const late = task.status === 'hoan_thanh' && !task.deadlineTentative && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   return (
     <>
       {!vc && (
@@ -549,6 +587,7 @@ function KpiMeta({ task }) {
             '—'
           )}
           {task.unplanned && <div className="muted small">Nhiệm vụ đột xuất, phát sinh (không cộng vào khối lượng giao)</div>}
+          {task.continuous && <div className="muted small">Việc cập nhật liên tục (bị trả không trừ điểm)</div>}
         </dd>
       </div>
       )}
@@ -560,11 +599,11 @@ function KpiMeta({ task }) {
           {task.status === 'hoan_thanh' && task.quantityDone != null && <div className="muted small">Hoàn thành: {num(task.quantityDone)}</div>}
         </dd>
       </div>
-      {(task.majorReturns > 0 || late) && (
+      {((task.majorReturns > 0 && !task.continuous) || late) && (
         <div>
           <dt>Trừ điểm</dt>
           <dd>
-            {task.majorReturns > 0 && <div>Trả lại do sai sót lớn {task.majorReturns} lần: chất lượng còn {Math.max(0, 100 - 25 * task.majorReturns)}%</div>}
+            {task.majorReturns > 0 && !task.continuous && <div>Trả lại do sai sót lớn {task.majorReturns} lần: chất lượng còn {Math.max(0, 100 - 25 * task.majorReturns)}%</div>}
             {late &&
               (task.objectiveDelay ? (
                 <div>
@@ -583,12 +622,13 @@ function KpiMeta({ task }) {
 /** Lãnh đạo sửa thông tin chấm điểm: nhóm, điểm, số lượng, tỷ lệ tham gia; cả khi việc đã hoàn thành (kỳ chưa chốt). */
 function ClassifyModal({ task, onClose, onSaved }) {
   const done = task.status === 'hoan_thanh';
-  const late = done && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
+  const late = done && !task.deadlineTentative && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   const [form, setForm] = useState({
     quantity: task.quantity ?? 1,
     quantityDone: task.quantityDone ?? task.quantity ?? 1,
     share: task.share ?? 100,
     unplanned: Boolean(task.unplanned),
+    continuous: Boolean(task.continuous),
     objective: Boolean(task.objectiveDelay),
     objectiveNote: task.objectiveDelay?.note ?? '',
   });
@@ -601,6 +641,7 @@ function ClassifyModal({ task, onClose, onSaved }) {
       quantity: Number(form.quantity),
       share: Number(form.share),
       unplanned: form.unplanned,
+      continuous: form.continuous,
       ...(done ? { quantityDone: Number(form.quantityDone) } : {}),
     };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
@@ -631,6 +672,7 @@ function ClassifyModal({ task, onClose, onSaved }) {
           )}
         </div>
         <UnplannedField checked={form.unplanned} onChange={(v) => setValue('unplanned', v)} />
+        <ContinuousField checked={form.continuous} onChange={(v) => setValue('continuous', v)} />
         {late && (
           <fieldset className="fieldset">
             <legend>Chậm hạn</legend>
@@ -753,6 +795,156 @@ function CancelModal({ task, onClose, onSaved }) {
   );
 }
 
+const RETURN_SOURCES = { van_thu: 'Văn thư trả', trinh_ky: 'Trình ký bị trả', lanh_dao: 'Lãnh đạo trả', khac: 'Khác' };
+
+/** Mọi lần công việc bị trả: trả trong phần mềm và trả trên DNIS (lãnh đạo ghi lại). */
+function ReturnsSection({ task, submissions, p, onChange }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useAction();
+  const rows = [
+    ...submissions
+      .filter((s) => s.review?.result === 'tra_lai')
+      .map((s) => ({ key: s.id, at: s.review.at, where: 'Trả trong phần mềm', by: s.review.by?.name, note: s.review.comment, major: s.review.majorError })),
+    ...(task.dnisReturns ?? []).map((r) => ({ key: r.id ?? r._id, at: r.at, where: `DNIS: ${RETURN_SOURCES[r.source]}`, by: r.recordedBy?.name, note: r.note, major: r.major, dnis: true })),
+  ].sort((a, b) => new Date(a.at) - new Date(b.at));
+  const canRecord = p.canReturn;
+  if (!rows.length && !canRecord) return null;
+  const remove = (r) =>
+    window.confirm('Xoá lần bị trả này (ghi nhầm)?') &&
+    run(async () => {
+      await api.del(`/tasks/${task.id}/returns/${r.key}`);
+      onChange();
+    });
+  return (
+    <section className="card">
+      <div className="row-between">
+        <h2>Các lần bị trả{rows.length ? ` (${rows.length})` : ''}</h2>
+        {canRecord && (
+          <button type="button" className="btn btn-small" onClick={() => setOpen(true)}>
+            Ghi lần bị trả trên DNIS
+          </button>
+        )}
+      </div>
+      <ErrorBox error={error} />
+      {rows.length ? (
+        <div className="table-wrap">
+          <table className="data-table responsive">
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Nơi trả</th>
+                <th>Nội dung</th>
+                <th>Điểm</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <td data-label="Ngày">{formatDate(r.at)}</td>
+                  <td data-label="Nơi trả">
+                    {r.where}
+                    {r.by && <div className="muted small">{r.dnis ? `${r.by} ghi` : r.by}</div>}
+                  </td>
+                  <td className="col-title">{r.note}</td>
+                  <td data-label="Điểm">{task.continuous ? 'Không trừ (cập nhật liên tục)' : r.major ? 'Trừ 25% chất lượng' : 'Không trừ'}</td>
+                  <td>
+                    {r.dnis && canRecord && (
+                      <button type="button" className="btn btn-small btn-danger-outline" disabled={busy} onClick={() => remove(r)}>
+                        Xoá
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="muted small">Chưa bị trả lần nào.</p>
+      )}
+      {open && <ReturnModal task={task} onClose={() => setOpen(false)} onDone={onChange} />}
+    </section>
+  );
+}
+
+function ReturnModal({ task, onClose, onDone }) {
+  const [form, setForm] = useState({ at: toDateInput(new Date()), source: 'van_thu', note: '' });
+  const [major, setMajor] = useState(null);
+  const canRedo = ['nop', 'hoan_thanh'].includes(task.status);
+  const [redo, setRedo] = useState(canRedo);
+  const { busy, error, run } = useAction();
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const submit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      await api.post(`/tasks/${task.id}/returns`, { ...form, major: task.continuous ? false : major, redo: canRedo && redo });
+      onDone();
+      onClose();
+    });
+  };
+  return (
+    <Modal title="Ghi lần bị trả trên DNIS" onClose={onClose}>
+      <form onSubmit={submit}>
+        <ErrorBox error={error} />
+        <p className="muted small">Mọi lần bị trả đều được đếm vào kết quả theo dõi. Chỉ sai sót lớn về nội dung mới trừ điểm.</p>
+        <div className="grid-2">
+          <Field label="Ngày bị trả *">
+            <input type="date" value={form.at} max={toDateInput(new Date())} onChange={set('at')} required />
+          </Field>
+          <Field label="Nơi trả *">
+            <select value={form.source} onChange={set('source')}>
+              {Object.entries(RETURN_SOURCES).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Nội dung phải chỉnh sửa *">
+          <textarea rows={3} value={form.note} onChange={set('note')} required minLength={3} maxLength={2000} />
+        </Field>
+        {task.continuous ? (
+          <p className="muted small">Việc cập nhật liên tục: ghi nhận, không trừ điểm.</p>
+        ) : (
+          <fieldset className="fieldset">
+            <legend>Loại *</legend>
+            <label className="check">
+              <input type="radio" name="return-major" checked={major === true} onChange={() => setMajor(true)} /> Sai sót lớn về nội dung (sai căn cứ, thẩm quyền, số liệu; thiếu nội
+              dung bắt buộc; phải đính chính, thu hồi): trừ 25% điểm chất lượng
+            </label>
+            <label className="check">
+              <input type="radio" name="return-major" checked={major === false} onChange={() => setMajor(false)} /> Câu chữ, thể thức, theo chỉ đạo mới hoặc góp ý của cơ quan khác:
+              không trừ điểm
+            </label>
+          </fieldset>
+        )}
+        {canRedo && (
+          <fieldset className="fieldset">
+            <legend>Văn bản hiện ở đâu</legend>
+            <label className="check">
+              <input type="radio" name="return-redo" checked={redo} onChange={() => setRedo(true)} /> Đã về lại chuyên viên để làm tiếp: việc trở về <strong>Trả lại</strong>, chuyên viên
+              sửa rồi báo cáo lại
+            </label>
+            <label className="check">
+              <input type="radio" name="return-redo" checked={!redo} onChange={() => setRedo(false)} /> Đã sửa xong trên DNIS: chỉ ghi nhận, giữ nguyên trạng thái
+            </label>
+          </fieldset>
+        )}
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy || (major == null && !task.continuous) || form.note.trim().length < 3}>
+            {busy ? 'Đang ghi…' : 'Ghi nhận'}
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function SubmitForm({ task, onDone }) {
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
@@ -802,7 +994,7 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
       if (result === 'dat') {
         body.quantityDone = Number(quantityDone);
         if (scoring?.late && objective.on) body.objectiveDelay = objective.note.trim();
-      } else body.majorError = majorError;
+      } else if (!task.continuous) body.majorError = majorError;
       await api.post(`/submissions/${s.id}/review`, body);
       onDone();
     });
@@ -869,14 +1061,20 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
           </fieldset>
           <fieldset className="fieldset">
             <legend>Khi trả lại để chỉnh sửa</legend>
-            <label className="check">
-              <input type="radio" name={`major-${s.id}`} checked={majorError === true} onChange={() => setMajorError(true)} /> Sai sót lớn về nội dung (sai căn cứ, thẩm quyền,
-              số liệu; thiếu nội dung bắt buộc…): trừ 25% điểm chất lượng
-            </label>
-            <label className="check">
-              <input type="radio" name={`major-${s.id}`} checked={majorError === false} onChange={() => setMajorError(false)} /> Chỉnh sửa nhỏ (câu chữ, thể thức, theo chỉ đạo mới):
-              không trừ điểm
-            </label>
+            {task.continuous ? (
+              <p className="muted small">Việc cập nhật liên tục: lần trả lại được ghi nhận, không trừ điểm.</p>
+            ) : (
+              <>
+                <label className="check">
+                  <input type="radio" name={`major-${s.id}`} checked={majorError === true} onChange={() => setMajorError(true)} /> Sai sót lớn về nội dung (sai căn cứ, thẩm quyền,
+                  số liệu; thiếu nội dung bắt buộc…): trừ 25% điểm chất lượng
+                </label>
+                <label className="check">
+                  <input type="radio" name={`major-${s.id}`} checked={majorError === false} onChange={() => setMajorError(false)} /> Chỉnh sửa nhỏ (câu chữ, thể thức, theo chỉ đạo
+                  mới): không trừ điểm
+                </label>
+              </>
+            )}
           </fieldset>
           <div className="row">
             <button className="btn btn-primary" disabled={busy || (scoring?.late && objective.on && objective.note.trim().length < 5)} onClick={() => review('dat')}>
@@ -885,8 +1083,8 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
             </button>
             <button
               className="btn btn-danger-outline"
-              disabled={busy || !comment.trim() || majorError == null}
-              title={majorError == null ? 'Chọn loại trả lại (sai sót lớn hay chỉnh sửa nhỏ)' : ''}
+              disabled={busy || !comment.trim() || (majorError == null && !task.continuous)}
+              title={majorError == null && !task.continuous ? 'Chọn loại trả lại (sai sót lớn hay chỉnh sửa nhỏ)' : ''}
               onClick={() => review('tra_lai')}
             >
               Trả lại để chỉnh sửa

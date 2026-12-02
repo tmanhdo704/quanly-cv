@@ -22,11 +22,11 @@ const SKEW_MS = 15 * 60000; // đồng hồ DNIS và phần mềm có thể lệ
 const EXTRA_REF = /\|[^|]+\|\d+$/;
 const PH_SHARE = 20; // tỷ lệ tham gia mặc định của mỗi người phối hợp (lãnh đạo sửa được trong phần mềm)
 
-/** Ngày bắt đầu đồng bộ: 0h ngày tạo mã kết nối (giờ VN). Bước chuyển trước ngày này không tạo việc. */
+const START_SKEW_MS = 2 * 60000;
+/** Mốc bắt đầu: đúng lúc kết nối lần đầu (trừ 2 phút lệch giờ với DNIS). Văn bản đã chuyển trước lúc này là việc cũ, không tự giao. */
 export function syncStart(user) {
-  const created = user.dnisSync?.createdAt ?? new Date();
-  const vn = new Date(created.getTime() + 7 * 3600000);
-  return new Date(`${vn.toISOString().slice(0, 10)}T00:00:00+07:00`);
+  const at = user.dnisSync?.boundAt ?? user.dnisSync?.createdAt ?? new Date();
+  return new Date(at.getTime() - START_SKEW_MS);
 }
 
 const toIsoDay = (s) => {
@@ -37,13 +37,15 @@ const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, m
 
 /**
  * Các dòng văn bản đến đọc từ danh sách DNIS. kind: 'pending' (chờ xử lý/văn bản mới) hoặc 'done' (đã xử lý, có cột XLC).
- * Văn bản mới chỉ được tạo nếu là văn bản chờ xử lý hoặc đến từ ngày bắt đầu đồng bộ; văn bản đã có thì cập nhật mã DNIS, XLC.
+ * Văn bản chờ xử lý thì tạo mới. Văn bản đã xử lý mà phần mềm chưa có thì KHÔNG tạo (thường là việc cũ trước khi kết nối): trả về `probe`
+ * để tiện ích đọc lịch sử; chỉ khi lãnh đạo chuyển sau lúc kết nối mới nhập (probeRow). Văn bản đã có thì cập nhật mã DNIS, XLC.
  */
-export async function upsertRows(user, unit, rows, now = new Date()) {
+export async function upsertRows(user, unit, rows, now = new Date(), { confirmed = false } = {}) {
   const start = syncStart(user);
   let created = 0;
   let updated = 0;
   const needFiles = [];
+  const probe = [];
   for (const r of rows) {
     const row = {
       dnisId: r.dnisId,
@@ -60,8 +62,10 @@ export async function upsertRows(user, unit, rows, now = new Date()) {
     const deadline = dl ? parseDeadline(new Date(dl.getTime() + 7 * 3600000).toISOString().slice(0, 10)) : undefined;
     let doc = await findExisting(unit, row);
     if (!doc) {
-      const fresh = r.kind === 'pending' || (row.receivedDate && row.receivedDate >= new Date(start.getTime() - 3 * DAY_MS));
-      if (!fresh) continue;
+      if (r.kind !== 'pending' && !confirmed) {
+        if (row.receivedDate && row.receivedDate >= new Date(start.getTime() - 4 * DAY_MS) && probe.length < 30) probe.push(row.dnisId);
+        continue;
+      }
       doc = await Document.create({ ...row, handler: xlc, deadline, source: 'dnis', dnisFrom: user.dnisSync?.dnisUser, createdBy: user._id, unit });
       created += 1;
       if (r.hasFiles) needFiles.push(row.dnisId);
@@ -78,7 +82,14 @@ export async function upsertRows(user, unit, rows, now = new Date()) {
     }
     if (r.hasFiles && ((!full.files.length && !full.dnisFiles.length) || (full.dnisFileTries > 0 && full.dnisFileTries < MAX_FILE_TRIES)) && full.source === 'dnis' && full.createdAt >= new Date(now.getTime() - 30 * DAY_MS)) needFiles.push(full.dnisId);
   }
-  return { created, updated, needFiles: [...new Set(needFiles)] };
+  return { created, updated, needFiles: [...new Set(needFiles)], probe: [...new Set(probe)] };
+}
+
+/** Văn bản đã xử lý mà phần mềm chưa có: chỉ nhập khi lịch sử cho thấy chính lãnh đạo này chuyển sau lúc kết nối. */
+export async function probeRow(user, unit, row, logs, now = new Date()) {
+  const start = syncStart(user);
+  const mine = logs.flatMap((h) => parseLog(h)).some((e) => isForwardAction(e.action) && e.at && e.at >= start && e.by?.u === user.dnisSync?.dnisUser && e.to.some((p) => p.u));
+  return mine ? upsertRows(user, unit, [{ ...row, kind: 'done' }], now, { confirmed: true }) : { created: 0, updated: 0, needFiles: [], probe: [] };
 }
 
 /** Văn bản cần tiện ích đọc lại lịch sử xử lý: văn bản DNIS trong 45 ngày, cái lâu chưa đọc trước. */
@@ -194,8 +205,8 @@ export async function saveDraft(user, doc, rows, dnisPeople, now = new Date()) {
 }
 
 /** Ô đang tích trên DNIS lúc lãnh đạo chuyển. Chỉ là gợi ý vai trò; việc chỉ được giao khi lịch sử DNIS xác nhận đã chuyển. */
-export async function saveRoles(user, doc, { xlc, ph }, now = new Date()) {
-  await Document.updateOne({ _id: doc._id }, { $set: { dnisRoles: { xlc, ph, by: user._id, at: now } }, $unset: { dnisCheckedAt: 1 } }, { timestamps: false });
+export async function saveRoles(user, doc, { xlc, ph, xem = [], deadline }, now = new Date()) {
+  await Document.updateOne({ _id: doc._id }, { $set: { dnisRoles: { xlc, ph, xem, deadline: deadline || undefined, by: user._id, at: now } }, $unset: { dnisCheckedAt: 1 } }, { timestamps: false });
 }
 
 /**
@@ -234,13 +245,17 @@ async function makeRoom(main, want, count) {
   return each;
 }
 
+/** Ô đã tích, hạn đã gõ chỉ dùng cho lần chuyển của chính người đó, sau khi ghi (cho lệch giờ một chút). */
+const fitsRoles = (x, actor, ev) => sameId(x.by, actor._id) && ev.at >= new Date(new Date(x.at).getTime() - SKEW_MS);
+
 /**
  * Lịch sử xử lý của một văn bản đến (các bảng log HTML) → tự giao việc.
  * Trả về { created: [{ name, role }], notes: [] }.
  */
 export async function applyLog(syncUser, doc, logs, now = new Date()) {
   const start = syncStart(syncUser);
-  const events = logs.flatMap((h) => parseLog(h)).filter((e) => isForwardAction(e.action) && e.at && e.at >= start && e.by?.u);
+  const forwards = logs.flatMap((h) => parseLog(h)).filter((e) => isForwardAction(e.action) && e.at && e.by?.u);
+  const events = forwards.filter((e) => e.at >= start);
   const people = await unitPeople(doc.unit);
   const mapper = userMapper(people);
   // Ghép theo họ tên lần đầu thì ghi nhớ tên đăng nhập DNIS.
@@ -256,6 +271,12 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
   const notes = [];
   const created = [];
 
+  // Chính lãnh đạo này đã chuyển trước lúc kết nối (hoặc trong lúc mất kết nối) mà phần mềm chưa có việc: không tự giao, chỉ nhắc.
+  const before = forwards.filter((e) => e.at < start && e.by.u === syncUser.dnisSync?.dnisUser && e.to.some((p) => p.u && mapper(p)));
+  if (before.length && !events.length && !(await Task.exists({ document: doc._id }))) {
+    notes.push(`đã chuyển trên DNIS ngày ${formatDateVN(before.at(-1).at)}, trước lúc kết nối tiện ích nên không tự giao; cần theo dõi thì bấm Giao việc`);
+  }
+
   for (const e of events) {
     const actor = await mapUser(e.by);
     if (!actor) {
@@ -266,8 +287,10 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
       continue;
     }
     await withPerms(actor);
+    const seen = doc.dnisRoles && fitsRoles(doc.dnisRoles, actor, e) ? doc.dnisRoles : null;
+    const onlyWatch = new Set((seen?.xem ?? []).filter((x) => !seen.xlc.includes(x) && !seen.ph.includes(x)));
     const recips = [];
-    for (const p of e.to.filter((x) => x.u)) {
+    for (const p of e.to.filter((x) => x.u && !onlyWatch.has(x.u))) {
       const u = await mapUser(p);
       if (u && canAssignTo(actor, u)) recips.push({ p, u });
       else if (!u) notes.push(`Chưa ghép được ${p.name} (DNIS) với tài khoản trong phần mềm`);
@@ -277,7 +300,8 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     const fitsEvent = (x) => (ev) => ev.at >= new Date(new Date(x.at).getTime() - SKEW_MS);
     const fits = (x) => x && sameId(x.by, actor._id) && fitsEvent(x)(e);
     const draft = fits(doc.dnisDraft) ? doc.dnisDraft : null;
-    const roles = fits(doc.dnisRoles) ? doc.dnisRoles : null;
+    const roles = seen;
+    const lead = draft?.rows.find((x) => x.role === 'chu_tri');
     const draftOf = (r) => (draft ? draft.rows.filter((x) => sameId(x.user, r.u._id)) : []);
     // Người có trong bảng nhưng không được chuyển ở bước nào thì không giao, báo lãnh đạo (tới khi người đó có việc của văn bản).
     if (draft) {
@@ -307,10 +331,13 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     }
     const suggested = (await suggestTasks(actor, doc, doc.unit, e.at)).rows;
     const plan = suggested.find((x) => x.kind !== 'bao_cao');
+    // Hạn lãnh đạo gõ lúc chuyển → hạn ghi trong văn bản, hạn DNIS → tạm 7 ngày ("hạn tạm": chưa ai đặt, không tính chậm tới khi lãnh đạo xác nhận).
+    const typed = parseDeadline(roles?.deadline);
+    const tentative = !typed && (!plan || Boolean(plan.tentative));
     const report = draft ? null : suggested.find((x) => x.kind === 'bao_cao');
     const future = (d) => (d && d > now ? d : new Date(now.getTime() + DAY_MS));
     const rowOf = (x) => ({ title: x.title, deadline: future(new Date(x.deadline)), level: x.level, catalogItem: x.catalogItem ?? undefined });
-    const planRow = { title: plan?.title || mainTitle(doc), deadline: future(parseDeadline(plan?.deadline) ?? new Date(e.at.getTime() + 7 * DAY_MS)), level: plan?.level, catalogItem: plan?.catalogItem?.id };
+    const planRow = { title: plan?.title || mainTitle(doc), deadline: future(typed ?? parseDeadline(plan?.deadline) ?? new Date(e.at.getTime() + 7 * DAY_MS)), tentative, level: plan?.level, catalogItem: plan?.catalogItem?.id };
     const reportRow = report && { title: report.title, deadline: future(parseDeadline(report.deadline)), level: report.level, catalogItem: report.catalogItem?.id };
 
     // Việc chủ trì đã có (tự tạo lần trước, hoặc lãnh đạo giao tay trong phần mềm): người phối hợp mới gắn vào việc đó.
@@ -334,9 +361,10 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     const at = e.at > now ? now : e.at;
 
     /** Giao một việc; máy khác vừa giao đúng việc này thì thôi (trả về việc đó). */
-    const give = async (r, row, role, share, ref, extra = '') => {
+    const give = async (r, { tentative: guess, ...row }, role, share, ref, extra = '') => {
       const t = await prepareTask(actor, { ...row, description: description + extra, assignee: r.u._id, role, share, assignNow: true }, { document: doc, now });
       t.dnisRef = ref;
+      if (guess) t.deadlineTentative = true;
       if (role === 'phoi_hop' && main) t.coordinationOf = main._id;
       try {
         await commitTask(t, actor, true, at);
@@ -351,7 +379,9 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     for (const r of [...mains, ...ph]) {
       const role = isMain(r) ? 'chu_tri' : 'phoi_hop';
       const rows = draftOf(r).map(rowOf);
-      const [first = planRow, ...extras] = rows;
+      const [drafted1, ...extras] = rows;
+      // Đã bấm Điền rồi lại sửa hạn trên DNIS: theo hạn trên DNIS.
+      const first = !drafted1 ? planRow : sameId(lead?.user, r.u._id) && typed && roles.at >= draft.at ? { ...drafted1, deadline: future(typed) } : drafted1;
       // Việc phụ (báo cáo riêng, việc thứ hai của cùng người) là sản phẩm riêng nên tính 100%. Tạo trước, để việc đầu là dấu "đã giao xong".
       if (!draft && reportRow && r === mains[0] && !main) extras.push(reportRow);
       for (const [i, x] of extras.entries()) {

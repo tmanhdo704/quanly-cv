@@ -104,6 +104,68 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal((await sync().post('/scan', { rows })).status, 409);
     assert.equal((await bind({ dnisUser: 'tp2.dnis', fullName: 'Trưởng phòng' })).status, 409);
     assert.equal((await bind({ dnisUser: 'tp.dnis', fullName: 'Trưởng phòng' })).status, 200);
+    // Gắn lại bằng mã cũ không dời mốc bắt đầu
+    const first = (await User.findOne({ username: 'tp' }).select('+dnisSync')).dnisSync.boundAt;
+    assert.ok(Date.now() - first < 60000);
+    await bind({ dnisUser: 'tp.dnis', fullName: 'Trưởng phòng' });
+    assert.equal(+(await User.findOne({ username: 'tp' }).select('+dnisSync')).dnisSync.boundAt, +first);
+    // Các bài dưới: coi như đã kết nối từ 1 giờ trước
+    await User.updateOne({ username: 'tp' }, { 'dnisSync.boundAt': ago(60) });
+  });
+
+  it('lần kết nối đầu: việc đã chuyển trước đó không nhập, không giao; chuyển sau lúc kết nối mới nhập và giao', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const { Task } = await import('../src/models/Task.js');
+    const { User } = await import('../src/models/User.js');
+    const bound = (min) => User.updateOne({ username: 'tp' }, { 'dnisSync.boundAt': ago(min) });
+    const today = fmt(new Date()).slice(0, 10);
+    await bound(30); // kết nối 30 phút trước
+    const rowOf = (dnisId, number) => ({ dnisId, kind: 'done', summary: `Văn bản ${number}`, number, issuedDate: today, receivedDate: today, xlc: 'An' });
+    const logsOf = (id, min) => [table([logRow({ actId: id, by: VT, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(min + 5) }), logRow({ actId: id + 1, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(min) })])];
+    // Danh sách đã xử lý: không nhập ngay, chỉ hỏi lịch sử
+    const scan = await sync().post('/scan', { rows: [rowOf('4801', '1/DA-CHUYEN'), rowOf('4802', '2/MOI-CHUYEN')] });
+    assert.equal(scan.body.created, 0);
+    assert.deepEqual(scan.body.probe, ['4801', '4802']);
+    // Chuyển sáng nay, trước lúc kết nối: không nhập (trước đây vẫn nhập và tự giao vì tính từ 0 giờ)
+    const old = await sync().post('/probe', { row: rowOf('4801', '1/DA-CHUYEN'), logs: logsOf(100, 300) });
+    assert.equal(old.body.created, 0);
+    // Người khác chuyển (cấp trên) sau lúc kết nối: cũng không phải việc của lãnh đạo này
+    assert.equal((await sync().post('/probe', { row: rowOf('4801', '1/DA-CHUYEN'), logs: [table([logRow({ actId: 110, by: VT, to: [TP], action: 'Chuyển xử lý', at: ago(3) })])] })).body.created, 0);
+    assert.equal(await Document.countDocuments({ dnisId: '4801' }), 0);
+    // Đến và chuyển luôn giữa hai lượt đồng bộ: nhập và giao
+    const fresh = await sync().post('/probe', { row: rowOf('4802', '2/MOI-CHUYEN'), logs: logsOf(120, 5) });
+    assert.equal(fresh.body.created, 1);
+    assert.deepEqual((await sync().post('/docs/4802/log', { logs: logsOf(120, 5) })).body.created, [{ name: 'An', role: 'chu_tri' }]);
+    assert.equal((await sync().post('/probe', { row: rowOf('4802', '2/MOI-CHUYEN'), logs: logsOf(120, 5) })).body.created, 0);
+    // Văn bản đã có trong phần mềm nhưng chuyển trong lúc mất kết nối: không tự giao, có nhắc
+    await sync().post('/scan', { rows: [{ ...rowOf('4803', '3/MAT-KET-NOI'), kind: 'pending' }] });
+    const r = await sync().post('/docs/4803/log', { logs: logsOf(130, 45) });
+    assert.deepEqual(r.body.created, []);
+    assert.match(r.body.notes.join(), /trước lúc kết nối tiện ích nên không tự giao/);
+    assert.equal(await Task.countDocuments({ title: /3\/MAT-KET-NOI/ }), 0);
+    // Chỉ cho lệch giờ 2 phút
+    await sync().post('/scan', { rows: [{ ...rowOf('4804', '4/LECH-GIO'), kind: 'pending' }] });
+    assert.equal((await sync().post('/docs/4804/log', { logs: logsOf(140, 31) })).body.created.length, 1);
+    // Dọn để các bài sau như cũ
+    const ids = (await Document.find({ dnisId: /^48/ })).map((d) => d._id);
+    await Task.deleteMany({ document: { $in: ids } });
+    await Document.deleteMany({ _id: { $in: ids } });
+    await (await import('../src/models/index.js')).Notification?.deleteMany({});
+    await bound(60);
+  });
+
+  it('văn thư tích sẵn lãnh đạo ở ô Xử lý chính: không làm sai vai trò người được giao', async () => {
+    const { Task } = await import('../src/models/Task.js');
+    const { Document } = await import('../src/models/index.js');
+    const today = fmt(new Date()).slice(0, 10);
+    await sync().post('/scan', { rows: [{ dnisId: '4810', kind: 'pending', summary: 'Ô tích sẵn', number: '9/TICH-SAN', issuedDate: today, receivedDate: today }] });
+    await sync().post('/docs/4810/roles', { xlc: ['tp.dnis', 'an.dnis'], ph: ['binh.dnis'], xem: [], deadline: '' });
+    const r = await sync().post('/docs/4810/log', { logs: [table([logRow({ actId: 150, by: TP, to: [TP, AN, BINH], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.deepEqual(r.body.created, [{ name: 'An', role: 'chu_tri' }, { name: 'Bình', role: 'phoi_hop' }]);
+    const doc = await Document.findOne({ dnisId: '4810' });
+    assert.deepEqual((await Task.find({ document: doc._id }).sort({ share: -1 })).map((t) => t.share), [80, 20]);
+    await Task.deleteMany({ document: doc._id });
+    await Document.deleteOne({ _id: doc._id });
   });
 
   it('đọc danh sách: văn bản chờ xử lý được nhập, văn bản cũ đã xử lý thì không', async () => {
@@ -333,6 +395,68 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     await sync().post('/docs/7004/roles', { xlc: ['cuong.dnis'], ph: ['an.dnis'] });
     await sync().post('/docs/7004/log', { logs: [table([logRow({ actId: 35, by: TP, to: [AN, CUONG], action: 'Chuyển xử lý', at: ago(0) })])] });
     assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}`).sort(), ['An|phoi_hop', 'Cường|chu_tri']);
+  });
+
+  it('người chỉ "Xem để biết" thì không giao việc; hạn gõ trên DNIS được dùng, ưu tiên hơn hạn trong văn bản', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const { Task } = await import('../src/models/Task.js');
+    const docId = await newDoc('7010', '80/CV-THU');
+    await Document.updateOne({ _id: docId }, { content: `Hoàn thành trước ngày ${dayPlus(6).split('-').reverse().join('/')}.` });
+    assert.equal((await sync().post('/docs/7010/roles', { xlc: ['an.dnis'], ph: ['binh.dnis'], xem: ['cuong.dnis'], deadline: dayPlus(3) })).status, 200);
+    await sync().post('/docs/7010/log', { logs: [table([logRow({ actId: 50, by: TP, to: [CUONG, AN, BINH], action: 'Chuyển tiếp văn bản', at: ago(0) })])] });
+    assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}|${t.due}`).sort(), [`An|chu_tri|${dayPlus(3)}`, `Bình|phoi_hop|${dayPlus(3)}`]);
+    assert.equal(await Task.countDocuments({ document: docId, deadlineTentative: true }), 0);
+    // Chỉ chuyển cho một người để xem: không có việc nào
+    const doc2 = await newDoc('7011', '81/CV-THU');
+    await sync().post('/docs/7011/roles', { xlc: [], ph: [], xem: ['an.dnis'], deadline: '' });
+    await sync().post('/docs/7011/log', { logs: [table([logRow({ actId: 51, by: TP, to: [AN], action: 'Chuyển tiếp văn bản', at: ago(0) })])] });
+    assert.deepEqual(await tasksOf(doc2), []);
+    // Tiện ích bản cũ (không gửi xem, hạn) vẫn chạy
+    await newDoc('7012', '82/CV-THU');
+    assert.equal((await sync().post('/docs/7012/roles', { xlc: ['an.dnis'], ph: [] })).status, 200);
+    assert.equal((await sync().post('/docs/7012/roles', { xlc: ['an.dnis'], ph: [], deadline: '1/1' })).status, 400);
+  });
+
+  it('đã bấm Điền rồi sửa hạn trên DNIS: việc của người xử lý chính đầu bảng theo hạn DNIS, dòng khác giữ hạn riêng', async () => {
+    const docId = await newDoc('7013', '83/CV-THU');
+    await sync().post('/docs/7013/draft', { people: everyone, rows: [
+      { title: 'Chính', u: 'an.dnis', role: 'chu_tri', deadline: dayPlus(5) },
+      { title: 'Phụ', u: 'binh.dnis', role: 'phoi_hop', deadline: dayPlus(4) },
+    ] });
+    await sync().post('/docs/7013/roles', { xlc: ['an.dnis'], ph: ['binh.dnis'], xem: [], deadline: dayPlus(8) });
+    await sync().post('/docs/7013/log', { logs: [table([logRow({ actId: 52, by: TP, to: [AN, BINH], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.due}`).sort(), [`An|${dayPlus(8)}`, `Bình|${dayPlus(4)}`]);
+  });
+
+  it('không ai ghi hạn: hạn tạm 7 ngày, chưa tính chậm; lãnh đạo xác nhận hoặc đặt lại hạn thì tính', async () => {
+    const { Task } = await import('../src/models/Task.js');
+    const docId = await newDoc('7014', '84/CV-THU');
+    await sync().post('/docs/7014/roles', { xlc: ['an.dnis'], ph: [], xem: [], deadline: '' });
+    await sync().post('/docs/7014/log', { logs: [table([logRow({ actId: 53, by: TP, to: [AN], action: 'Chuyển xử lý', at: ago(0) })])] });
+    const [{ id }] = await tasksOf(docId);
+    const task = async () => (await tp.get(`/api/tasks/${id}`)).body.task;
+    assert.equal((await task()).deadlineTentative, true);
+    const { taskDetail } = await import('../src/services/kpi.js');
+    const { taskStats } = await import('../src/services/vienchuc.js');
+    const late = { ...(await Task.findById(id).lean()), status: 'hoan_thanh', completedAt: new Date(Date.now() + 30 * 86400000) };
+    assert.deepEqual([taskDetail(late).late, taskDetail(late).outcome, taskDetail(late).klTD === taskDetail(late).klHT], [false, 'dung_han', true]);
+    assert.equal(taskStats([late]).planned.onTime, 1);
+    const set = { ...late, deadlineTentative: undefined };
+    assert.deepEqual([taskDetail(set).late, taskStats([set]).planned.onTime], [true, 0]);
+    // Chuyên viên không tự xác nhận được; đã tiếp nhận thì lãnh đạo vẫn đặt lại được hạn tạm
+    const an = await login(ctx.app, 'an');
+    await an.post(`/api/tasks/${id}/accept`);
+    assert.equal((await an.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 403);
+    const r = await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(10) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const t = await task();
+    assert.deepEqual([vn(t.deadline), t.deadlineTentative, t.deadlineHistory.at(-1).reason], [dayPlus(10), undefined, 'Lãnh đạo đặt hạn thay hạn tạm']);
+    // Đã là hạn thật thì phải qua gia hạn như mọi việc khác
+    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(12) })).status, 409);
+    await Task.updateOne({ _id: id }, { deadlineTentative: true });
+    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 200);
+    assert.equal((await task()).deadlineTentative, undefined);
+    assert.equal(vn((await task()).deadline), dayPlus(10));
   });
 
   it('bảng của người khác, hoặc lần chuyển trước khi soạn bảng, thì không dùng', async () => {

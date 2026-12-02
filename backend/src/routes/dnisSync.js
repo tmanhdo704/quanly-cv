@@ -6,7 +6,7 @@ import { Document, UploadPart } from '../models/index.js';
 import { User } from '../models/User.js';
 import { can } from '../services/permissions.js';
 import { LEVELS } from '../constants.js';
-import { applyLog, planFor, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
+import { applyLog, planFor, saveDraft, probeRow, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
 import { badRequest, conflict, forbidden, HttpError, notFound, objectId, parse, sameId } from '../utils.js';
@@ -87,7 +87,7 @@ syncRouter.post('/bind', async (req, res) => {
   if (!me.dnisUsername && norm(fullName) !== norm(me.name)) {
     throw conflict(`DNIS đang đăng nhập "${fullName || dnisUser}", khác với ${me.name} trong phần mềm. Nếu đúng là một người, nhờ quản trị ghi "Tên đăng nhập DNIS" là ${dnisUser} trong Quản lý tài khoản.`);
   }
-  await User.updateOne({ _id: me._id }, { dnisUsername: dnisUser, 'dnisSync.dnisUser': dnisUser });
+  await User.updateOne({ _id: me._id }, { dnisUsername: dnisUser, 'dnisSync.dnisUser': dnisUser, ...(me.dnisSync.boundAt ? {} : { 'dnisSync.boundAt': new Date() }) });
   res.json({ name: me.name, unit: me.$locals.unit?.name ?? '', dnisUser });
 });
 
@@ -102,31 +102,32 @@ syncRouter.use((req, _res, next) => {
 });
 
 const dnisId = z.string().regex(/^\d{1,20}$/);
-const scanSchema = z.object({
-  rows: z
-    .array(
-      z.object({
-        dnisId,
-        kind: z.enum(['pending', 'done']).default('pending'),
-        summary: z.string().max(3000),
-        number: z.string().max(200).optional(),
-        issuedDate: z.string().max(30).optional(),
-        receivedDate: z.string().max(30).optional(),
-        issuer: z.string().max(600).optional(),
-        arrivalNumber: z.string().max(100).optional(),
-        xlc: z.string().max(600).optional(),
-        deadline: z.string().max(30).optional(), // cột "Hạn xử lý" (dd/mm/yyyy) nếu lãnh đạo có đặt
-        hasFiles: z.boolean().optional(),
-      }),
-    )
-    .max(300),
+const rowSchema = z.object({
+  dnisId,
+  kind: z.enum(['pending', 'done']).default('pending'),
+  summary: z.string().max(3000),
+  number: z.string().max(200).optional(),
+  issuedDate: z.string().max(30).optional(),
+  receivedDate: z.string().max(30).optional(),
+  issuer: z.string().max(600).optional(),
+  arrivalNumber: z.string().max(100).optional(),
+  xlc: z.string().max(600).optional(),
+  deadline: z.string().max(30).optional(), // cột "Hạn xử lý" (dd/mm/yyyy) nếu lãnh đạo có đặt
+  hasFiles: z.boolean().optional(),
 });
+const scanSchema = z.object({ rows: z.array(rowSchema).max(300) });
 
 // Các dòng văn bản đến tiện ích đọc được trên màn hình/danh sách DNIS.
 syncRouter.post('/scan', async (req, res) => {
   const { rows } = parse(scanSchema, req.body);
   const result = await upsertRows(req.user, unitIdOf(req.user), rows);
   res.json({ ...result, watch: await watchList(unitIdOf(req.user)) });
+});
+
+// Dòng ở danh sách đã xử lý mà phần mềm chưa có, kèm lịch sử: chỉ nhập nếu chính lãnh đạo này chuyển sau lúc kết nối.
+syncRouter.post('/probe', async (req, res) => {
+  const { row, logs } = parse(z.object({ row: rowSchema, logs: z.array(z.string().max(400000)).max(6) }), req.body);
+  res.json(await probeRow(req.user, unitIdOf(req.user), row, logs));
 });
 
 syncRouter.get('/watch', async (req, res) => {
@@ -264,10 +265,15 @@ syncRouter.post('/docs/:dnisId/draft', mayAssign, async (req, res) => {
   res.json({ saved: rows.length });
 });
 
-// Ô xử lý chính / phối hợp đang tích trên DNIS.
+// Ô xử lý chính / phối hợp / xem để biết đang tích và hạn đang gõ trên DNIS.
 syncRouter.post('/docs/:dnisId/roles', mayAssign, async (req, res) => {
   const doc = await docByDnisId(req);
-  const roles = parse(z.object({ xlc: z.array(dnisUserSchema).max(100), ph: z.array(dnisUserSchema).max(300) }), req.body);
+  const roles = parse(z.object({
+      xlc: z.array(dnisUserSchema).max(100),
+      ph: z.array(dnisUserSchema).max(300),
+      xem: z.array(dnisUserSchema).max(300).optional().default([]),
+      deadline: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional(),
+    }), req.body);
   await saveRoles(req.user, doc, roles);
   res.json({});
 });

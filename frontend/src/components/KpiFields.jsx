@@ -92,6 +92,15 @@ export function UnplannedField({ checked, onChange }) {
   );
 }
 
+export function ContinuousField({ checked, onChange }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Việc cập nhật liên tục
+      <span className="muted small"> (phải chỉnh nhiều lần theo tính chất công việc: vẫn ghi mọi lần bị trả, không trừ điểm)</span>
+    </label>
+  );
+}
+
 /** Giá trị gửi lên máy chủ: việc giữ đúng điểm của danh mục thì không gửi điểm (máy chủ lấy theo danh mục). */
 export function pointsPayload(value, catalog) {
   const fromCatalog = catalog?.points != null && value.level === catalog.complexity && Number(value.points) === catalog.points;

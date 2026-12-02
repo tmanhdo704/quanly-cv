@@ -186,6 +186,7 @@ export async function suggestTasks(user, doc, unit, now = new Date()) {
     title,
     assignee: p.user ? { id: String(p.user._id), name: p.user.name } : null,
     deadline: work?.date ?? fallback,
+    tentative: !work && !doc.deadline,
     level: best?.item.complexity ?? 'N2',
     catalogItem: catalogOf(best),
     reasons: [p.why, catalogWhy, deadlineWhy],

@@ -17,9 +17,9 @@ import { uploadFiles } from '../middleware/upload.js';
 import { CatalogItem, Comment, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { lateDays, qualityFactor } from '../services/kpi.js';
-import { getGroupPoints } from '../services/kpiStore.js';
-import { inUnit, unitIdOf } from '../services/units.js';
+import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
+import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
+import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { notify } from '../services/notify.js';
 import {
   canAssignTo,
@@ -44,6 +44,7 @@ import {
   parse,
   parseDeadline,
   sameId,
+  vnDateKey,
 } from '../utils.js';
 
 const router = Router();
@@ -101,7 +102,7 @@ async function assertShareTotal(task, share) {
 
 /** Kỳ KPI chứa hạn của công việc đã chốt thì không sửa phân loại được nữa. */
 async function assertKpiOpen(task) {
-  const closed = await KpiSnapshot.exists({ start: { $lte: task.deadline }, end: { $gt: task.deadline } });
+  const closed = await KpiSnapshot.exists({ start: { $lte: task.deadline }, end: { $gt: task.deadline }, ...unitFilter(await unitOrDefault(task.unit)) });
   if (closed) throw conflict('Kỳ KPI chứa công việc này đã chốt, không sửa phân loại được nữa.');
 }
 
@@ -201,6 +202,8 @@ export const createSchema = z.object({
   points: z.number().positive('Điểm chấm phải lớn hơn 0').max(500).optional(),
   // Nhiệm vụ nhận thêm, đột xuất, phát sinh ngoài kế hoạch.
   unplanned: z.boolean().optional(),
+  // Việc cập nhật liên tục: ghi mọi lần bị trả nhưng không trừ điểm.
+  continuous: z.boolean().optional(),
   // Người phối hợp: mỗi người một việc phối hợp riêng, kèm tỷ trọng; tổng tỷ trọng (cả chủ trì) không quá 100%.
   coordinators: z
     .array(z.object({ user: objectId, share: z.number().int().min(1, 'Tỷ trọng tối thiểu 1%').max(99) }))
@@ -242,6 +245,7 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     level,
     points,
     unplanned: Boolean(data.unplanned),
+    continuous: Boolean(data.continuous),
     status: STATUS.TAO,
     statusHistory: [{ from: null, to: STATUS.TAO, by: user._id, at: now }],
     quantity: data.quantity ?? 1,
@@ -351,6 +355,7 @@ router.get('/:id', async (req, res) => {
     { path: 'sourceFiles' },
     { path: 'statusHistory.by', select: 'name' },
     { path: 'deadlineHistory.by', select: 'name' },
+    { path: 'dnisReturns.recordedBy', select: 'name' },
   ]);
   const [submissions, extensions, coordination] = await Promise.all([
     Submission.find({ task: task._id })
@@ -368,11 +373,11 @@ router.get('/:id', async (req, res) => {
   ]);
   // Chất lượng, tiến độ tự tính theo báo cáo kết quả mới nhất: để lãnh đạo xem trước khi phê duyệt.
   const latest = submissions[0];
-  const days = latest ? lateDays(latest.submittedAt, task.deadline) : null;
+  const days = latest && !task.deadlineTentative ? lateDays(latest.submittedAt, task.deadline) : null;
   const scoring = {
     returns: task.returnCount ?? 0,
-    majorReturns: task.majorReturns ?? 0,
-    qualityPct: Math.round(qualityFactor(task.majorReturns ?? 0) * 100),
+    majorReturns: countedMajor(task),
+    qualityPct: Math.round(qualityFactor(countedMajor(task)) * 100),
     lateDays: days,
     late: days != null && days > 0,
   };
@@ -401,11 +406,14 @@ const updateSchema = z.object({
   share: z.number().int().min(1).max(100).optional(),
   points: z.number().positive().max(500).optional(),
   unplanned: z.boolean().optional(),
+  continuous: z.boolean().optional(),
+  // Lãnh đạo xác nhận hạn phần mềm tạm đặt (giữ nguyên ngày). Đổi sang ngày khác cũng là đã xác nhận.
+  confirmDeadline: z.literal(true).optional(),
   // Xác nhận (hoặc bỏ xác nhận) việc chậm do nguyên nhân khách quan: chỉ cho việc đã hoàn thành sau hạn.
   objectiveDelay: z.string().trim().min(5, 'Ghi rõ nguyên nhân khách quan').max(2000).nullable().optional(),
 });
 
-const CLASSIFY_KEYS = ['quantity', 'quantityDone', 'share', 'level', 'points', 'unplanned', 'objectiveDelay'];
+const CLASSIFY_KEYS = ['quantity', 'quantityDone', 'share', 'level', 'points', 'unplanned', 'continuous', 'objectiveDelay'];
 
 router.patch('/:id', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
@@ -421,7 +429,7 @@ router.patch('/:id', async (req, res) => {
     throw badRequest('Số lượng hoàn thành chỉ ghi được cho việc đã hoàn thành.');
   }
   if (data.share !== undefined && data.share !== task.share) await assertShareTotal(task, data.share);
-  for (const k of ['quantity', 'quantityDone', 'share', 'unplanned']) {
+  for (const k of ['quantity', 'quantityDone', 'share', 'unplanned', 'continuous']) {
     if (data[k] !== undefined) task[k] = data[k];
   }
   if (data.level !== undefined || data.points !== undefined) {
@@ -449,17 +457,17 @@ router.patch('/:id', async (req, res) => {
 
   if (data.deadline && data.deadline.getTime() !== task.deadline.getTime()) {
     // Việc tự ghi nhận: lãnh đạo được chỉnh hạn do người làm tự đặt (có lưu lịch sử).
-    if (!earlyStage && !task.selfReported) {
+    if (!earlyStage && !task.selfReported && !task.deadlineTentative) {
       throw conflict('Người thực hiện đã tiếp nhận: muốn đổi hạn xử lý phải qua đề nghị gia hạn để lưu lý do.');
     }
     if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
-    if (task.selfReported && !earlyStage) {
+    if (!earlyStage) {
       task.deadlineHistory.push({
         from: task.deadline,
         to: data.deadline,
         by: req.user._id,
         at: now,
-        reason: 'Lãnh đạo điều chỉnh hạn của việc tự ghi nhận',
+        reason: task.selfReported ? 'Lãnh đạo điều chỉnh hạn của việc tự ghi nhận' : 'Lãnh đạo đặt hạn thay hạn tạm',
       });
       task.originalDeadline = data.deadline;
     } else if (task.status === STATUS.GIAO) {
@@ -473,7 +481,10 @@ router.patch('/:id', async (req, res) => {
       task.originalDeadline = data.deadline;
     }
     task.deadline = data.deadline;
+    task.deadlineTentative = undefined;
+    task.overdueNotifiedAt = undefined;
   }
+  if (data.confirmDeadline) task.deadlineTentative = undefined;
 
   let reassignedFrom = null;
   const assigneeChanged = data.assignee !== undefined && !sameId(data.assignee, task.assignee);
@@ -500,6 +511,70 @@ router.patch('/:id', async (req, res) => {
     await notify({ users: [reassignedFrom], actor: req.user._id, type: 'chuyen_viec', task, message: `Công việc "${task.title}" đã được chuyển cho người khác.` });
   }
   res.json({ task: serializeTask(task, now) });
+});
+
+// ───────────────────────── Ghi nhận lần bị trả trên DNIS ─────────────────────────
+
+/**
+ * Văn bản trình trên DNIS bị văn thư, cấp ký… trả về: phần mềm không tự biết nên lãnh đạo ghi lại, kể cả khi việc đã duyệt (kỳ chưa chốt).
+ * Mọi lần đều được đếm; chỉ sai sót lớn mới trừ điểm. Người thực hiện không ghi, không xoá được.
+ */
+const returnSchema = z.object({
+  at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Chọn ngày bị trả'),
+  source: z.enum(['van_thu', 'trinh_ky', 'lanh_dao', 'khac']),
+  note: z.string().trim().min(3, 'Ghi nội dung phải chỉnh sửa').max(2000),
+  major: z.boolean({ required_error: 'Chọn sai sót lớn hay chỉnh sửa nhỏ' }),
+  // Văn bản đã về lại chuyên viên để làm tiếp: việc đã báo cáo hoặc đã duyệt thì trở về "Trả lại". Không chọn: đã sửa xong, chỉ ghi nhận.
+  redo: z.boolean().optional().default(false),
+});
+
+async function loadForReturn(req) {
+  const task = await findVisibleTask(req.params.id, req.user);
+  if (!canManageTask(req.user, task)) throw forbidden('Chỉ lãnh đạo ghi nhận được lần bị trả.');
+  if ([STATUS.TAO, STATUS.HUY, STATUS.TU_CHOI].includes(task.status)) throw conflict('Công việc chưa giao hoặc đã huỷ, không ghi lần bị trả được.');
+  await assertKpiOpen(task);
+  return task;
+}
+
+router.post('/:id/returns', async (req, res) => {
+  const task = await loadForReturn(req);
+  const data = parse(returnSchema, req.body);
+  const now = new Date();
+  const at = new Date(`${data.at}T00:00:00+07:00`);
+  if (Number.isNaN(at.getTime()) || at > now) throw badRequest('Ngày bị trả không được sau hôm nay.');
+  if (task.assignedAt && vnDateKey(at) < vnDateKey(task.assignedAt)) throw badRequest(`Ngày bị trả không được trước ngày giao việc (${formatDateVN(task.assignedAt)}).`);
+  const major = task.continuous ? false : data.major;
+  task.dnisReturns.push({ at, source: data.source, note: data.note, major, recordedBy: req.user._id, recordedAt: now });
+  task.returnCount += 1;
+  if (major) task.majorReturns = (task.majorReturns ?? 0) + 1;
+  const reopened = data.redo && [STATUS.NOP, STATUS.HOAN_THANH].includes(task.status);
+  if (reopened) {
+    task.statusHistory.push({ from: task.status, to: STATUS.TRA_LAI, by: req.user._id, at: now, note: `Bị trả trên DNIS: ${data.note}`.slice(0, 2000) });
+    task.status = STATUS.TRA_LAI;
+    // Coi như chưa hoàn thành: đúng hạn hay chậm sẽ xét theo lần báo cáo lại được duyệt.
+    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'overdueNotifiedAt']) task[k] = undefined;
+  }
+  await task.save();
+  await notify({
+    users: [task.assignee],
+    actor: req.user._id,
+    type: 'tra_lai',
+    task,
+    message: `Công việc "${task.title}" được ghi nhận bị trả trên DNIS ngày ${formatDateVN(at)}${major ? ' (sai sót lớn về nội dung)' : ''}: ${data.note}${reopened ? ' Đồng chí chỉnh sửa rồi báo cáo lại.' : ''}`,
+  });
+  res.status(201).json({ task: serializeTask(task, now) });
+});
+
+// Lãnh đạo ghi nhầm thì xoá được (khi kỳ chưa chốt).
+router.delete('/:id/returns/:returnId', async (req, res) => {
+  const task = await loadForReturn(req);
+  const item = task.dnisReturns.id(parse(objectId, req.params.returnId));
+  if (!item) throw notFound('Không tìm thấy lần bị trả này.');
+  task.returnCount = Math.max(0, task.returnCount - 1);
+  if (item.major) task.majorReturns = Math.max(0, (task.majorReturns ?? 0) - 1);
+  item.deleteOne();
+  await task.save();
+  res.json({ task: serializeTask(task) });
 });
 
 // ───────────────────────── Đổi trạng thái ─────────────────────────

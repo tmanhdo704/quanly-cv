@@ -249,6 +249,9 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
             <th className="num col-detail" title="Kết quả thực hiện nhiệm vụ, tối đa 70 điểm">
               Kết quả
             </th>
+            <th className="num col-detail" title="Tổng số lần bị trả (trong phần mềm và trên DNIS); chỉ sai sót lớn mới trừ điểm">
+              Bị trả
+            </th>
             <th className="num">Tổng</th>
             <th>Mức tương ứng</th>
             <th>Phiếu</th>
@@ -283,6 +286,10 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
               <td className="num col-detail">{num(r.b, 1)}</td>
               <td className="num col-detail">{num(r.c, 1)}</td>
               <td className="num col-detail">{num(r.taskPoints)}</td>
+              <td className="num col-detail">
+                {r.returns || 0}
+                {r.majorReturns > 0 && <div className="muted small">{r.majorReturns} lớn</div>}
+              </td>
               <td className="num">{r.totalPoints == null ? <span className="muted small">—</span> : <span className="kpi-total">{num(r.totalPoints)}</span>}</td>
               <td>
                 <RatingBadge rating={r.rating} short />
@@ -296,7 +303,7 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">a, b, c tính theo %; * tiêu chí chung chưa chấm, tạm tính 30 điểm. Bấm Xem phiếu để xem, tải phiếu đánh giá của từng người; bấm vào tên để xem chi tiết điểm.</p>
+      <p className="muted small">a, b, c tính theo %; Bị trả là tổng số lần bị trả, chỉ sai sót lớn mới trừ điểm; * tiêu chí chung chưa chấm, tạm tính 30 điểm. Bấm Xem phiếu để xem, tải phiếu đánh giá của từng người; bấm vào tên để xem chi tiết điểm.</p>
     </div>
   );
 }
@@ -458,6 +465,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                     <Link to={`/viec/${t.taskId}`}>{t.title}</Link>
                     <div className="muted small">
                       Hạn {formatDate(t.deadline)}
+                      {t.deadlineTentative && ' (hạn tạm, không tính chậm)'}
                       {t.extended && ` (gia hạn từ ${formatDate(t.originalDeadline)})`}
                       {t.completedAt && ` · báo cáo ${formatDate(t.completedAt)}`}
                       {t.role === 'phoi_hop' && ` · ${TASK_ROLE_LABELS.phoi_hop}`}
@@ -480,7 +488,11 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                   </td>
                   <td>
                     <span className={`badge outcome-${t.outcome}`}>{t.outcomeLabel}</span>
-                    {t.majorReturns > 0 && <div className="muted small">Sai sót lớn {t.majorReturns} lần</div>}
+                    {t.returns > 0 && (
+                      <div className="muted small">
+                        Bị trả {t.returns} lần{t.continuous ? ' (cập nhật liên tục, không trừ)' : t.majorReturns > 0 ? ` (sai sót lớn ${t.majorReturns})` : ''}
+                      </div>
+                    )}
                     {t.objectiveDelay && <div className="muted small">Chậm do khách quan: {t.objectiveDelay}</div>}
                   </td>
                 </tr>

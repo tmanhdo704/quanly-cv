@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { PointsFields, pointsPayload, QuantityField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
+import { PointsFields, pointsPayload, ContinuousField, QuantityField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
 import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
@@ -75,6 +75,7 @@ export default function TaskNew() {
     assignNow: true,
     quantity: 1,
     unplanned: false,
+    continuous: false,
   });
   const groupPoints = useGroupPoints();
   const [score, setScore] = useState({ level: 'N2', points: groupPoints.N2 });
@@ -213,6 +214,7 @@ export default function TaskNew() {
       />
       <QuantityField value={form.quantity} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
       <UnplannedField checked={form.unplanned} onChange={(v) => setForm((f) => ({ ...f, unplanned: v }))} />
+      <ContinuousField checked={form.continuous} onChange={(v) => setForm((f) => ({ ...f, continuous: v }))} />
       {!selfMode && form.assignee && (
         <fieldset className="fieldset">
           <legend>Người phối hợp (nếu có)</legend>

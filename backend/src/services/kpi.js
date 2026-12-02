@@ -142,7 +142,7 @@ export function classifyTask(task, now = new Date()) {
   if (task.status === STATUS.HUY && task.transferredTo) return OUTCOME.CHUYEN_GIAO;
   const deadline = new Date(task.deadline).getTime();
   if (task.status === STATUS.HOAN_THANH && task.completedAt) {
-    return new Date(task.completedAt).getTime() <= deadline ? OUTCOME.DUNG_HAN : OUTCOME.TRE_HAN;
+    return task.deadlineTentative || new Date(task.completedAt).getTime() <= deadline ? OUTCOME.DUNG_HAN : OUTCOME.TRE_HAN;
   }
   return deadline < now.getTime() ? OUTCOME.QUA_HAN : OUTCOME.CHUA_DEN_HAN;
 }
@@ -155,6 +155,8 @@ const round = (n, digits = 1) => {
 export const lateDays = (at, deadline) => Math.max(0, Math.ceil((new Date(at) - new Date(deadline)) / DAY_MS));
 /** Tỷ lệ chất lượng còn lại của một sản phẩm: mỗi lần trả lại do sai sót lớn trừ 25%, không thấp hơn 0. */
 export const qualityFactor = (majorReturns) => Math.max(0, 1 - QUALITY_PENALTY * (majorReturns ?? 0));
+/** Số lần trả lại bị trừ điểm: chỉ sai sót lớn; việc cập nhật liên tục thì không trừ (vẫn ghi đủ số lần bị trả). */
+export const countedMajor = (t) => (t.continuous ? 0 : (t.majorReturns ?? 0));
 /** Tỷ lệ tiến độ của một sản phẩm: chậm hạn trừ 25%, trừ khi do nguyên nhân khách quan đã được xác nhận. */
 export const timelyFactor = (late, objective) => (late && !objective ? 1 - LATE_PENALTY : 1);
 
@@ -184,12 +186,12 @@ export function taskDetail(t, { groupPoints = DEFAULT_GROUP_POINTS, now = new Da
   const klGiaoRaw = qty * coef * share;
   const klGiao = unplanned ? 0 : klGiaoRaw;
   const klHT = qtyDone * coef * share;
-  const majorReturns = t.majorReturns ?? 0;
-  const late = done && new Date(t.completedAt) > new Date(t.deadline);
+  const majorReturns = countedMajor(t);
+  const late = done && !t.deadlineTentative && new Date(t.completedAt) > new Date(t.deadline);
   const objective = Boolean(t.objectiveDelay);
   const klCL = klHT * qualityFactor(majorReturns);
   const klTD = klHT * timelyFactor(late, objective);
-  const days = done ? lateDays(t.completedAt, t.deadline) : outcome === OUTCOME.QUA_HAN ? lateDays(now, t.deadline) : null;
+  const days = done ? (t.deadlineTentative ? 0 : lateDays(t.completedAt, t.deadline)) : outcome === OUTCOME.QUA_HAN ? lateDays(now, t.deadline) : null;
   return {
     taskId: String(t._id),
     title: t.title,
@@ -218,6 +220,8 @@ export function taskDetail(t, { groupPoints = DEFAULT_GROUP_POINTS, now = new Da
     objectiveDelay: objective ? (t.objectiveDelay.note ?? '') : null,
     majorReturns,
     returns: t.returnCount ?? 0,
+    continuous: Boolean(t.continuous),
+    deadlineTentative: Boolean(t.deadlineTentative),
     assignedAt: t.assignedAt ?? null,
     originalDeadline: t.originalDeadline ?? t.deadline,
     deadline: t.deadline,

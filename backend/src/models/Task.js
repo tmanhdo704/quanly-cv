@@ -35,6 +35,8 @@ const taskSchema = new Schema(
     assignee: ref('User'),
     // Hạn hiện hành (đã cộng gia hạn được duyệt). Đây là hạn dùng để tính KPI.
     deadline: { type: Date, required: true },
+    // Hạn phần mềm tạm đặt khi lãnh đạo chuyển trên DNIS mà không ghi hạn: chưa tính chậm tới khi lãnh đạo xác nhận hoặc đặt hạn.
+    deadlineTentative: Boolean,
     // Hạn lúc giao việc, giữ lại để đối chiếu.
     originalDeadline: Date,
     priority: { type: String, enum: PRIORITY_VALUES, default: 'trung_binh' },
@@ -101,6 +103,19 @@ const taskSchema = new Schema(
     transferredFrom: ref('Task'),
     // Số lần bị trả lại do sai sót lớn về nội dung (mỗi lần trừ 25% điểm chất lượng của sản phẩm).
     majorReturns: { type: Number, default: 0 },
+    // Việc cập nhật liên tục (số liệu, hồ sơ phải chỉnh nhiều lần theo tính chất): vẫn ghi mọi lần bị trả nhưng không trừ điểm.
+    continuous: { type: Boolean, default: false },
+    // Lần bị trả trên DNIS (văn thư, cấp ký…) do lãnh đạo ghi lại. Cũng cộng vào returnCount, majorReturns.
+    dnisReturns: [
+      new Schema({
+        at: { type: Date, required: true },
+        source: { type: String, enum: ['van_thu', 'trinh_ky', 'lanh_dao', 'khac'], required: true },
+        note: { type: String, trim: true, maxlength: 2000, default: '' },
+        major: { type: Boolean, required: true },
+        recordedBy: ref('User'),
+        recordedAt: Date,
+      }),
+    ],
     // Chậm tiến độ do nguyên nhân khách quan đã được người giao việc xác nhận: không trừ điểm tiến độ.
     objectiveDelay: {
       type: new Schema({ note: { type: String, maxlength: 2000 }, by: ref('User'), at: Date }, { _id: false }),

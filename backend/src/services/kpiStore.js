@@ -4,7 +4,7 @@ import { conflict, badRequest } from '../utils.js';
 import { loadUnits, unitFilter } from './units.js';
 
 /** Đơn vị dùng khi không truyền (job, script cũ): đơn vị mặc định. */
-async function unitOrDefault(unitId) {
+export async function unitOrDefault(unitId) {
   return unitId ?? (await loadUnits()).defaultId;
 }
 import {
@@ -65,7 +65,7 @@ export async function computeLiveKpi(period, now = new Date(), unitId = null) {
     $or: [{ status: { $nin: KPI_EXCLUDED_STATUSES } }, { status: STATUS.HUY, transferredTo: { $ne: null } }],
   })
     .select(
-      'title status level difficulty points catalog.points catalog.output assignee assignedAt deadline originalDeadline completedAt returnCount majorReturns quantity quantityDone share role unplanned transferredTo transferredFrom objectiveDelay',
+      'title status level difficulty points catalog.points catalog.output assignee assignedAt deadline deadlineTentative originalDeadline completedAt returnCount majorReturns continuous quantity quantityDone share role unplanned transferredTo transferredFrom objectiveDelay',
     )
     .populate('assignee', 'name role position staffType scopeMembers')
     .lean();

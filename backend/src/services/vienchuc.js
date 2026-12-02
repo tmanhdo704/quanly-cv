@@ -2,7 +2,7 @@ import { KPI_EXCLUDED_STATUSES, ratingOf, RATINGS, ROLES, STATUS } from '../cons
 import { KpiSnapshot, OrgAssessment, VcEvaluation, VcQuarter } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { classifyTask, excellentQuota, OUTCOME, periodRange, qualityFactor } from './kpi.js';
+import { classifyTask, excellentQuota, OUTCOME, periodRange, countedMajor, qualityFactor } from './kpi.js';
 import { groupsOf, leaves, VC_LEADER_CRITERIA, VC_ORG_CRITERIA, VC_STAFF_CRITERIA } from './vcCriteria.js';
 import { unitFilter } from './units.js';
 import { badRequest, conflict } from '../utils.js';
@@ -40,7 +40,7 @@ export async function periodTasks(unitId, { start, end }, now = new Date()) {
     deadline: { $gte: start, $lt: end },
     $or: [{ status: { $nin: KPI_EXCLUDED_STATUSES } }, { status: STATUS.HUY, transferredTo: { $ne: null } }],
   })
-    .select('assignee status deadline completedAt quantity quantityDone role unplanned majorReturns returnCount objectiveDelay transferredTo')
+    .select('assignee status deadline deadlineTentative completedAt quantity quantityDone role unplanned majorReturns returnCount continuous objectiveDelay transferredTo')
     .lean();
   return tasks.filter((t) => classifyTask(t, now) !== OUTCOME.CHUA_DEN_HAN);
 }
@@ -48,12 +48,12 @@ export async function periodTasks(unitId, { start, end }, now = new Date()) {
 /** Số liệu của một tập công việc: tổng số lượng giao, hoàn thành, đúng hạn theo từng loại. */
 export function taskStats(tasks) {
   const z = () => ({ qty: 0, done: 0, onTime: 0, n: 0 });
-  const s = { planned: z(), urgent: z(), coord: z(), delivered: { qty: 0, done: 0, quality: 0, noRework: 0, n: 0 } };
+  const s = { planned: z(), urgent: z(), coord: z(), delivered: { qty: 0, done: 0, quality: 0, noRework: 0, n: 0, returns: 0 } };
   for (const t of tasks) {
     const qty = t.quantity ?? 1;
     const done = t.status === STATUS.HOAN_THANH && t.completedAt;
     const doneQty = done ? (t.quantityDone ?? qty) : 0;
-    const onTime = done && (new Date(t.completedAt) <= new Date(t.deadline) || Boolean(t.objectiveDelay));
+    const onTime = done && (t.deadlineTentative || new Date(t.completedAt) <= new Date(t.deadline) || Boolean(t.objectiveDelay));
     const bucket = t.role === 'phoi_hop' ? s.coord : t.unplanned ? s.urgent : s.planned;
     bucket.qty += qty;
     bucket.done += doneQty;
@@ -63,8 +63,9 @@ export function taskStats(tasks) {
       const d = s.delivered;
       d.qty += qty;
       d.done += doneQty;
-      d.quality += doneQty * qualityFactor(t.majorReturns ?? 0);
-      d.noRework += doneQty * Math.max(0, 1 - 0.25 * (t.returnCount ?? 0));
+      d.quality += doneQty * qualityFactor(countedMajor(t));
+      d.noRework += doneQty * Math.max(0, 1 - 0.25 * (t.continuous ? 0 : (t.returnCount ?? 0)));
+      d.returns += t.returnCount ?? 0;
       d.n++;
     }
   }
@@ -110,7 +111,7 @@ export function autoRatios(own, unit = null) {
   put('coordDone', ratio(c.done, c.qty), `Phần việc phối hợp hoàn thành ${c.done}/${c.qty}`, true);
   put('quantityDone', ratio(d.done, d.qty), `Sản phẩm đủ số lượng ${d.done}/${d.qty}`);
   put('quality', d.done > 0 ? d.quality / d.done : null, 'Đạt yêu cầu nội dung (trừ 25% mỗi lần trả lại do sai sót lớn)');
-  put('noRework', d.done > 0 ? d.noRework / d.done : null, 'Không phải chỉnh sửa (trừ 25% mỗi lần trả lại)');
+  put('noRework', d.done > 0 ? d.noRework / d.done : null, `Không phải chỉnh sửa (bị trả ${d.returns} lần; trừ 25% mỗi lần, trừ việc cập nhật liên tục)`);
   putUnit();
   return out;
 }

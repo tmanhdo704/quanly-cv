@@ -31,15 +31,17 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   if (data.result === REVIEW_RESULT.TRA_LAI && !data.comment) {
     throw badRequest('Khi trả lại cần ghi ý kiến để người thực hiện biết cần chỉnh sửa gì.');
   }
-  if (data.result === REVIEW_RESULT.TRA_LAI && data.majorError === undefined) {
-    throw badRequest('Chọn loại trả lại: sai sót lớn về nội dung (trừ điểm chất lượng) hay chỉ chỉnh sửa nhỏ (không trừ điểm).');
-  }
 
   const submission = await Submission.findById(id);
   if (!submission) throw notFound('Không tìm thấy báo cáo kết quả.');
   const task = await Task.findById(submission.task);
   if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy báo cáo kết quả.');
   if (!canManageTask(req.user, task)) throw forbidden('Bạn không có quyền duyệt công việc này.');
+  // Việc cập nhật liên tục: trả lại vẫn được ghi nhận nhưng không trừ điểm, nên không phải chọn loại.
+  if (data.result === REVIEW_RESULT.TRA_LAI && data.majorError === undefined) {
+    if (!task.continuous) throw badRequest('Chọn loại trả lại: sai sót lớn về nội dung (trừ điểm chất lượng) hay chỉ chỉnh sửa nhỏ (không trừ điểm).');
+    data.majorError = false;
+  }
   if (task.status !== STATUS.NOP) throw conflict('Công việc không ở trạng thái chờ duyệt.');
   if (submission.review?.result) throw conflict('Báo cáo kết quả này đã được xem xét.');
   const latest = await Submission.findOne({ task: task._id }).sort({ submittedAt: -1 }).select('_id');
@@ -142,6 +144,7 @@ extensionsRouter.post('/:id/decide', async (req, res) => {
       extension: extension._id,
     });
     task.deadline = extension.newDeadline;
+    task.deadlineTentative = undefined;
     task.overdueNotifiedAt = undefined; // hạn mới: nếu lại quá hạn thì báo lại
     await task.save();
   }

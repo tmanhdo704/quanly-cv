@@ -265,8 +265,8 @@ export default function Guide() {
             </li>
             <li>
               Chuyển cho chuyên viên trên DNIS: máy có cài tiện ích DNIS (<Link to="/ca-nhan">Trang cá nhân</Link>) thì mở văn bản trên DNIS, bấm{' '}
-              <strong>Chuyển xử lý</strong>, xem và sửa bảng <strong>Gợi ý chia việc</strong>, bấm <strong>Điền vào DNIS</strong>, kiểm tra rồi tự bấm{' '}
-              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Máy không cài tiện ích thì giao việc trong phần mềm rồi dùng nút{' '}
+              <strong>Chuyển xử lý</strong>, xem và sửa bảng <strong>Gợi ý giao việc</strong>, bấm <strong>Điền vào DNIS</strong>, kiểm tra rồi tự bấm{' '}
+              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Hạn lấy theo ô Hạn xử lý trên DNIS, không có thì theo văn bản; cả hai đều không ghi thì là <strong>Hạn tạm</strong> 7 ngày: chưa tính chậm tới khi lãnh đạo bấm Xác nhận hạn này hoặc đặt hạn khác. Người chỉ <strong>Xem để biết</strong> thì không thành việc. Máy không cài tiện ích thì giao việc trong phần mềm rồi dùng nút{' '}
               <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
             </li>
           </ol>
@@ -356,6 +356,11 @@ export default function Guide() {
             <li>
               <strong>Khi trả lại</strong>: chọn <strong>Sai sót lớn về nội dung</strong> (sai căn cứ, thẩm quyền, số liệu, thiếu nội dung bắt buộc… – trừ 25% chất
               lượng của sản phẩm đó) hoặc <strong>Chỉnh sửa nhỏ</strong> (câu chữ, thể thức, theo chỉ đạo mới – không trừ).
+              <br />
+              <strong>Bị trả trên DNIS</strong> (văn thư, lúc trình ký…): phần mềm không tự biết, lãnh đạo mở công việc, mục <strong>Các lần bị trả</strong>, bấm{' '}
+              <strong>Ghi lần bị trả trên DNIS</strong> (ghi được cả khi việc đã duyệt). Văn bản đã về lại chuyên viên thì chọn <strong>làm tiếp</strong>: việc trở về Trả lại,
+              chuyên viên sửa rồi báo cáo lại. Mọi lần bị trả đều được đếm ở cột <strong>Bị trả</strong> của bảng điểm, chỉ sai
+              sót lớn mới trừ điểm. Việc phải chỉnh nhiều lần theo tính chất thì đánh dấu <strong>Việc cập nhật liên tục</strong>: vẫn đếm, không trừ.
             </li>
             <li>
               Người đang làm không hoàn thành được: mở việc, bấm <B>Chuyển giao…</B>, chọn người nhận. Việc cũ vẫn tính vào khối lượng giao của người cũ; người nhận được

@@ -64,13 +64,15 @@ async function handle(msg) {
       return call(await tokenOf(d.dnisUser), docPath(d, `/big/${encodeURIComponent(d.upload)}/done`), { dnisUser: d.dnisUser, ...json({ name: d.name, size: d.size, mime: d.mime }) });
     case 'filesState':
       return call(await tokenOf(d.dnisUser), docPath(d, '/files-state'), { dnisUser: d.dnisUser, ...json({ failed: d.failed, names: d.names || [] }) });
+    case 'probe':
+      return call(await tokenOf(d.dnisUser), '/probe', { dnisUser: d.dnisUser, ...json({ row: d.row, logs: d.logs }) });
     // Bảng chia việc trong cửa sổ Chuyển xử lý.
     case 'plan':
       return call(await tokenOf(d.dnisUser), docPath(d, '/plan'), { dnisUser: d.dnisUser, ...json({ people: d.people }) });
     case 'draft':
       return call(await tokenOf(d.dnisUser), docPath(d, '/draft'), { dnisUser: d.dnisUser, ...json({ people: d.people, rows: d.rows }) });
     case 'roles':
-      return call(await tokenOf(d.dnisUser), docPath(d, '/roles'), { dnisUser: d.dnisUser, ...json({ xlc: d.xlc, ph: d.ph }) });
+      return call(await tokenOf(d.dnisUser), docPath(d, '/roles'), { dnisUser: d.dnisUser, ...json({ xlc: d.xlc, ph: d.ph, xem: d.xem, deadline: d.deadline }) });
     // Đang làm tới bước nào / kết quả lượt vừa xong: cửa sổ tiện ích đang mở tự hiện theo.
     case 'progress':
       await chrome.storage.local.set({ progress: { step: String(d.step || ''), at: Date.now() } });

@@ -19,7 +19,7 @@ function DeadlineCell({ task }) {
   else if (open && d > 0 && d <= 2) note = <span className="warn small">còn {d} ngày</span>;
   return (
     <span className="deadline">
-      Hạn {formatDate(task.deadline)} {note}
+      Hạn {formatDate(task.deadline)} {task.deadlineTentative && open && <span className="muted small">(tạm)</span>} {note}
     </span>
   );
 }

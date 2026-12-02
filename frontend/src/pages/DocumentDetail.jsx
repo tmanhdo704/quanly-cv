@@ -323,7 +323,8 @@ export default function DocumentDetail() {
         {permissions.canManage && doc.dnisNote && <p className="alert alert-warn">Tiện ích DNIS chưa tự giao hết việc: {doc.dnisNote}.</p>}
         {permissions.canManage && doc.source === 'dnis' && tasks.length > 0 && (
           <p className="muted small">
-            Chuyển cho chuyên viên trên DNIS: mở văn bản trên DNIS, bấm Chuyển xử lý rồi bấm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
+            Chuyển cho chuyên viên trên DNIS: mở văn bản trên DNIS, bấm Chuyển xử lý. Máy có tiện ích DNIS: xem bảng Gợi ý giao việc, bấm <strong>Điền vào DNIS</strong>. Máy không có
+            tiện ích: bấm nút dấu trang <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>. Cuối cùng tự bấm Chuyển.
           </p>
         )}
         {tasks.length ? (

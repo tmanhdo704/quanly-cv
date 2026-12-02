@@ -90,6 +90,7 @@ export function taskPermissions(user, task, { hasPendingExtension = false } = {}
     canStart: isAssignee && task.status === 'nhan',
     canSubmit: isAssignee && ['dang_lam', 'tra_lai'].includes(task.status),
     canReview: manage && task.status === 'nop',
+    canReturn: manage && !['tao', 'huy', 'tu_choi'].includes(task.status), // ghi lần bị trả trên DNIS
     canCancel: manage && open,
     canRequestExtension:
       isAssignee && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status) && !hasPendingExtension,

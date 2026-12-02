@@ -34,8 +34,8 @@ const userSchema = new Schema(
     dnisUsername: { type: String, trim: true, lowercase: true, maxlength: 100 },
     // Mã kết nối của tiện ích Chrome "Quản lý công việc – DNIS" (chỉ lưu bản băm SHA-256; mã gốc hiện một lần khi tạo).
     dnisSync: {
-      // dnisUser: tài khoản DNIS duy nhất được gửi dữ liệu bằng mã này.
-      type: new Schema({ hash: String, createdAt: Date, lastUsedAt: Date, dnisUser: String }, { _id: false }),
+      // dnisUser: tài khoản DNIS duy nhất được gửi dữ liệu bằng mã này. boundAt: lúc kết nối lần đầu; chỉ lần chuyển sau lúc này mới tự giao việc.
+      type: new Schema({ hash: String, createdAt: Date, boundAt: Date, lastUsedAt: Date, dnisUser: String }, { _id: false }),
       default: undefined,
       select: false,
     },
