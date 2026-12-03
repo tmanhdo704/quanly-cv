@@ -1,5 +1,5 @@
 // Cầu nối: trang DNIS (page.js) ↔ phần nền của tiện ích (bg.js). Chỉ chuyển đúng các loại tin của tiện ích.
-const TYPES = new Set(['hello', 'scan', 'probe', 'log', 'file', 'big', 'bigPart', 'bigDone', 'filesState', 'plan', 'draft', 'roles', 'status', 'progress']);
+const TYPES = new Set(['hello', 'scan', 'pending', 'probe', 'log', 'drafts', 'draftLog', 'mode', 'file', 'big', 'bigPart', 'bigDone', 'filesState', 'plan', 'draft', 'roles', 'status', 'progress']);
 window.addEventListener('message', (e) => {
   if (e.source !== window || !e.data || typeof e.data.__qlcvToBg !== 'string' || !TYPES.has(e.data.type)) return;
   const id = e.data.__qlcvToBg;

@@ -9,6 +9,7 @@ const statusChangeSchema = new Schema(
     from: { type: String, enum: [...STATUS_VALUES, null] },
     to: { type: String, enum: STATUS_VALUES, required: true },
     by: ref('User'),
+    byName: { type: String, maxlength: 120 }, // người thao tác trên DNIS chưa có tài khoản trong phần mềm (văn thư…)
     at: { type: Date, required: true },
     note: { type: String, maxlength: 2000 },
   },
@@ -105,7 +106,7 @@ const taskSchema = new Schema(
     majorReturns: { type: Number, default: 0 },
     // Việc cập nhật liên tục (số liệu, hồ sơ phải chỉnh nhiều lần theo tính chất): vẫn ghi mọi lần bị trả nhưng không trừ điểm.
     continuous: { type: Boolean, default: false },
-    // Lần bị trả trên DNIS (văn thư, cấp ký…) do lãnh đạo ghi lại. Cũng cộng vào returnCount, majorReturns.
+    // Lần bị trả trên DNIS (văn thư, cấp ký…): lãnh đạo ghi tay, hoặc tiện ích tự ghi theo lịch sử dự thảo. Cũng cộng vào returnCount, majorReturns.
     dnisReturns: [
       new Schema({
         at: { type: Date, required: true },
@@ -114,6 +115,8 @@ const taskSchema = new Schema(
         major: { type: Boolean, required: true },
         recordedBy: ref('User'),
         recordedAt: Date,
+        auto: Boolean, // tiện ích tự ghi theo lịch sử DNIS (chưa phân loại mức độ)
+        actId: String, // mã dòng lịch sử DNIS: không ghi trùng
       }),
     ],
     // Chậm tiến độ do nguyên nhân khách quan đã được người giao việc xác nhận: không trừ điểm tiến độ.

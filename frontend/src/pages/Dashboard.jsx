@@ -261,7 +261,65 @@ function Summary({ leader, mine, kpi, onTab }) {
 const list = (items, render, empty) => (items.length ? items.map(render) : <Empty>{empty}</Empty>);
 
 /** Các thẻ "Cần xử lý" theo vai trò. Mỗi thẻ: key, nhãn, số, nội dung. */
-function workTabs({ leader, mine, reload, hasMine }) {
+/** Dự thảo trên DNIS mà phần mềm chưa chắc thuộc việc nào: lãnh đạo chọn một lần. */
+function DraftInbox({ items, reload }) {
+  const [pick, setPick] = useState({});
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState(null);
+  const send = async (d, body) => {
+    setBusy(d.id);
+    setError(null);
+    try {
+      await api.post(`/dnis-drafts/${d.id}/link`, body);
+      reload();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <>
+      <p className="muted small">Dự thảo trình trên DNIS mà phần mềm chưa biết thuộc việc nào. Chọn việc để phần mềm tự ghi các lần trình, bị trả, duyệt.</p>
+      <ErrorBox error={error} />
+      {items.map((d) => (
+        <div key={d.id} className="task-item">
+          <span className="task-main">
+            <span className="task-name">{[d.number, d.summary].filter(Boolean).join(' – ') || 'Dự thảo'}</span>
+            <span className="task-meta">
+              <span>Người soạn: {d.author}</span>
+              <span>{d.linkNote}</span>
+            </span>
+            <span className="row" style={{ marginTop: 6 }}>
+              {d.candidates.length > 0 && (
+                <>
+                  <select value={pick[d.id] ?? d.candidates[0].id} onChange={(e) => setPick({ ...pick, [d.id]: e.target.value })} aria-label="Thuộc công việc">
+                    {d.candidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn btn-small btn-primary" disabled={busy === d.id} onClick={() => send(d, { task: pick[d.id] ?? d.candidates[0].id })}>
+                    Gắn
+                  </button>
+                </>
+              )}
+              <button type="button" className={`btn btn-small ${d.candidates.length ? '' : 'btn-primary'}`} disabled={busy === d.id} onClick={() => send(d, { advice: true })} title="Không thuộc việc nào được giao: tạo việc Tham mưu (điểm cộng)">
+                Là tham mưu
+              </button>
+              <button type="button" className="btn btn-small" disabled={busy === d.id} onClick={() => send(d, { ignore: true })}>
+                Không theo dõi
+              </button>
+            </span>
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
   const pendingExt = new Set(mine.pendingExtensionTaskIds);
   const myNew = (t) => <NewTaskCard key={t.id} t={t} canExtend={!pendingExt.has(t.id)} onChanged={reload} />;
   const myLine = (t) => (
@@ -309,6 +367,7 @@ function workTabs({ leader, mine, reload, hasMine }) {
           'Không có văn bản chờ xử lý hoặc đang xử lý.',
         ),
       },
+      ...(drafts.length ? [{ key: 'du-thao-dnis', label: 'Dự thảo chờ gắn', count: drafts.length, content: <DraftInbox items={drafts} reload={reload} /> }] : []),
       { key: 'theo-nguoi', label: 'Theo người', content: <Workload rows={leader.workload} /> },
       ...(leader.drafts.length ? [{ key: 'du-thao', label: 'Dự thảo', count: leader.drafts.length, content: leader.drafts.map((t) => <TaskLine key={t.id} t={t} />) }] : []),
       ...(hasMine
@@ -370,9 +429,12 @@ export default function Dashboard() {
     [ym, person],
   );
   const users = useApi(() => (team ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [team]);
+  const leaderView = can('nhap_van_ban') || can('phe_duyet');
+  const drafts = useApi(() => (leaderView ? api.get('/dnis-drafts') : Promise.resolve({ items: [] })), [leaderView]);
   const reloadAll = () => {
     d.reload();
     cal.reload();
+    drafts.reload();
   };
   useOnDataChange(reloadAll);
   const reload = () => {
@@ -384,7 +446,7 @@ export default function Dashboard() {
   if (d.error) return <ErrorBox error={d.error} />;
   const { mine, leader, myKpi, teamKpi, period } = d.data;
   const hasMine = mine.newTasks.length + mine.inProgress.length + mine.waitingReview.length > 0;
-  const tabs = workTabs({ leader, mine, reload, hasMine });
+  const tabs = workTabs({ leader, mine, reload, hasMine, drafts: drafts.data?.items ?? [] });
   const activeKey = tab && tabs.some((t) => t.key === tab) ? tab : (tabs.find((t) => t.count > 0) ?? tabs[0]).key;
   const active = tabs.find((t) => t.key === activeKey);
 

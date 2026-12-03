@@ -34,6 +34,14 @@ function b64ToBlob(b64, mime) {
   return new Blob([bytes], { type: mime || 'application/octet-stream' });
 }
 
+// Dấu đỏ trên biểu tượng tiện ích khi lượt đồng bộ gần nhất có lỗi (hết phiên DNIS…), để lãnh đạo thấy mà không phải mở.
+async function badge(s) {
+  const bad = (s.errors || []).length > 0 && !s.notConnected;
+  await chrome.action.setBadgeText({ text: bad ? '!' : '' });
+  if (bad) await chrome.action.setBadgeBackgroundColor({ color: '#c62828' });
+  await chrome.action.setTitle({ title: bad ? `Quản lý công việc – DNIS: lỗi đồng bộ. ${String(s.errors[0]).slice(0, 200)}` : 'Quản lý công việc – DNIS' });
+}
+
 async function handle(msg) {
   const d = msg.data || {};
   switch (msg.type) {
@@ -44,7 +52,7 @@ async function handle(msg) {
     case 'scan':
       return call(await tokenOf(d.dnisUser), '/scan', { dnisUser: d.dnisUser, ...json({ rows: d.rows || [] }) });
     case 'log':
-      return call(await tokenOf(d.dnisUser), `/docs/${encodeURIComponent(d.dnisId)}/log`, { dnisUser: d.dnisUser, ...json({ logs: d.logs || [] }) });
+      return call(await tokenOf(d.dnisUser), `/docs/${encodeURIComponent(d.dnisId)}/log`, { dnisUser: d.dnisUser, ...json({ logs: d.logs || [], replies: d.replies }) });
     case 'file': {
       const fd = new FormData();
       fd.append('files', b64ToBlob(d.b64, d.mime), d.name);
@@ -64,6 +72,14 @@ async function handle(msg) {
       return call(await tokenOf(d.dnisUser), docPath(d, `/big/${encodeURIComponent(d.upload)}/done`), { dnisUser: d.dnisUser, ...json({ name: d.name, size: d.size, mime: d.mime }) });
     case 'filesState':
       return call(await tokenOf(d.dnisUser), docPath(d, '/files-state'), { dnisUser: d.dnisUser, ...json({ failed: d.failed, names: d.names || [] }) });
+    case 'drafts':
+      return call(await tokenOf(d.dnisUser), '/drafts', { dnisUser: d.dnisUser, ...json({ rows: d.rows }) });
+    case 'draftLog':
+      return call(await tokenOf(d.dnisUser), `/drafts/${encodeURIComponent(d.dnisId)}/log`, { dnisUser: d.dnisUser, ...json({ logs: d.logs, gone: Boolean(d.gone) }) });
+    case 'mode':
+      return call(await tokenOf(d.dnisUser), docPath(d, '/mode'), { dnisUser: d.dnisUser, ...json({ forInfo: Boolean(d.forInfo) }) });
+    case 'pending':
+      return call(await tokenOf(d.dnisUser), '/pending', { dnisUser: d.dnisUser, ...json({ ids: d.ids || [] }) });
     case 'probe':
       return call(await tokenOf(d.dnisUser), '/probe', { dnisUser: d.dnisUser, ...json({ row: d.row, logs: d.logs }) });
     // Bảng chia việc trong cửa sổ Chuyển xử lý.
@@ -79,6 +95,7 @@ async function handle(msg) {
       return {};
     case 'status':
       await chrome.storage.local.set({ lastStatus: { ...d, at: Date.now() }, progress: null });
+      await badge(d);
       return {};
     default:
       throw new Error('Không rõ yêu cầu');

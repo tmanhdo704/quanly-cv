@@ -1,15 +1,16 @@
 import { Router } from 'express';
+import { dnisKey } from '../services/dnisLog.js';
 import { z } from 'zod';
-import { LEVELS, PRIORITY_VALUES } from '../constants.js';
+import { LEVELS, PRIORITY_VALUES, STATUS } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
-import { Document, StoredFile } from '../models/index.js';
+import { Comment, DnisDraft, Document, Extension, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { canViewDocument, documentProgress, documentStatus, sortByArrival, withProgress } from '../services/documents.js';
 import { suggestTasks } from '../services/suggest.js';
 import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
-import { badRequest, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
+import { badRequest, conflict, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
 import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { commitTask, prepareTask, serializeTask } from './tasks.js';
 
@@ -82,7 +83,7 @@ router.get('/', async (req, res) => {
   const q = parse(
     z.object({
       q: z.string().trim().max(200).optional(),
-      status: z.enum(['chua_giao', 'dang_xu_ly', 'qua_han', 'hoan_thanh']).optional(),
+      status: z.enum(['chua_giao', 'dang_xu_ly', 'qua_han', 'hoan_thanh', 'de_biet', 'khong_giao']).optional(),
     }),
     req.query,
   );
@@ -96,9 +97,9 @@ router.get('/', async (req, res) => {
   }
   // Tính trạng thái trên mọi văn bản (chỉ lấy vài trường) rồi mới cắt 300 dòng, để văn bản cũ chưa giao không bị sót.
   const now = new Date();
-  const all = await Document.find(filter).select('deadline receivedDate arrivalNumber createdAt').lean();
+  const all = await Document.find(filter).select('deadline receivedDate arrivalNumber createdAt forInfo dnisLeftAt').lean();
   const progress = await documentProgress(all.map((d) => d._id), now);
-  const counts = { chua_giao: 0, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0 };
+  const counts = { chua_giao: 0, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 };
   const matched = all.filter((d) => {
     const status = documentStatus(d, progress.get(String(d._id)), now);
     counts[status] += 1;
@@ -252,7 +253,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
   if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa giao việc trong Quản lý công việc. Hãy giao việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
 
   // Ghép tài khoản với cán bộ trên DNIS: theo tên đăng nhập DNIS đã lưu, nếu chưa có thì theo họ tên (chỉ khi trùng đúng một người).
-  const byU = new Map(people.map((p) => [p.u, p]));
+  const byU = new Map(people.map((p) => [dnisKey(p.u), p]));
   const byName = new Map();
   for (const p of people) {
     const k = norm(p.name);
@@ -267,7 +268,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
     let p = a.dnisUsername ? byU.get(a.dnisUsername) : null;
     if (!p && !a.dnisUsername) {
       p = byName.get(norm(a.name)) || null;
-      if (p && !(await User.exists({ dnisUsername: p.u, _id: { $ne: a._id } }))) await User.updateOne({ _id: a._id }, { dnisUsername: p.u });
+      if (p && !(await User.exists({ dnisUsername: dnisKey(p.u), _id: { $ne: a._id } }))) await User.updateOne({ _id: a._id }, { dnisUsername: dnisKey(p.u) });
     }
     if (p) matched.set(id, { u: p.u, name: a.name });
     else missing.push({ id, name: a.name });
@@ -363,6 +364,28 @@ router.delete('/:id/files/:fileId', requireLeader, async (req, res) => {
   await file.deleteOne();
   await (await getStorage()).remove(file.key).catch((err) => console.error('Không xoá được file trên kho:', err));
   res.json({ ok: true });
+});
+
+// Gỡ văn bản khỏi phần mềm (văn bản thử, văn bản đã xoá trên DNIS…). Chỉ khi không còn việc nào ngoài việc đã huỷ.
+router.delete('/:id', requireLeader, async (req, res) => {
+  const doc = await loadDocument(req);
+  const tasks = await Task.find({ document: doc._id }).select('status sourceFiles');
+  if (tasks.some((t) => t.status !== STATUS.HUY)) throw conflict('Văn bản còn công việc chưa huỷ: huỷ các việc đó trước rồi mới gỡ được.');
+  const ids = tasks.map((t) => t._id);
+  const files = await StoredFile.find({ $or: [{ document: doc._id }, { task: { $in: ids } }] });
+  await Promise.all([
+    Submission.deleteMany({ task: { $in: ids } }),
+    Comment.deleteMany({ task: { $in: ids } }),
+    Extension.deleteMany({ task: { $in: ids } }),
+    Notification.deleteMany({ task: { $in: ids } }),
+    DnisDraft.updateMany({ task: { $in: ids } }, { $unset: { task: 1 }, link: 'ignored' }),
+  ]);
+  await Task.deleteMany({ _id: { $in: ids } });
+  await StoredFile.deleteMany({ _id: { $in: files.map((f) => f._id) } });
+  await doc.deleteOne();
+  const storage = await getStorage();
+  for (const f of files) await storage.remove(f.key).catch((err) => console.error('Không xoá được file trên kho:', err));
+  res.json({ ok: true, tasks: ids.length });
 });
 
 export default router;

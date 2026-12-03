@@ -29,6 +29,8 @@ const submissionSchema = new Schema(
     content: { type: String, trim: true, maxlength: 20000, default: '' },
     files: [ref('StoredFile')],
     submittedAt: { type: Date, required: true },
+    // Lần trình ký trên DNIS mà tiện ích đã ghi thành báo cáo này (mã dòng lịch sử): để không ghi trùng.
+    dnisActId: String,
     review: {
       result: { type: String, enum: Object.values(REVIEW_RESULT) },
       comment: { type: String, maxlength: 5000 },
@@ -36,6 +38,7 @@ const submissionSchema = new Schema(
       majorError: Boolean,
       by: ref('User'),
       at: Date,
+      dnisActId: String, // bước trả/duyệt trên DNIS tương ứng
     },
   },
   { timestamps: true },
@@ -121,6 +124,11 @@ const documentSchema = new Schema(
     dnisFileTries: { type: Number, min: 0 }, // số lần lấy file từ DNIS chưa đủ (còn file lỗi thì lượt sau lấy tiếp); 0/không có = đủ
     dnisCheckedAt: Date,
     dnisNote: { type: String, maxlength: 500 },
+    // Dự thảo soạn bằng nút "Văn bản trả lời" của văn bản này trên DNIS (mã dự thảo): gắn dự thảo với việc chắc chắn hơn.
+    dnisReplies: { type: [String], default: undefined },
+    // Lãnh đạo chọn "Chỉ để biết" ở cửa sổ Chuyển xử lý: chuyển trên DNIS không tạo việc, không tính KPI.
+    forInfo: { type: new Schema({ by: ref('User'), at: Date }, { _id: false }), default: undefined },
+    dnisLeftAt: Date, // lúc thấy văn bản đã rời hộp "chờ xử lý" của lãnh đạo trên DNIS (lãnh đạo đã xử lý)
     // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.
     content: { type: String, maxlength: 100000, default: '' },
     files: [ref('StoredFile')],
@@ -133,6 +141,48 @@ documentSchema.index({ createdAt: -1 });
 documentSchema.index({ dnisId: 1 }, { partialFilterExpression: { dnisId: { $type: 'string' } } });
 documentSchema.index({ updatedAt: -1 });
 export const Document = mongoose.model('Document', documentSchema);
+
+// Dự thảo văn bản đi trên DNIS (tiện ích ở máy lãnh đạo đọc): các bước trình, trả, chuyển văn thư, ban hành → mốc của công việc đã gắn.
+const draftStepSchema = new Schema(
+  {
+    actId: { type: String, required: true }, // mã dòng lịch sử trên DNIS: mỗi dòng chỉ ghi một lần
+    action: { type: String, maxlength: 100 },
+    kind: { type: String, enum: ['trinh', 'tra', 'duyet', 'ban_hanh', 'khac'] },
+    byU: { type: String, maxlength: 100 },
+    byName: { type: String, maxlength: 120 },
+    toU: { type: [String], default: undefined }, // người nhận (Chuyển tới) trên DNIS
+    toNames: { type: [String], default: undefined },
+    at: Date, // giờ trên DNIS
+    done: Boolean, // đã ghi vào công việc (hoặc đã xét và bỏ qua)
+  },
+  { _id: false },
+);
+const dnisDraftSchema = new Schema(
+  {
+    unit: { ...ref('Unit'), index: true },
+    dnisId: { type: String, required: true, maxlength: 30 },
+    number: { type: String, maxlength: 100, default: '' },
+    summary: { type: String, maxlength: 1000, default: '' },
+    authorU: { type: String, maxlength: 100 },
+    authorName: { type: String, maxlength: 120 },
+    author: ref('User'),
+    task: ref('Task'),
+    // none: chưa gắn; auto: phần mềm tự gắn (chắc chắn); confirmed: lãnh đạo gắn; ignored: không theo dõi.
+    link: { type: String, enum: ['none', 'auto', 'confirmed', 'ignored'], default: 'none' },
+    linkNote: { type: String, maxlength: 300 },
+    steps: [draftStepSchema],
+    from: ref('User'),
+    firstSeenAt: Date,
+    lastSeenAt: Date,
+    readAt: Date,
+    issuedAt: Date,
+    goneAt: Date, // lịch sử cho thấy dự thảo đã bị xoá trên DNIS
+  },
+  { timestamps: true },
+);
+dnisDraftSchema.index({ unit: 1, dnisId: 1 }, { unique: true });
+dnisDraftSchema.index({ task: 1 });
+export const DnisDraft = mongoose.model('DnisDraft', dnisDraftSchema);
 
 // Mảnh của file lớn tiện ích DNIS đang gửi lên (Vercel chỉ nhận ~4,5 MB mỗi lần gọi). Ghép xong thì xoá; gửi dở thì tự hết hạn sau 2 giờ.
 const uploadPartSchema = new Schema({

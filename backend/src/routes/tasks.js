@@ -14,7 +14,8 @@ import {
   UNASSIGNED_STATUSES,
 } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
-import { CatalogItem, Comment, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
+import { CatalogItem, Comment, DnisDraft, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
+import { summary as draftSummary } from '../services/dnisDrafts.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
@@ -382,8 +383,10 @@ router.get('/:id', async (req, res) => {
     late: days != null && days > 0,
   };
   const hasPendingExtension = extensions.some((e) => e.status === EXTENSION_STATUS.CHO_DUYET);
+  const drafts = (await DnisDraft.find({ task: task._id, link: { $in: ['auto', 'confirmed'] } }).sort({ firstSeenAt: 1 })).map(draftSummary);
   res.json({
     task: serializeTask(task),
+    drafts,
     submissions,
     extensions,
     coordination,

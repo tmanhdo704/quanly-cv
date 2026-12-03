@@ -34,7 +34,9 @@ export default function TaskDetail() {
   if (detail.loading && !detail.data) return <Loading />;
   if (detail.error) return <ErrorBox error={detail.error} />;
 
-  const { task, submissions, extensions, coordination = [], scoring, permissions: p } = detail.data;
+  const { task, submissions, extensions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
+  // Việc có dự thảo trên DNIS đang được tiện ích theo dõi: trình, trả, duyệt làm trên DNIS, phần mềm tự ghi.
+  const viaDnis = drafts.some((d) => ['auto', 'confirmed'].includes(d.link) && !d.goneAt);
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -58,7 +60,7 @@ export default function TaskDetail() {
           <h1>{task.title}</h1>
           <StatusBadge status={task.status} overdue={task.isOverdue} />
         </div>
-        <NextStep task={task} p={p} extensions={extensions} />
+        <NextStep task={task} p={p} extensions={extensions} viaDnis={viaDnis} />
         {task.document && (
           <p className="doc-link">
             Thuộc văn bản:{' '}
@@ -166,7 +168,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} onDone={reload} />}
+      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -186,6 +188,8 @@ export default function TaskDetail() {
           <Empty>Chưa có báo cáo kết quả.</Empty>
         )}
       </section>
+
+      <DraftsSection drafts={drafts} canManage={p.canReturn} onChange={reload} />
 
       <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} />
 
@@ -207,7 +211,7 @@ export default function TaskDetail() {
 }
 
 /** Ô "Bước tiếp theo": nói rõ người đang xem cần làm gì với công việc này. */
-function NextStep({ task, p, extensions }) {
+function NextStep({ task, p, extensions, viaDnis }) {
   const { user } = useAuth();
   const isAssignee = task.assignee?.id === user.id;
   const assignee = task.assignee?.name ?? 'người thực hiện';
@@ -231,6 +235,20 @@ function NextStep({ task, p, extensions }) {
         Khi bắt đầu xử lý, bấm <B>Bắt đầu thực hiện</B>.
       </>
     );
+  } else if (p.canSubmit && task.status === 'tra_lai' && viaDnis) {
+    title = 'Dự thảo bị trả lại để chỉnh sửa';
+    body = (
+      <>
+        Xem ý kiến trên DNIS và ở mục <strong>Các lần bị trả</strong>. Chỉnh sửa dự thảo rồi <strong>trình lại trên DNIS</strong>: phần mềm tự ghi lần trình, đồng chí không phải báo cáo ở đây.
+      </>
+    );
+  } else if (p.canSubmit && viaDnis) {
+    title = 'Đang thực hiện';
+    body = (
+      <>
+        Dự thảo của việc này đang theo dõi trên DNIS. Xong thì <strong>trình trên DNIS</strong>: phần mềm tự ghi, không phải báo cáo ở đây.
+      </>
+    );
   } else if (p.canSubmit && task.status === 'tra_lai') {
     title = 'Kết quả bị trả lại để chỉnh sửa';
     body = (
@@ -251,9 +269,19 @@ function NextStep({ task, p, extensions }) {
         )}
       </>
     );
+  } else if (isAssignee && task.status === 'nop' && viaDnis) {
+    title = 'Đã trình trên DNIS';
+    body = <>Đang chờ {leader} xem trên DNIS. Lãnh đạo trả hay chuyển văn thư, phần mềm tự ghi và báo cho đồng chí.</>;
   } else if (isAssignee && task.status === 'nop') {
     title = 'Đã gửi báo cáo kết quả';
     body = <>Đang chờ {leader} phê duyệt. Đồng chí sẽ nhận được thông báo khi có kết quả.</>;
+  } else if (p.canReview && viaDnis) {
+    title = `${assignee} đã trình dự thảo trên DNIS`;
+    body = (
+      <>
+        Xử lý trên DNIS như thường lệ: <strong>Chuyển Văn thư</strong> là duyệt, <strong>Trả Chuyên viên</strong> là trả lại. Phần mềm tự ghi sau lần đồng bộ kế tiếp, không phải bấm ở đây.
+      </>
+    );
   } else if (p.canReview) {
     title = `${assignee} đã báo cáo kết quả`;
     body = (
@@ -798,14 +826,64 @@ function CancelModal({ task, onClose, onSaved }) {
 const RETURN_SOURCES = { van_thu: 'Văn thư trả', trinh_ky: 'Trình ký bị trả', lanh_dao: 'Lãnh đạo trả', khac: 'Khác' };
 
 /** Mọi lần công việc bị trả: trả trong phần mềm và trả trên DNIS (lãnh đạo ghi lại). */
+const DRAFT_STEP = { trinh: 'Trình ký', tra: 'Bị trả', duyet: 'Lãnh đạo duyệt', ban_hanh: 'Ban hành', khac: '' };
+
+/** Dự thảo trên DNIS gắn với việc này: các bước trình, trả, duyệt, ban hành tiện ích đã đọc (giờ trên DNIS). */
+function DraftsSection({ drafts, canManage, onChange }) {
+  const { busy, error, run } = useAction();
+  if (!drafts.length) return null;
+  const unlink = (d) =>
+    window.confirm('Bỏ gắn dự thảo này khỏi công việc? Các mốc đã ghi vẫn giữ; phần mềm thôi đọc tiếp dự thảo này.') &&
+    run(async () => {
+      await api.post(`/dnis-drafts/${d.id}/link`, { task: null });
+      onChange();
+    });
+  return (
+    <section className="card">
+      <h2>Dự thảo trên DNIS</h2>
+      <ErrorBox error={error} />
+      {drafts.map((d) => (
+        <div key={d.id} className="draft-block">
+          <div className="row-between">
+            <div>
+              <strong>{d.summary || 'Dự thảo'}</strong>
+              {d.number && <span className="muted"> · {d.number}</span>}
+              <div className="muted small">
+                {d.link === 'auto' ? `Tự gắn: ${d.linkNote}` : d.linkNote}
+                {d.issuedAt && ` · Đã ban hành ${formatDate(d.issuedAt)}`}
+                {d.goneAt && ' · Có thể đã bị xoá trên DNIS'}
+              </div>
+            </div>
+            {canManage && (
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => unlink(d)}>
+                Bỏ gắn
+              </button>
+            )}
+          </div>
+          <ul className="timeline small">
+            {d.steps.map((s, i) => (
+              <li key={i}>
+                {formatDateTime(s.at)} · {s.by} · {s.action}
+                {s.kind === 'tra' && s.to?.length > 0 && ` → ${s.to.join(', ')}`}
+                {DRAFT_STEP[s.kind] && s.kind !== 'trinh' && s.action !== DRAFT_STEP[s.kind] ? ` (${DRAFT_STEP[s.kind]})` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function ReturnsSection({ task, submissions, p, onChange }) {
   const [open, setOpen] = useState(false);
   const { busy, error, run } = useAction();
   const rows = [
     ...submissions
-      .filter((s) => s.review?.result === 'tra_lai')
+      // Lần trả tiện ích tự ghi đã có ở dòng DNIS bên dưới: không hiện hai lần.
+      .filter((s) => s.review?.result === 'tra_lai' && !(s.review.dnisActId && (task.dnisReturns ?? []).some((r) => r.actId === s.review.dnisActId)))
       .map((s) => ({ key: s.id, at: s.review.at, where: 'Trả trong phần mềm', by: s.review.by?.name, note: s.review.comment, major: s.review.majorError })),
-    ...(task.dnisReturns ?? []).map((r) => ({ key: r.id ?? r._id, at: r.at, where: `DNIS: ${RETURN_SOURCES[r.source]}`, by: r.recordedBy?.name, note: r.note, major: r.major, dnis: true })),
+    ...(task.dnisReturns ?? []).map((r) => ({ key: r.id ?? r._id, at: r.at, where: `DNIS: ${RETURN_SOURCES[r.source]}`, by: r.auto ? 'Tiện ích tự' : r.recordedBy?.name, note: r.note, major: r.major, auto: r.auto, dnis: true })),
   ].sort((a, b) => new Date(a.at) - new Date(b.at));
   const canRecord = p.canReturn;
   if (!rows.length && !canRecord) return null;
@@ -847,7 +925,7 @@ function ReturnsSection({ task, submissions, p, onChange }) {
                     {r.by && <div className="muted small">{r.dnis ? `${r.by} ghi` : r.by}</div>}
                   </td>
                   <td className="col-title">{r.note}</td>
-                  <td data-label="Điểm">{task.continuous ? 'Không trừ (cập nhật liên tục)' : r.major ? 'Trừ 25% chất lượng' : 'Không trừ'}</td>
+                  <td data-label="Điểm">{task.continuous ? 'Không trừ (cập nhật liên tục)' : r.major ? 'Trừ 25% chất lượng' : r.auto ? 'Chưa phân loại (chưa trừ)' : 'Không trừ'}</td>
                   <td>
                     {r.dnis && canRecord && (
                       <button type="button" className="btn btn-small btn-danger-outline" disabled={busy} onClick={() => remove(r)}>
@@ -945,7 +1023,7 @@ function ReturnModal({ task, onClose, onDone }) {
   );
 }
 
-function SubmitForm({ task, onDone }) {
+function SubmitForm({ task, onDone, viaDnis }) {
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
@@ -963,9 +1041,10 @@ function SubmitForm({ task, onDone }) {
       onDone();
     });
   };
-  return (
-    <form className="card highlight" onSubmit={submit}>
-      <h2>{task.status === 'tra_lai' ? 'Báo cáo lại kết quả (sau khi chỉnh sửa)' : 'Báo cáo kết quả thực hiện'}</h2>
+  const heading = task.status === 'tra_lai' ? 'Báo cáo lại kết quả (sau khi chỉnh sửa)' : 'Báo cáo kết quả thực hiện';
+  const form = (
+    <form className={viaDnis ? 'submit-inline' : 'card highlight'} onSubmit={submit}>
+      {!viaDnis && <h2>{heading}</h2>}
       <ErrorBox error={error} />
       <Field label="Nội dung báo cáo">
         <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tóm tắt kết quả đã thực hiện, những điểm cần lưu ý…" />
@@ -977,6 +1056,14 @@ function SubmitForm({ task, onDone }) {
         {busy ? 'Đang gửi…' : 'Gửi báo cáo kết quả'}
       </button>
     </form>
+  );
+  if (!viaDnis) return form;
+  // Trình trên DNIS thì phần mềm tự ghi; báo cáo tay chỉ để dự phòng (kết quả không qua DNIS).
+  return (
+    <details className="card">
+      <summary className="muted">{heading} bằng tay (chỉ khi kết quả không trình qua DNIS)</summary>
+      {form}
+    </details>
   );
 }
 
@@ -1281,7 +1368,7 @@ function History({ task }) {
             ? `${STATUS_LABELS[h.from]} → ${STATUS_LABELS[h.to]}`
             : `Tạo công việc (dự thảo)`,
       note: h.from === h.to ? null : h.note,
-      by: h.by?.name,
+      by: h.byName ? `${h.byName} (trên DNIS)` : h.by?.name,
     })),
     ...task.deadlineHistory.map((d) => ({
       at: d.at,

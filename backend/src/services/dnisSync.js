@@ -11,7 +11,7 @@ import { commitTask, prepareTask } from '../routes/tasks.js';
 import { findExisting, norm } from '../routes/documents.js';
 import { canAssignTo, getPermissionMatrix, permsFor } from './permissions.js';
 import { suggestTasks, mainTitle } from './suggest.js';
-import { isForwardAction, parseLog } from './dnisLog.js';
+import { dnisKey, isForwardAction, parseLog } from './dnisLog.js';
 import { resolveUnit, unitFilter } from './units.js';
 import { badRequest, formatDateVN, parseDeadline, sameId } from '../utils.js';
 
@@ -46,6 +46,7 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
   let updated = 0;
   const needFiles = [];
   const probe = [];
+  let skipped = 0;
   for (const r of rows) {
     const row = {
       dnisId: r.dnisId,
@@ -63,6 +64,7 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
     let doc = await findExisting(unit, row);
     if (!doc) {
       if (r.kind !== 'pending' && !confirmed) {
+        skipped += 1;
         if (row.receivedDate && row.receivedDate >= new Date(start.getTime() - 4 * DAY_MS) && probe.length < 30) probe.push(row.dnisId);
         continue;
       }
@@ -82,7 +84,22 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
     }
     if (r.hasFiles && ((!full.files.length && !full.dnisFiles.length) || (full.dnisFileTries > 0 && full.dnisFileTries < MAX_FILE_TRIES)) && full.source === 'dnis' && full.createdAt >= new Date(now.getTime() - 30 * DAY_MS)) needFiles.push(full.dnisId);
   }
-  return { created, updated, needFiles: [...new Set(needFiles)], probe: [...new Set(probe)] };
+  return { created, updated, skipped, needFiles: [...new Set(needFiles)], probe: [...new Set(probe)] };
+}
+
+/**
+ * Đọc trọn danh sách "chờ xử lý" của lãnh đạo: văn bản tiện ích của chính lãnh đạo này đưa vào mà không còn trong danh sách
+ * là lãnh đạo đã xử lý trên DNIS (ghi dnisLeftAt; không giao việc trong phòng thì thôi coi là chờ xử lý). Quay lại hộp chờ thì bỏ dấu.
+ */
+export async function markPendingBox(user, unit, ids, now = new Date()) {
+  const base = { ...unitFilter(unit), source: 'dnis', dnisFrom: user.dnisSync?.dnisUser };
+  const left = await Document.updateMany(
+    { ...base, dnisId: { $type: 'string', $nin: ids }, dnisLeftAt: null, createdAt: { $gte: new Date(now.getTime() - 45 * DAY_MS) } },
+    { $set: { dnisLeftAt: now } },
+    { timestamps: false },
+  );
+  const back = await Document.updateMany({ ...base, dnisId: { $in: ids }, dnisLeftAt: { $ne: null } }, { $unset: { dnisLeftAt: 1 } }, { timestamps: false });
+  return { left: left.modifiedCount, back: back.modifiedCount };
 }
 
 /** Văn bản đã xử lý mà phần mềm chưa có: chỉ nhập khi lịch sử cho thấy chính lãnh đạo này chuyển sau lúc kết nối. */
@@ -138,7 +155,7 @@ export async function planFor(user, doc, dnisPeople, now = new Date()) {
   const map = userMapper(people);
   const choices = [];
   for (const p of dnisPeople) {
-    const u = map(p);
+    const u = map({ ...p, u: dnisKey(p.u) });
     if (u && canAssignTo(user, u) && !choices.some((c) => sameId(c.id, u._id))) choices.push({ u: p.u, name: u.name, id: String(u._id) });
   }
   const uOf = (id) => choices.find((c) => sameId(c.id, id))?.u ?? null;
@@ -172,6 +189,7 @@ export async function planFor(user, doc, dnisPeople, now = new Date()) {
   }
   return {
     document: { id: String(doc._id), number: doc.number, summary: doc.summary },
+    forInfo: Boolean(doc.forInfo),
     hasContent: Boolean(doc.content),
     direction: (doc.direction || '').trim(),
     draft: Boolean(draft),
@@ -188,7 +206,7 @@ export async function saveDraft(user, doc, rows, dnisPeople, now = new Date()) {
   const out = [];
   for (const [i, r] of rows.entries()) {
     const p = dnisPeople.find((x) => x.u === r.u);
-    const u = p && map(p);
+    const u = p && map({ ...p, u: dnisKey(p.u) });
     if (!u || !canAssignTo(user, u)) throw badRequest(`Dòng ${i + 1}: chọn người thực hiện có tài khoản trong phần mềm.`);
     const deadline = parseDeadline(r.deadline);
     if (!deadline || deadline <= now) throw badRequest(`Dòng ${i + 1}: hạn phải sau thời điểm hiện tại.`);
@@ -206,6 +224,7 @@ export async function saveDraft(user, doc, rows, dnisPeople, now = new Date()) {
 
 /** Ô đang tích trên DNIS lúc lãnh đạo chuyển. Chỉ là gợi ý vai trò; việc chỉ được giao khi lịch sử DNIS xác nhận đã chuyển. */
 export async function saveRoles(user, doc, { xlc, ph, xem = [], deadline }, now = new Date()) {
+  [xlc, ph, xem] = [xlc, ph, xem].map((a) => a.map(dnisKey));
   await Document.updateOne({ _id: doc._id }, { $set: { dnisRoles: { xlc, ph, xem, deadline: deadline || undefined, by: user._id, at: now } }, $unset: { dnisCheckedAt: 1 } }, { timestamps: false });
 }
 
@@ -299,6 +318,11 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     // Bảng chia việc lãnh đạo đã sửa trên DNIS (nếu có) chỉ dùng cho lần chuyển của chính người đó, sau khi soạn bảng.
     const fitsEvent = (x) => (ev) => ev.at >= new Date(new Date(x.at).getTime() - SKEW_MS);
     const fits = (x) => x && sameId(x.by, actor._id) && fitsEvent(x)(e);
+    // Lãnh đạo chọn "Chỉ để biết" trước khi chuyển: không tạo việc.
+    if (fits(doc.forInfo)) {
+      notes.push('lãnh đạo chọn "Chỉ để biết": không giao việc, không tính KPI');
+      continue;
+    }
     const draft = fits(doc.dnisDraft) ? doc.dnisDraft : null;
     const roles = seen;
     const lead = draft?.rows.find((x) => x.role === 'chu_tri');

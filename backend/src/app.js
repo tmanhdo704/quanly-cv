@@ -14,6 +14,7 @@ import kpiRouter from './routes/kpi.js';
 import permissionsRouter from './routes/permissions.js';
 import documentsRouter from './routes/documents.js';
 import { syncRouter as dnisSyncRouter, tokenRouter as dnisTokenRouter } from './routes/dnisSync.js';
+import dnisDraftsRouter from './routes/dnisDrafts.js';
 import { positionsRouter } from './routes/framework.js';
 import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
@@ -57,6 +58,7 @@ export function createApp() {
   api.use('/stats', statsRouter);
   api.use('/documents', documentsRouter);
   api.use('/dnis-token', dnisTokenRouter);
+  api.use('/dnis-drafts', dnisDraftsRouter);
   app.use('/api', api);
 
   // Chạy trên máy (một địa chỉ cho cả giao diện và API): đặt FRONTEND_DIST trỏ tới thư mục frontend/dist đã build.

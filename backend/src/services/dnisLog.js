@@ -9,6 +9,19 @@
  * Chữ tiếng Việt có thể ở dạng thực thể HTML (&#7875;) nên giải mã trước khi đọc.
  */
 
+import { createHmac } from 'node:crypto';
+
+/**
+ * Tên đăng nhập DNIS dùng để ghép người. Tên toàn chữ số (thường là số định danh cá nhân) không lưu nguyên văn:
+ * đổi thành mã một chiều "h-…" (cùng tên → cùng mã), để vẫn ghép đúng người mà phần mềm không giữ dãy số đó.
+ */
+export function dnisKey(u) {
+  const v = String(u ?? '').trim().toLowerCase();
+  if (!/^\d{6,}$/.test(v)) return v;
+  const secret = process.env.DNIS_KEY_SECRET || process.env.JWT_SECRET || 'qlcv';
+  return `h-${createHmac('sha256', secret).update(v).digest('hex').slice(0, 24)}`;
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
 export function decodeEntities(s) {
@@ -32,7 +45,7 @@ export function personOf(s) {
   const t = text(s).replace(/[.;,\s]+$/, '');
   if (!t) return null;
   const m = /^(.*?)\s*\(([a-z0-9._-]{2,100})\)$/i.exec(t);
-  return m ? { name: m[1].trim(), u: m[2].toLowerCase() } : { name: t, unit: true };
+  return m ? { name: m[1].trim(), u: dnisKey(m[2]) } : { name: t, unit: true };
 }
 
 /** "27/11/2026 15:32:03" (giờ Việt Nam) → Date. */
@@ -61,7 +74,7 @@ export function parseLog(html) {
     const forward = cut >= 0 ? body.slice(0, cut) : body;
     const back = cut >= 0 ? body.slice(cut) : '';
     const spans = (part) => [...part.matchAll(/class\s*=\s*["']c-red["'][^>]*>([\s\S]*?)<\/span>/gi)].map((x) => personOf(x[1])).filter(Boolean);
-    const updatedBy = attr(s.tag, 'updated_by').toLowerCase();
+    const updatedBy = dnisKey(attr(s.tag, 'updated_by'));
     const by = byM ? personOf(byM[1]) : null;
     events.push({
       actId: s.actId,

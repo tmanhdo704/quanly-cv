@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, fileUrl } from '../api/client.js';
 import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
@@ -236,6 +236,28 @@ function DocFiles({ doc, canManage, onChange }) {
   );
 }
 
+/** Gỡ văn bản khỏi phần mềm (văn bản thử, đã xoá trên DNIS…). Chỉ khi không còn việc nào ngoài việc đã huỷ. */
+function RemoveDocument({ doc, cancelled }) {
+  const navigate = useNavigate();
+  const { busy, error, run } = useAction();
+  const remove = () =>
+    window.confirm(
+      `Gỡ văn bản "${doc.number || doc.summary}" khỏi phần mềm${cancelled ? ` cùng ${cancelled} việc đã huỷ` : ''}?\n\nKhông xoá gì trên DNIS. Văn bản còn ở mục chờ xử lý trên DNIS thì lần đồng bộ sau sẽ được đưa vào lại.`,
+    ) &&
+    run(async () => {
+      await api.del(`/documents/${doc.id}`);
+      navigate('/van-ban', { replace: true });
+    });
+  return (
+    <>
+      <ErrorBox error={error} />
+      <button type="button" className="btn btn-small btn-danger-outline" disabled={busy} onClick={remove}>
+        Gỡ khỏi phần mềm
+      </button>
+    </>
+  );
+}
+
 export default function DocumentDetail() {
   const { id } = useParams();
   const d = useApi(() => api.get(`/documents/${id}`), [id]);
@@ -244,6 +266,7 @@ export default function DocumentDetail() {
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   const { document: doc, tasks, permissions } = d.data;
+  const removable = permissions.canManage && tasks.every((t) => t.status === 'huy');
 
   return (
     <div>
@@ -258,6 +281,12 @@ export default function DocumentDetail() {
           <h1>{doc.summary}</h1>
           <DocStatus doc={doc} />
         </div>
+        {doc.forInfo && <p className="muted small">Lãnh đạo chọn "Chỉ để biết" khi chuyển trên DNIS: không giao việc, không tính KPI.</p>}
+        {doc.docStatus === 'khong_giao' && (
+          <p className="muted small">
+            Văn bản đã rời hộp "chờ xử lý" của lãnh đạo trên DNIS lúc {formatDateTime(doc.dnisLeftAt)} mà không chuyển cho ai trong phòng (chuyển nơi khác, kết thúc, hoặc chuyển trước lúc kết nối tiện ích). Cần theo dõi thì bấm Giao việc.
+          </p>
+        )}
         <dl className="meta">
           <div>
             <dt>Số ký hiệu</dt>
@@ -296,6 +325,11 @@ export default function DocumentDetail() {
             </dd>
           </div>
         </dl>
+        {removable && (
+          <div className="row">
+            <RemoveDocument doc={doc} cancelled={tasks.length} />
+          </div>
+        )}
         {doc.direction && (
           <div className="review-note">
             <strong>Ý kiến chỉ đạo:</strong>

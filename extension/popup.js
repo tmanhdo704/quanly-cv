@@ -19,11 +19,17 @@ let startedAt = 0;
 
 function resultHtml(s) {
   if (s.notConnected) return `<span class="err">Không gửi gì:</span> tài khoản DNIS <b>${esc(s.dnisUser)}</b> chưa kết nối với phần mềm.`;
-  const lines = [`Lần đồng bộ gần nhất: ${ago(s.at)}`, `Đọc <b>${esc(s.rows)}</b> văn bản trên DNIS · thêm <b>${esc(s.created)}</b> văn bản · đọc chữ <b>${esc(s.files)}</b> file · giao <b>${esc(s.tasks)}</b> việc`];
+  const lines = [`Lần đồng bộ gần nhất: ${ago(s.at)}`, `Thêm <b>${esc(s.created)}</b> văn bản · giao <b>${esc(s.tasks)}</b> việc`];
+  // Số văn bản đang nằm trong hộp "chờ xử lý" của lãnh đạo trên DNIS: chỉ ghi khi đọc được trọn hộp (không đoán là 0).
+  const box = s.pendingBox;
+  const parts = [];
+  parts.push(box !== undefined ? `${box} văn bản trong hộp chờ xử lý trên DNIS` : 'chưa đọc được hộp chờ xử lý lượt này');
+  if (s.skipped) parts.push(`${s.skipped} văn bản đã xử lý từ trước lúc kết nối, bỏ qua`);
+  if (parts.length) lines.push(parts.join(' · '));
+  if (s.drafts !== undefined) lines.push(`Dự thảo văn bản đi: theo dõi <b>${esc(s.draftsOpen ?? s.drafts)}</b> dự thảo chưa ban hành · ghi <b>${esc(s.steps || 0)}</b> mốc mới (trình, trả, duyệt)`);
   const errs = s.errors || [];
-  if (!errs.length && !s.rows) lines.push('<span class="err">Không thấy bảng văn bản đến.</span> Mở danh sách văn bản đến trên DNIS, đợi bảng hiện rồi bấm lại.');
-  else if (!errs.length && !s.created && !s.tasks) lines.push('<span class="ok">Không có gì mới:</span> các văn bản này đã có trong phần mềm.');
-  else if (!errs.length) lines.push('<span class="ok">Xong.</span>');
+  if (!errs.length && box === undefined) lines.push('<span class="err">Chưa đọc được hộp chờ xử lý</span> (DNIS tải chậm). Lượt sau tự đọc lại; cần ngay thì bấm Đồng bộ ngay lần nữa.');
+  else if (!errs.length) lines.push(s.created || s.tasks || s.steps ? '<span class="ok">Xong.</span>' : '<span class="ok">Xong, không có gì mới.</span>');
   if (errs.length) lines.push(`<span class="err">Lỗi: ${errs.map(esc).join('; ')}</span>`);
   return lines.join('<br>');
 }

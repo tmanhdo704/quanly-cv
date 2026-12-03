@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { dnisKey } from '../services/dnisLog.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ROLE_VALUES, ROLES, STAFF_TYPES } from '../constants.js';
@@ -94,7 +95,8 @@ const updateSchema = z.object({
   unit: objectId.nullish(),
   active: z.boolean().optional(),
   // Tên đăng nhập DNIS; chuỗi rỗng = bỏ ghép.
-  dnisUsername: z.string().trim().toLowerCase().regex(/^([a-z0-9._-]{2,100})?$/, 'Tên đăng nhập DNIS không hợp lệ').optional(),
+  // Tên toàn chữ số (số định danh) chỉ lưu dạng mã hoá một chiều.
+  dnisUsername: z.string().trim().toLowerCase().regex(/^([a-z0-9._-]{2,100})?$/, 'Tên đăng nhập DNIS không hợp lệ').transform(dnisKey).optional(),
 });
 
 router.patch('/:id', onlyAdmin, async (req, res) => {

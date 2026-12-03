@@ -199,7 +199,7 @@ describe('Mục Chờ xử lý', () => {
     await tp.post('/api/documents/import').send({ rows: [row('99', '2026-11-25'), row('98', '2026-11-28'), row('100', '2026-11-25')] });
     const list = (await tp.get('/api/documents?status=chua_giao&q=Sắp xếp')).body;
     assert.deepEqual(list.items.map((d) => d.arrivalNumber), ['98', '100', '99']);
-    assert.deepEqual(list.counts, { chua_giao: 3, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0 });
+    assert.deepEqual(list.counts, { chua_giao: 3, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 });
     assert.equal(list.items[0].docStatusLabel, 'Chờ xử lý');
 
     // Số trên menu trùng số của mục Chờ xử lý, không phụ thuộc tìm kiếm.

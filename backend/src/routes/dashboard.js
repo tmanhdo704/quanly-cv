@@ -118,7 +118,7 @@ async function leaderSection(user, now, monthStart) {
   const progress = await documentProgress(recentDocs.map((d) => d._id), now);
   const documents = recentDocs
     .map((d) => withProgress(d, progress, now))
-    .filter((d) => d.docStatus !== 'hoan_thanh')
+    .filter((d) => !['hoan_thanh', 'de_biet', 'khong_giao'].includes(d.docStatus))
     .sort((a, b) => (a.deadline ? new Date(a.deadline) : Infinity) - (b.deadline ? new Date(b.deadline) : Infinity))
     .slice(0, 10);
 

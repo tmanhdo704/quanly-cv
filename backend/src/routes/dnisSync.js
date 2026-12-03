@@ -6,7 +6,9 @@ import { Document, UploadPart } from '../models/index.js';
 import { User } from '../models/User.js';
 import { can } from '../services/permissions.js';
 import { LEVELS } from '../constants.js';
-import { applyLog, planFor, saveDraft, probeRow, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
+import { applyLog, markPendingBox, planFor, probeRow, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
+import { applyDraftLog, upsertDrafts } from '../services/dnisDrafts.js';
+import { dnisKey } from '../services/dnisLog.js';
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
 import { badRequest, conflict, forbidden, HttpError, notFound, objectId, parse, sameId } from '../utils.js';
@@ -74,7 +76,8 @@ syncRouter.get('/me', async (req, res) => {
 const dnisUserSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{2,100}$/, 'Không đọc được tài khoản DNIS đang đăng nhập.');
 
 syncRouter.post('/bind', async (req, res) => {
-  const { dnisUser, fullName } = parse(z.object({ dnisUser: dnisUserSchema, fullName: z.string().trim().max(200).optional().default('') }), req.body);
+  const { dnisUser: raw, fullName } = parse(z.object({ dnisUser: dnisUserSchema, fullName: z.string().trim().max(200).optional().default('') }), req.body);
+  const dnisUser = dnisKey(raw); // tên toàn chữ số (số định danh) chỉ lưu dạng mã hoá
   const me = req.user;
   const bound = me.dnisSync.dnisUser;
   if (bound && bound !== dnisUser) throw conflict(`Mã này đã gắn với tài khoản DNIS "${bound}", không dùng cho "${dnisUser}" được. Dùng mã của đúng người đang đăng nhập DNIS.`);
@@ -93,7 +96,7 @@ syncRouter.post('/bind', async (req, res) => {
 
 // Mọi đường nhận dữ liệu bên dưới: tài khoản DNIS gửi kèm phải đúng tài khoản đã gắn.
 syncRouter.use((req, _res, next) => {
-  const sent = String(req.get('x-dnis-user') || '').trim().toLowerCase();
+  const sent = dnisKey(req.get('x-dnis-user') || '');
   const bound = req.user.dnisSync.dnisUser;
   if (!sent) throw conflict('Tiện ích bản cũ không cho biết tài khoản DNIS nên phần mềm không nhận. Cập nhật tiện ích ở trang Cá nhân.');
   if (!bound) throw conflict('Mã kết nối chưa gắn với tài khoản DNIS nào. Mở tiện ích để gắn.');
@@ -128,6 +131,12 @@ syncRouter.post('/scan', async (req, res) => {
 syncRouter.post('/probe', async (req, res) => {
   const { row, logs } = parse(z.object({ row: rowSchema, logs: z.array(z.string().max(400000)).max(6) }), req.body);
   res.json(await probeRow(req.user, unitIdOf(req.user), row, logs));
+});
+
+// Danh sách "chờ xử lý" của lãnh đạo vừa đọc trọn (mọi trang): mã các văn bản còn trong hộp chờ.
+syncRouter.post('/pending', async (req, res) => {
+  const { ids } = parse(z.object({ ids: z.array(dnisId).max(3000) }), req.body);
+  res.json(await markPendingBox(req.user, unitIdOf(req.user), ids));
 });
 
 syncRouter.get('/watch', async (req, res) => {
@@ -278,11 +287,43 @@ syncRouter.post('/docs/:dnisId/roles', mayAssign, async (req, res) => {
   res.json({});
 });
 
-const logSchema = z.object({ logs: z.array(z.string().max(400000)).max(6) });
+const logSchema = z.object({ logs: z.array(z.string().max(400000)).max(6), replies: z.array(dnisId).max(50).optional() });
 
 // Lịch sử xử lý của văn bản đến (bảng "Tổng hợp ý kiến xử lý") → tự giao việc theo các bước lãnh đạo chuyển.
 syncRouter.post('/docs/:dnisId/log', async (req, res) => {
   const doc = await docByDnisId(req);
-  const { logs } = parse(logSchema, req.body);
+  const { logs, replies } = parse(logSchema, req.body);
+  // Dự thảo soạn bằng nút "Văn bản trả lời" của văn bản này: để gắn dự thảo với việc.
+  if (replies && String(replies) !== String(doc.dnisReplies ?? [])) await Document.updateOne({ _id: doc._id }, { dnisReplies: replies }, { timestamps: false });
   res.json(await applyLog(req.user, doc, logs));
+});
+
+// Lãnh đạo chọn "Chỉ để biết" / "Giao việc" ở cửa sổ Chuyển xử lý.
+syncRouter.post('/docs/:dnisId/mode', async (req, res) => {
+  const doc = await docByDnisId(req);
+  const { forInfo } = parse(z.object({ forInfo: z.boolean() }), req.body);
+  await Document.updateOne({ _id: doc._id }, forInfo ? { forInfo: { by: req.user._id, at: new Date() } } : { $unset: { forInfo: 1 } });
+  res.json({ forInfo });
+});
+
+// ───────────── Dự thảo văn bản đi (trình, trả, chuyển văn thư, ban hành) ─────────────
+const draftRowSchema = z.object({
+  dnisId,
+  number: z.string().max(200).optional().default(''),
+  summary: z.string().max(3000).optional().default(''),
+  kind: z.enum(['draftTodo', 'draftDone', 'draftIssued']).optional(), // danh sách đọc được dòng này
+  date: z.string().max(30).optional(),
+});
+
+// Các dự thảo thấy ở danh sách văn bản đi của lãnh đạo. Trả về các dự thảo cần đọc lịch sử lượt này.
+syncRouter.post('/drafts', async (req, res) => {
+  const { rows } = parse(z.object({ rows: z.array(draftRowSchema).max(500) }), req.body);
+  res.json(await upsertDrafts(req.user, unitIdOf(req.user), rows));
+});
+
+// Lịch sử một dự thảo → ghi các mốc của công việc đã gắn. gone: DNIS cho thấy dự thảo đã bị xoá.
+syncRouter.post('/drafts/:dnisId/log', async (req, res) => {
+  const id = parse(dnisId, req.params.dnisId);
+  const { logs, gone } = parse(z.object({ logs: z.array(z.string().max(400000)).max(6), gone: z.boolean().optional().default(false) }), req.body);
+  res.json(await applyDraftLog(req.user, unitIdOf(req.user), id, logs, { gone }));
 });
