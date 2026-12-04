@@ -3,14 +3,17 @@ import { useAuth } from '../auth.jsx';
 import { StatusBadge } from '../components/ui.jsx';
 import { ROLE_LABELS } from '../labels.js';
 
+// Hướng dẫn viết lại 12/2026 theo cách làm hiện nay: làm việc trên DNIS, tiện ích của lãnh đạo tự đồng bộ sang phần mềm.
+
 const B = ({ children, primary }) => <span className={`ui-btn ${primary ? 'primary' : ''}`}>{children}</span>;
 
 const SECTIONS = [
-  ['gioi-thieu', 'Giới thiệu chung'],
-  ['dang-nhap', 'Đăng nhập, đổi mật khẩu'],
-  ['trang-chu', 'Trang chủ'],
+  ['cach-lam', 'Cách làm việc với phần mềm'],
+  ['dang-nhap', 'Đăng nhập, màn hình chính'],
+  ['lanh-dao', 'Dành cho lãnh đạo'],
   ['chuyen-vien', 'Dành cho chuyên viên'],
-  ['lanh-dao', 'Dành cho lãnh đạo phòng'],
+  ['van-thu', 'Dành cho văn thư'],
+  ['danh-gia', 'Thống kê, đánh giá, xếp loại'],
   ['quan-tri', 'Dành cho quản trị hệ thống'],
   ['trang-thai', 'Ý nghĩa các trạng thái'],
   ['kpi', 'Điểm đánh giá được tính thế nào'],
@@ -18,20 +21,33 @@ const SECTIONS = [
 ];
 
 const STATUS_ROWS = [
-  ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao cho ai.'],
-  ['giao', 'Đã giao, đang chờ người thực hiện bấm Tiếp nhận.'],
+  ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao.'],
+  ['giao', 'Đã giao, chờ người thực hiện bấm Tiếp nhận.'],
   ['nhan', 'Người thực hiện đã nhận việc, chưa bắt đầu.'],
   ['dang_lam', 'Đang thực hiện.'],
-  ['nop', 'Đã báo cáo kết quả, chờ lãnh đạo phê duyệt.'],
-  ['tra_lai', 'Lãnh đạo trả lại kèm ý kiến; người thực hiện chỉnh sửa và báo cáo lại.'],
-  ['hoan_thanh', 'Kết quả đã được phê duyệt. Công việc kết thúc.'],
-  ['huy', 'Công việc bị huỷ, không tính vào đánh giá (trừ việc đã chuyển giao: vẫn tính vào khối lượng giao của người cũ).'],
+  ['nop', 'Đã trình dự thảo trên DNIS hoặc đã báo cáo kết quả, chờ lãnh đạo duyệt.'],
+  ['tra_lai', 'Bị trả lại (lãnh đạo hoặc văn thư), người thực hiện sửa rồi trình lại.'],
+  ['hoan_thanh', 'Đã được duyệt (lãnh đạo Chuyển văn thư trên DNIS hoặc Phê duyệt trong phần mềm).'],
+  ['huy', 'Đã huỷ, không tính vào đánh giá (việc đã chuyển giao vẫn tính vào khối lượng giao của người cũ).'],
+];
+
+/** Bảng "làm gì trên DNIS → phần mềm tự ghi gì". */
+const AUTO_ROWS = [
+  ['Văn bản đến vào hộp "Văn bản Cá nhân chờ xử lý" của lãnh đạo', 'Văn bản đến, mục Chờ xử lý'],
+  ['Lãnh đạo Chuyển xử lý cho người trong phòng', 'Giao việc cho người đó (hạn theo DNIS hoặc theo văn bản)'],
+  ['Lãnh đạo chuyển, chọn "Chỉ để biết"', 'Văn bản ở mục Để biết, không thành việc'],
+  ['Lãnh đạo xử lý xong mà không chuyển cho ai trong phòng (chuyển nơi khác, kết thúc)', 'Văn bản ở mục Không giao việc'],
+  ['Chuyên viên Trình dự thảo văn bản đi', 'Việc sang Chờ phê duyệt'],
+  ['Lãnh đạo Trả chuyên viên', 'Việc sang Trả lại, đếm một lần bị trả'],
+  ['Lãnh đạo Chuyển văn thư', 'Việc Hoàn thành (đã duyệt)'],
+  ['Văn thư Trả chuyên viên', 'Việc mở lại (Trả lại), đếm một lần bị trả'],
+  ['Văn thư Ban hành', 'Ghi mốc ban hành của dự thảo'],
 ];
 
 export default function Guide() {
   const { user, isLeader, isAdmin } = useAuth();
   const startAt = isAdmin ? '#quan-tri' : isLeader ? '#lanh-dao' : '#chuyen-vien';
-  const startLabel = isAdmin ? 'Dành cho quản trị hệ thống' : isLeader ? 'Dành cho lãnh đạo phòng' : 'Dành cho chuyên viên';
+  const startLabel = isAdmin ? 'Dành cho quản trị hệ thống' : isLeader ? 'Dành cho lãnh đạo' : 'Dành cho chuyên viên';
 
   return (
     <div className="guide-layout">
@@ -50,376 +66,285 @@ export default function Guide() {
         <div className="card">
           <h1>Hướng dẫn sử dụng</h1>
           <p>
-            Đồng chí đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Nên đọc trước mục{' '}
-            <a href={startAt}>{startLabel}</a>. Nếu không thấy một nút hay mục nào được nhắc tới, có thể nhóm quyền của đồng chí chưa được bật chức năng đó (hỏi người
-            quản trị hệ thống).
+            Đồng chí đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Đọc mục <a href="#cach-lam">Cách làm việc với phần mềm</a> trước, rồi đến
+            mục <a href={startAt}>{startLabel}</a>.
           </p>
         </div>
 
-        <section className="card" id="gioi-thieu">
-          <h2>1. Giới thiệu chung</h2>
+        <section className="card" id="cach-lam">
+          <h2>1. Cách làm việc với phần mềm</h2>
           <p>
-            Quy trình chính: lãnh đạo nhận <strong>văn bản đến</strong> (ví dụ công văn của Thành uỷ) → <strong>chia thành công việc</strong> cho từng người → người
-            được giao <strong>tiếp nhận</strong> (cần thì xin ý kiến) → làm xong <strong>báo cáo kết quả</strong> → lãnh đạo <strong>phê duyệt</strong>. Mọi thao tác đều
-            được ghi lại thời điểm, làm căn cứ <strong>đánh giá, xếp loại chất lượng</strong> theo quý và năm (Nghị định 335/2025/NĐ-CP).
+            <strong>Làm việc trên DNIS như thường ngày, phần mềm tự ghi theo.</strong> Máy của lãnh đạo cài <strong>tiện ích DNIS</strong> (một lần). Khi lãnh đạo mở DNIS,
+            tiện ích đọc DNIS khoảng <strong>5 phút một lần</strong> và ghi vào phần mềm. Chuyên viên và văn thư không phải cài gì.
           </p>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Nhóm</th>
-                  <th>Được làm gì (mặc định)</th>
+                  <th>Làm trên DNIS</th>
+                  <th>Phần mềm tự ghi</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>Lãnh đạo (trưởng phòng, phó phòng)</td>
-                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, theo dõi công việc và kết quả đánh giá cả phòng, chấm tiêu chí chung, xếp loại, chốt kỳ, quản lý danh mục.</td>
-                </tr>
-                <tr>
-                  <td>Chuyên viên</td>
-                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, xin ý kiến, tự chấm tiêu chí chung và xem kết quả đánh giá của bản thân.</td>
-                </tr>
-                <tr>
-                  <td>Quản trị hệ thống</td>
-                  <td>Chuyên viên CNTT của phòng. Có mọi quyền của lãnh đạo để hỗ trợ, sửa giúp trưởng phòng khi thao tác sai; thêm quản lý tài khoản, phân quyền. Không nhận việc, không có trong bảng đánh giá.</td>
-                </tr>
+                {AUTO_ROWS.map(([dnis, app]) => (
+                  <tr key={dnis}>
+                    <td>{dnis}</td>
+                    <td>{app}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-          <p className="muted small">Quyền của nhóm Lãnh đạo và nhóm Chuyên viên do quản trị hệ thống bật/tắt ở trang Phân quyền.</p>
+          <p>Trong phần mềm chỉ còn làm những việc DNIS không có:</p>
+          <ul>
+            <li>
+              <strong>Giao nhiệm vụ</strong> không có văn bản trên DNIS (chỉ đạo trực tiếp, việc thường xuyên).
+            </li>
+            <li>
+              <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> các việc không trình qua DNIS.
+            </li>
+            <li>Xem tiến độ, thống kê, đánh giá, xếp loại.</li>
+          </ul>
           <p className="alert alert-info">
-            <strong>Bản thử nghiệm.</strong> Phần mềm đang chạy thử tại UBND xã Lộc Quang; dữ liệu và điểm đánh giá trong phần mềm chưa phải kết quả chính thức. Thấy lỗi
-            hoặc chỗ chưa hợp lý, đồng chí báo cho quản trị hệ thống.
+            Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Cần hỏi thêm thì bấm{' '}
+            <B>Xin ý kiến</B>.
           </p>
         </section>
 
         <section className="card" id="dang-nhap">
-          <h2>2. Đăng nhập, đổi mật khẩu</h2>
-          <ol className="steps">
-            <li>Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> được cấp, bấm <B primary>Đăng nhập</B>.</li>
-            <li>
-              Để xem thông tin tài khoản và đổi mật khẩu: bấm vào <strong>tên của mình</strong> ở góc trên bên phải để mở <strong>Trang cá nhân</strong> (trên điện thoại là biểu tượng hình người). Nút bên cạnh tên là <strong>Đăng xuất</strong>.
-            </li>
-            <li>Quên mật khẩu: báo quản trị hệ thống (cán bộ CNTT) để được cấp lại.</li>
-          </ol>
-        </section>
-
-        <section className="card" id="trang-chu">
-          <h2>3. Trang chủ</h2>
-          <p>Sau khi đăng nhập, Trang chủ cho biết ngay những việc cần làm hôm nay:</p>
+          <h2>2. Đăng nhập, màn hình chính</h2>
           <ul>
             <li>
-              Các <strong>ô số liệu</strong> ở trên cùng (việc mới, đang thực hiện, chờ phê duyệt…). Bấm vào ô để mở danh sách tương ứng.
+              Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> được cấp, bấm <B primary>Đăng nhập</B>. Quên mật khẩu: báo quản trị hệ thống.
             </li>
             <li>
-              <strong>Chuyên viên</strong>: việc mới được giao (có nút tiếp nhận ngay), việc sắp đến hạn, việc đang thực hiện, điểm quý (tạm tính) của mình.
+              Bấm <strong>tên mình</strong> ở góc trên bên phải để mở Trang cá nhân (đổi mật khẩu; lãnh đạo cài tiện ích DNIS ở đây). Biểu tượng <strong>chuông</strong>{' '}
+              là thông báo.
             </li>
             <li>
-              <strong>Lãnh đạo</strong>: văn bản đến (đầu tiên) kèm tiến độ, kết quả chờ phê duyệt, ý kiến của người thực hiện, tình hình thực hiện của từng người, điểm trung bình quý của phòng.
+              <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc; Thống kê (bên trong có Đánh giá,
+              xếp loại), Danh mục. Của chuyên viên: Việc mới, Đang làm, Chờ phê duyệt, Đã hoàn thành; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
             </li>
             <li>
-              <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Chờ phê duyệt,
-              Đã hoàn thành; lãnh đạo thấy Văn bản đến, Giao nhiệm vụ (giao việc không có văn bản trên DNIS), Chờ phê duyệt, Đang thực hiện, Tất cả công việc;
-              nhóm Theo dõi, đánh giá có mục Thống kê (bên trong có Đánh giá, xếp loại). Số màu
-              vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên bên phải (cạnh tên mình) báo mọi thông báo chung; bấm vào tên mình để mở trang Cá nhân (đổi mật khẩu). Trên điện thoại:
-              dùng thanh dưới đáy (Công việc, Thống kê hoặc Đánh giá, Thông báo); bấm "Thêm" để mở menu đầy đủ.
+              <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
+              Văn bản đến, rồi Chờ duyệt, Xin ý kiến, Dự thảo chờ gắn, Theo người.
+            </li>
+            <li>Trang tự cập nhật, không cần tải lại. Bấm logo Quản lý công việc để về Trang chủ. Dùng được trên điện thoại (thanh dưới đáy, "Thêm" để mở menu).</li>
+          </ul>
+        </section>
+
+        <section className="card" id="lanh-dao">
+          <h2>3. Dành cho lãnh đạo</h2>
+
+          <h3>3.1. Cài tiện ích DNIS (làm một lần)</h3>
+          <ol className="steps">
+            <li>
+              Vào <Link to="/ca-nhan">Trang cá nhân</Link> → mục <strong>Tiện ích DNIS</strong>, làm theo <strong>Cách cài</strong> (khoảng 2 phút): tải tiện ích, cài vào
+              Chrome, ghim biểu tượng.
             </li>
             <li>
-              Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần: không cần bấm tải lại để thấy việc mới hay kết quả mới.
+              Mở DNIS, đăng nhập <strong>đúng tài khoản của mình</strong>, tải lại trang. Bấm <strong>Tạo mã kết nối</strong>, sao chép; bấm biểu tượng tiện ích → dán mã →{' '}
+              <strong>Kết nối</strong> → <strong>Đúng, kết nối</strong>.
             </li>
             <li>
-              Bấm logo <strong>Quản lý công việc</strong> (có hình ngôi nhà) ở đầu menu bên trái để về Trang chủ.
+              Từ đó chỉ cần <strong>mở DNIS trên máy này</strong> (để tab DNIS mở) là tiện ích tự đồng bộ. Muốn ghi ngay thì bấm biểu tượng tiện ích →{' '}
+              <strong>Đồng bộ ngay</strong>.
+            </li>
+          </ol>
+          <p className="muted small">
+            Không ai phải cung cấp mật khẩu DNIS: tiện ích dùng phiên đăng nhập DNIS sẵn có trên máy, chỉ đọc, không bấm nút nghiệp vụ nào trên DNIS. Biểu tượng có dấu{' '}
+            <strong>"!" đỏ</strong> là DNIS đã hết phiên: đăng nhập lại DNIS, tải lại trang.
+          </p>
+
+          <h3>3.2. Văn bản đến: xử lý trên DNIS</h3>
+          <ol className="steps">
+            <li>
+              Văn bản mới hiện ở <Link to="/van-ban">Văn bản đến</Link> → <strong>Chờ xử lý</strong> (giống hộp chờ xử lý trên DNIS).
+            </li>
+            <li>
+              Trên DNIS, mở văn bản, bấm <strong>Chuyển xử lý</strong> như thường lệ. Tiện ích hiện bảng <strong>Gợi ý giao việc</strong> (người, hạn); bấm{' '}
+              <strong>Điền vào DNIS</strong> nếu muốn điền sẵn, kiểm tra rồi tự bấm <strong>Chuyển</strong>.
+            </li>
+            <li>
+              Sau lần đồng bộ kế tiếp, mỗi người nhận <strong>xử lý chính</strong> hoặc <strong>phối hợp</strong> có một việc. Người chỉ để biết thì không thành việc. Hạn
+              lấy theo ô Hạn xử lý trên DNIS, không có thì theo văn bản; cả hai đều không có thì là <strong>hạn tạm</strong> 7 ngày, lãnh đạo xác nhận hoặc đặt lại trong
+              trang việc.
+            </li>
+            <li>
+              Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": sang mục{' '}
+              <strong>Để biết</strong>. Cả hai không tính KPI.
+            </li>
+          </ol>
+
+          <h3>3.3. Duyệt dự thảo văn bản đi trên DNIS</h3>
+          <ul>
+            <li>
+              Chuyên viên trình dự thảo: việc sang <StatusBadge status="nop" />. Lãnh đạo xử lý trên DNIS: <strong>Chuyển văn thư</strong> là duyệt (việc Hoàn thành),{' '}
+              <strong>Trả chuyên viên</strong> là trả lại. Không phải bấm gì trong phần mềm.
+            </li>
+            <li>
+              Dự thảo phần mềm chưa biết thuộc việc nào hiện ở thẻ <strong>Dự thảo chờ gắn</strong> trên Trang chủ: chọn việc rồi bấm <B primary>Gắn</B>; dự thảo tự làm,
+              không ai giao thì bấm <B>Là tham mưu</B> (tạo việc Tham mưu, được cộng điểm); không cần theo dõi thì bấm <B>Không theo dõi</B>.
+            </li>
+            <li>
+              Mỗi lần bị trả trên DNIS (lãnh đạo hoặc văn thư) đều được đếm ở mục <strong>Các lần bị trả</strong> của việc và cột Bị trả của bảng điểm, hiện{' '}
+              <strong>chưa trừ điểm</strong>.
             </li>
           </ul>
-          <h3>Lịch công việc trên Trang chủ</h3>
+
+          <h3>3.4. Giao nhiệm vụ không có văn bản trên DNIS</h3>
+          <ol className="steps">
+            <li>
+              Bấm <B primary>Giao nhiệm vụ</B> ở menu bên trái. Nên vào <Link to="/danh-muc">Danh mục</Link>, tìm công việc, bấm <B>Giao việc</B>: tên việc, nhóm N1–N5, điểm
+              chấm được điền sẵn để chấm KPI đúng mức.
+            </li>
+            <li>Nhập tên, nội dung, người thực hiện, hạn xử lý. Có người phối hợp thì thêm và ghi tỷ trọng (người chủ trì được phần còn lại).</li>
+            <li>
+              Bấm <B primary>Giao việc</B>. Người nhận được thông báo ngay. Việc này chuyên viên báo cáo kết quả trong phần mềm; lãnh đạo bấm <B primary>Phê duyệt</B> hoặc
+              ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B> (chọn sai sót lớn: trừ 25% chất lượng, hay chỉnh sửa nhỏ: không trừ).
+            </li>
+          </ol>
+
+          <h3>3.5. Khi phần mềm chưa ghi (đồng bộ lỗi)</h3>
           <p>
-            Trang chủ gói trong một màn hình: hàng ô số liệu ở trên; <strong>lịch tháng</strong> bên trái; bên phải là các việc đến hạn của ngày đang chọn và
-            các việc cần xử lý chia theo thẻ (bấm ô số liệu để mở thẻ tương ứng). Mỗi việc nằm trên lịch ở ngày <strong>hạn xử lý</strong>, tô màu: đỏ quá
-            hạn, vàng chờ duyệt, xanh dương đang làm, xám chờ nhận, xanh lá hoàn thành. Lãnh đạo xem lịch cả phòng hoặc chọn từng người.
+            Đã làm trên DNIS mà sau 5–10 phút phần mềm vẫn chưa ghi: trước hết bấm <strong>Đồng bộ ngay</strong> ở tiện ích. Vẫn chưa được thì ghi tay ở trang việc (Phê
+            duyệt, Trả lại, Ghi lần bị trả) hoặc trang văn bản (Giao việc). Phần mềm hỏi lại <strong>"đã làm trên DNIS chưa"</strong> trước khi ghi; ghi tay rồi thì lần
+            đồng bộ sau không ghi trùng.
           </p>
+
+          <h3>3.6. Văn bản không có trên DNIS</h3>
+          <p>
+            Bản giấy, email…: vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Nhập thủ công</B>, nhập thông tin, đính kèm file, chia việc rồi bấm{' '}
+            <B primary>Lưu văn bản và giao việc</B>.
+          </p>
+
+          <h3>3.7. Theo dõi</h3>
+          <ul>
+            <li>
+              <strong>Đang thực hiện</strong>: mọi việc đã giao chưa xong. <strong>Chờ phê duyệt</strong>: việc đã trình, đã báo cáo. Mỗi danh sách tìm được theo tên việc,
+              lọc theo người.
+            </li>
+            <li>
+              Mở một văn bản đến để xem thanh tiến độ và trạng thái từng việc. Thẻ <strong>Theo người</strong> ở Trang chủ: mỗi người đang có bao nhiêu việc.
+            </li>
+            <li>
+              Người đang làm không hoàn thành được: mở việc, bấm <B>Chuyển giao…</B>. Việc không còn cần làm: <B>Huỷ công việc</B> (ghi lý do).
+            </li>
+          </ul>
         </section>
 
         <section className="card" id="chuyen-vien">
           <h2>4. Dành cho chuyên viên</h2>
 
-          <h3>4.1. Khi được giao việc</h3>
-          <p>Việc mới hiện ở mục <strong>Việc mới được giao</strong> trên Trang chủ. Với mỗi việc, chọn một trong ba nút:</p>
-          <ul>
-            <li>
-              <B primary>Tiếp nhận</B>: nhận việc.
-            </li>
-            <li>
-              <B>Xin ý kiến</B>: hỏi thêm thông tin người giao việc. Việc đã giao là phải làm, hạn giao đủ dài: không có từ chối tiếp nhận, không có đề nghị gia hạn.
-            </li>
-          </ul>
-
-          <h3>4.2. Thực hiện và báo cáo kết quả</h3>
-          <ol className="steps">
-            <li>
-              Mở công việc (bấm vào tên việc). Ô <strong>Bước tiếp theo</strong> màu xanh ở đầu trang luôn cho biết cần làm gì.
-            </li>
-            <li>
-              Bấm <B>Bắt đầu thực hiện</B> khi bắt đầu xử lý.
-            </li>
-            <li>
-              Khi xong, kéo xuống mục <strong>Báo cáo kết quả thực hiện</strong>: nhập nội dung tóm tắt, đính kèm văn bản (PDF, Word, Excel, ảnh…).
-            </li>
-            <li>
-              Bấm <B primary>Gửi báo cáo kết quả</B>. Công việc chuyển sang <StatusBadge status="nop" /> và lãnh đạo nhận được thông báo.
-            </li>
-          </ol>
-
-          <h3>4.3. Khi bị trả lại để chỉnh sửa</h3>
-          <ol className="steps">
-            <li>
-              Đọc ý kiến của lãnh đạo ở mục <strong>Kết quả thực hiện</strong> (dưới lần báo cáo bị trả lại).
-            </li>
-            <li>Chỉnh sửa văn bản theo ý kiến.</li>
-            <li>
-              Gửi lại ở mục <strong>Báo cáo lại kết quả</strong>, bấm <B primary>Gửi báo cáo kết quả</B>.
-            </li>
-          </ol>
-
-          <h3>4.4. Việc đi qua DNIS: ghi tay khi phần mềm chưa ghi</h3>
+          <h3>4.1. Nhận việc</h3>
           <p>
-            Việc có văn bản hoặc dự thảo trên DNIS: trình, trả, chuyển văn thư làm trên DNIS, phần mềm tự ghi sau lần đồng bộ kế tiếp. Nếu đã làm trên DNIS mà phần mềm
-            chưa ghi (đồng bộ lỗi), vẫn ghi tay được ở trang công việc; phần mềm hỏi lại <strong>"đã làm trên DNIS chưa"</strong> trước khi ghi. Ghi tay rồi thì lần
-            đồng bộ sau không ghi trùng.
+            Việc mới hiện ở Trang chủ, thẻ <strong>Việc mới</strong>. Bấm <B primary>Tiếp nhận</B>. Cần hỏi thêm thì bấm <B>Xin ý kiến</B> (lãnh đạo nhận thông báo).
+            Mở việc (bấm tên việc): ô <strong>Bước tiếp theo</strong> ở đầu trang luôn cho biết cần làm gì.
           </p>
 
-          <h3>4.5. Ý kiến trao đổi</h3>
-          <p>
-            Mỗi công việc có mục <strong>Ý kiến trao đổi</strong> để hỏi đáp với người giao việc. Người kia sẽ nhận được thông báo.
-          </p>
-
-          <h3>4.6. Tự ghi nhận việc (được chuyển văn bản qua phần mềm của tỉnh)</h3>
-          <p>
-            Khi trưởng phòng chuyển văn bản cho đồng chí qua phần mềm văn bản của tỉnh, hãy ghi lại việc đó vào hệ thống để được tính vào kết quả thực hiện nhiệm vụ:
-          </p>
+          <h3>4.2. Việc có văn bản trên DNIS: làm trên DNIS</h3>
           <ol className="steps">
             <li>
-              Bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái (điện thoại: thanh trên cùng). Nếu việc có trong danh mục, vào <Link to="/danh-muc">Danh mục sản phẩm</Link>{' '}
-              tìm mục tương ứng để điền sẵn.
-            </li>
-            <li>Nhập tên công việc, số/ký hiệu văn bản ở phần nội dung, hạn xử lý; chọn nhóm N1–N5 và điểm chấm (hoặc chọn từ danh mục để có sẵn điểm).</li>
-            <li>
-              Bấm <B primary>Ghi nhận việc</B>. Việc chuyển ngay sang "Đang thực hiện"; lãnh đạo nhận được thông báo và có thể điều chỉnh hạn, nhóm, điểm nếu chưa phù hợp.
+              Soạn dự thảo văn bản đi trên DNIS. Khi soạn, ở mục <strong>Văn bản liên quan</strong> bấm <strong>+ Thêm</strong> và chọn văn bản đến được giao (hoặc soạn
+              bằng nút trả lời văn bản đến): phần mềm nhờ đó tự biết dự thảo thuộc việc nào.
             </li>
             <li>
-              Làm xong thì <B primary>Gửi báo cáo kết quả</B>; lãnh đạo phê duyệt thì việc mới được tính hoàn thành.
-            </li>
-          </ol>
-        </section>
-
-        <section className="card" id="lanh-dao">
-          <h2>5. Dành cho lãnh đạo phòng (trưởng phòng, phó phòng)</h2>
-
-          <h3>5.1. Nhập văn bản đến và giao việc</h3>
-          <ol className="steps">
-            <li>
-              Văn bản không có trên DNIS (bản giấy, email…): vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B>Nhập thủ công</B>.
-            </li>
-            <li>Nhập số ký hiệu; ngày văn bản; đơn vị ban hành (Thành uỷ, UBND…); trích yếu; ý kiến chỉ đạo; hạn xử lý; đính kèm file văn bản.</li>
-            <li>
-              Ở phần <strong>Giao việc</strong>, mỗi dòng là một công việc: nhập nội dung, chọn người thực hiện, hạn (để trống = hạn chung), độ khó. Bấm{' '}
-              <B>Thêm dòng công việc</B> để chia cho nhiều người.
+              <strong>Trình</strong> lãnh đạo trên DNIS. Phần mềm tự chuyển việc sang Chờ phê duyệt, <strong>không phải báo cáo trong phần mềm</strong>.
             </li>
             <li>
-              Bấm <B primary>Lưu văn bản và giao việc</B>. Mọi người được giao nhận thông báo ngay.
+              Bị trả (lãnh đạo hoặc văn thư): phần mềm báo, việc sang Trả lại. Xem ý kiến trên DNIS, sửa rồi <strong>trình lại trên DNIS</strong>.
             </li>
-            <li>
-              Mở văn bản để xem <strong>thanh tiến độ</strong> (bao nhiêu việc đã xong, chờ duyệt) và trạng thái từng việc. Cần thêm việc thì bấm{' '}
-              <B primary>Giao thêm việc</B>.
-            </li>
+            <li>Lãnh đạo chuyển văn thư: việc Hoàn thành.</li>
           </ol>
 
-          <h3>5.1a. Nhận văn bản từ DNIS (hệ thống quản lý văn bản của tỉnh)</h3>
-          <p>Không phải gõ lại văn bản đã có trên DNIS:</p>
+          <h3>4.3. Việc không qua DNIS: báo cáo trong phần mềm</h3>
           <ol className="steps">
             <li>
-              Trên DNIS, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>, bôi đen các dòng cần lấy (kéo từ cột STT đến hết cột cuối) hoặc bấm ⌘A / Ctrl+A cả trang, rồi
-              sao chép (⌘C / Ctrl+C).
+              Mở việc, bấm <B>Bắt đầu thực hiện</B> khi bắt đầu.
             </li>
             <li>
-              Trong phần mềm, vào <Link to="/van-ban">Văn bản đến</Link>, bấm <B primary>Lấy từ DNIS</B>, bấm vào ô viền nét đứt và dán (⌘V / Ctrl+V). Xem trước rồi bấm{' '}
-              <B primary>Nhập</B>. Văn bản đã nhập trước đó tự bỏ qua, không bị trùng.
-              <br />
-              <span className="muted small">
-                Nhanh hơn: trong trang Lấy từ DNIS, mở mục <strong>Cách nhanh</strong> và kéo nút <strong>Gửi sang Quản lý</strong> lên thanh dấu trang của trình
-                duyệt (làm một lần). Từ đó, đang xem danh sách văn bản chờ xử lý trên DNIS chỉ cần bấm nút này, phần mềm tự mở với danh sách đã điền sẵn, không cần bôi đen
-                và dán. Khi bấm Nhập, phần mềm đọc chữ trong file PDF từ DNIS để tìm hạn và gợi ý giao việc, không lưu file (giữ trang DNIS mở đến khi
-                xong). Xem file thì mở trên DNIS.
-              </span>
+              Xong thì ở mục <strong>Báo cáo kết quả thực hiện</strong>: nhập tóm tắt, đính kèm văn bản, bấm <B primary>Gửi báo cáo kết quả</B>.
             </li>
-            <li>
-              Tải file PDF của các văn bản từ DNIS, kéo thả tất cả vào mục <strong>Gắn file PDF vào văn bản</strong>: phần mềm đọc số ký hiệu trong file và tự gắn vào
-              đúng văn bản (file đọc ngay trên máy, không gửi đi đâu).
-            </li>
-            <li>
-              Trang <Link to="/van-ban">Văn bản đến</Link> mở sẵn mục <strong>Chờ xử lý</strong> (giống DNIS). Bấm <B primary>Giao việc</B> ở dòng văn bản. Phần mềm đề xuất sẵn người thực hiện (theo người xử lý chính (XLC) hoặc danh mục), mục
-              danh mục, nhóm, hạn xử lý tìm trong văn bản, kèm lý do dưới mỗi dòng. Văn bản yêu cầu gửi báo cáo với hạn riêng thì có thêm dòng{' '}
-              <strong>Báo cáo kết quả</strong> (tính điểm riêng). Xem lại, sửa nếu cần rồi bấm <B primary>Giao việc</B>.
-            </li>
-            <li>
-              Chuyển cho chuyên viên trên DNIS: máy có cài tiện ích DNIS (<Link to="/ca-nhan">Trang cá nhân</Link>) thì mở văn bản trên DNIS, bấm{' '}
-              <strong>Chuyển xử lý</strong>, xem và sửa bảng <strong>Gợi ý giao việc</strong>, bấm <strong>Điền vào DNIS</strong>, kiểm tra rồi tự bấm{' '}
-              <strong>Chuyển</strong>. Phần mềm chỉ giao việc sau khi DNIS ghi nhận đã chuyển. Hạn lấy theo ô Hạn xử lý trên DNIS, không có thì theo văn bản; cả hai đều không ghi thì là <strong>Hạn tạm</strong> 7 ngày: chưa tính chậm tới khi lãnh đạo bấm Xác nhận hạn này hoặc đặt hạn khác. Người chỉ <strong>Xem để biết</strong> thì không thành việc. Máy không cài tiện ích thì giao việc trong phần mềm rồi dùng nút{' '}
-              <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>.
-            </li>
+            <li>Bị trả lại: đọc ý kiến ở mục Kết quả thực hiện, sửa rồi gửi lại ở mục Báo cáo lại kết quả.</li>
           </ol>
           <p className="muted small">
-            Đề xuất chỉ dựa trên quy tắc và danh mục của phòng, không dùng AI; phần mềm không tự giao việc. Bản scan (ảnh chụp) không đọc được chữ nên hạn xử lý phải
-            tự chọn.
+            Việc có dự thảo trên DNIS thì khung báo cáo tay được thu gọn: chỉ dùng khi đã trình trên DNIS mà phần mềm chưa ghi. Phần mềm sẽ hỏi lại "đã làm trên DNIS
+            chưa" trước khi ghi.
           </p>
 
-          <h3>5.1b. Giao việc lẻ (không theo văn bản)</h3>
-          <p>Có hai cách:</p>
+          <h3>4.4. Tự ghi nhận việc</h3>
+          <p>
+            Được giao việc qua kênh khác (phần mềm của tỉnh, giao miệng…) mà chưa có trong phần mềm: bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái, nhập tên việc,
+            hạn, chọn từ <Link to="/danh-muc">Danh mục</Link> nếu có. Làm xong thì báo cáo kết quả; lãnh đạo phê duyệt thì mới tính KPI.
+          </p>
+        </section>
+
+        <section className="card" id="van-thu">
+          <h2>5. Dành cho văn thư</h2>
           <ul>
+            <li>Văn thư làm trên DNIS như thường lệ, không phải thao tác trong phần mềm.</li>
             <li>
-              <strong>Giao việc từ danh mục</strong> (khuyến nghị): vào <Link to="/danh-muc">Danh mục sản phẩm</Link>, tìm công việc, bấm <B>Giao việc</B>. Tên việc,
-              nhóm, điểm chấm theo Phụ lục III và người phụ trách (gợi ý) được điền sẵn.
-            </li>
-            <li>
-              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao nhiệm vụ</B> ở thanh bên hoặc đầu các trang danh sách công việc.
+              Khi <strong>Trả chuyên viên</strong> trên DNIS: DNIS chọn sẵn người đầu danh sách, nhớ <strong>đổi đúng người soạn</strong>. Trả nhầm người thì phần mềm
+              không tính lần bị trả cho người soạn.
             </li>
           </ul>
-          <ol className="steps">
-            <li>Nhập tên công việc, nội dung yêu cầu, chọn người thực hiện và hạn xử lý.</li>
-            <li>Chọn mức độ ưu tiên, nhóm sản phẩm N1–N5 và <strong>điểm chấm</strong> (không vượt điểm tối đa của nhóm: N1 100, N2 200, N3 300, N4 400, N5 500). Hệ số quy đổi = điểm ÷ 5. Việc phát sinh ngoài kế hoạch thì đánh dấu <strong>Nhiệm vụ đột xuất</strong>.</li>
-            <li>
-              Nhập <strong>số lượng</strong> hồ sơ/sản phẩm nếu giao nhiều cái một lần (mặc định 1).
-            </li>
-            <li>
-              Có người phối hợp: bấm <B>Thêm người phối hợp</B>, nhập tỷ trọng (ví dụ 30%). Mỗi người phối hợp nhận một việc riêng; người chủ trì được phần còn lại,
-              tổng không quá 100%.
-            </li>
-            <li>Đính kèm văn bản đến / văn bản gốc nếu có.</li>
-            <li>
-              Bấm <B primary>Giao việc</B>. Muốn soạn trước, giao sau thì bỏ chọn "Giao ngay" và bấm <B>Lưu dự thảo</B>.
-            </li>
-          </ol>
+        </section>
 
-          <h3>5.2. Phê duyệt kết quả</h3>
-          <ol className="steps">
-            <li>
-              Kết quả mới hiện ở mục <strong>Kết quả chờ phê duyệt</strong> trên Trang chủ. Bấm vào tên việc để mở.
-            </li>
-            <li>Xem nội dung và văn bản đính kèm ở mục Kết quả thực hiện.</li>
-            <li>
-              Bấm <B primary>Phê duyệt</B> nếu đạt, hoặc ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B>.
-            </li>
-          </ol>
-
-          <h3>5.3. Trả lời ý kiến của người thực hiện</h3>
-          <p>
-            Thẻ <strong>Xin ý kiến</strong> trên Trang chủ: bấm <B>Xem và trả lời</B>, trả lời ở mục Ý kiến trao đổi. Phần mềm không có từ chối tiếp nhận, đề nghị
-            gia hạn hay mục quá hạn: việc đã giao là phải làm, hạn giao đủ dài.
-          </p>
-
-          <h3>5.4. Theo dõi tiến độ</h3>
+        <section className="card" id="danh-gia">
+          <h2>6. Thống kê, đánh giá, xếp loại</h2>
           <ul>
             <li>
-              Các mục công việc ở thanh bên (Đang thực hiện: mọi việc đã giao chưa xong; Chờ phê duyệt, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
+              Menu <Link to="/thong-ke">Thống kê</Link> (người có quyền xem thống kê, mặc định là lãnh đạo): dòng trên cùng chuyển giữa <strong>Thống kê chung</strong> và{' '}
+              <strong>Đánh giá, xếp loại</strong>. Thống kê xem theo năm hoặc quý: việc giao, hoàn thành, tỷ lệ đúng hạn, điểm từng người.
             </li>
             <li>
-              Bảng <strong>Tình hình thực hiện theo người</strong> trên Trang chủ: mỗi người đang có bao nhiêu việc chờ nhận, đang làm, chờ duyệt.
+              <Link to="/kpi">Đánh giá, xếp loại</Link> → <strong>Theo quý</strong>: mỗi người một dòng (tiêu chí chung /30, a, b, c, kết quả /70, tổng /100). Bấm tên để
+              xem chi tiết từng việc.
+            </li>
+            <li>
+              <strong>Tiêu chí chung</strong>: chuyên viên tự chấm, tự nhận xét; lãnh đạo thêm mức trừ có minh chứng, nhận xét rồi bấm <B primary>Lưu và xác nhận</B>.
+            </li>
+            <li>
+              Khi <strong>phê duyệt</strong> trong phần mềm: báo cáo sau hạn vì nguyên nhân khách quan thì đánh dấu và ghi rõ để không bị trừ tiến độ.
+            </li>
+            <li>
+              Tải <B>Phiếu đánh giá (Excel)</B> từng người, <B>Bảng tổng hợp (Excel)</B> cả phòng. Trưởng phòng bấm <B primary>Chốt số liệu kỳ</B> trước ngày làm việc thứ
+              5 của tháng đầu quý sau (quên thì hệ thống tự chốt ngày 10).
+            </li>
+            <li>
+              Cuối năm, thẻ <strong>Xếp loại năm</strong>: điểm trung bình các quý, mức đề xuất (tỷ lệ Hoàn thành xuất sắc không quá 20%). Lãnh đạo chọn mức chính thức, tải
+              Mẫu 02. Thẻ <strong>Tập thể phòng</strong>: phiếu tự đánh giá của phòng.
+            </li>
+            <li>
+              Đơn vị sự nghiệp (viên chức): đánh giá theo <strong>phiếu năm</strong> theo Quy chế của đơn vị, trên cùng trang Đánh giá, xếp loại.
             </li>
           </ul>
-
-          <h3>5.4b. Thống kê bằng biểu đồ</h3>
-          <p>
-            Mục <Link to="/thong-ke">Thống kê</Link> (nhóm được bật quyền "Xem thống kê", mặc định là lãnh đạo; dòng trên cùng chuyển sang <strong>Đánh giá, xếp loại</strong>) cho xem nhanh theo năm hoặc theo quý: số việc giao
-            và hoàn thành từng tháng, tỷ lệ đúng hạn, tiến độ và điểm đánh giá của từng người, việc theo lĩnh vực. Rê chuột vào biểu đồ để xem số; bấm{' '}
-            <B>Xem bảng số liệu</B> dưới mỗi biểu đồ để xem dạng bảng; bấm tên một người để mở bảng điểm của người đó.
-          </p>
-
-          <h3>5.5. Đánh giá, xếp loại</h3>
-          <ol className="steps">
-            <li>
-              <strong>Khi phê duyệt kết quả</strong>: ghi số lượng hoàn thành (chỉ tính sản phẩm đạt). Nếu báo cáo sau hạn vì nguyên nhân khách quan (cơ quan khác chậm
-              cung cấp số liệu dù đã đề nghị đúng hạn, cấp trên đổi yêu cầu…), đánh dấu <strong>Chậm do nguyên nhân khách quan</strong> và ghi rõ để không bị trừ
-              tiến độ.
-            </li>
-            <li>
-              <strong>Khi trả lại</strong>: chọn <strong>Sai sót lớn về nội dung</strong> (sai căn cứ, thẩm quyền, số liệu, thiếu nội dung bắt buộc… – trừ 25% chất
-              lượng của sản phẩm đó) hoặc <strong>Chỉnh sửa nhỏ</strong> (câu chữ, thể thức, theo chỉ đạo mới – không trừ).
-              <br />
-              <strong>Bị trả trên DNIS</strong> (văn thư, lúc trình ký…): phần mềm không tự biết, lãnh đạo mở công việc, mục <strong>Các lần bị trả</strong>, bấm{' '}
-              <strong>Ghi lần bị trả trên DNIS</strong> (ghi được cả khi việc đã duyệt). Văn bản đã về lại chuyên viên thì chọn <strong>làm tiếp</strong>: việc trở về Trả lại,
-              chuyên viên sửa rồi báo cáo lại. Mọi lần bị trả đều được đếm ở cột <strong>Bị trả</strong> của bảng điểm, chỉ sai
-              sót lớn mới trừ điểm. Việc phải chỉnh nhiều lần theo tính chất thì đánh dấu <strong>Việc cập nhật liên tục</strong>: vẫn đếm, không trừ.
-            </li>
-            <li>
-              Người đang làm không hoàn thành được: mở việc, bấm <B>Chuyển giao…</B>, chọn người nhận. Việc cũ vẫn tính vào khối lượng giao của người cũ; người nhận được
-              tính là nhiệm vụ nhận thêm.
-            </li>
-            <li>
-              Vào <Link to="/kpi">Đánh giá, xếp loại</Link> → <strong>Theo quý</strong>. Mỗi người một dòng: tiêu chí chung (/30), a, b, c, kết quả (/70), tổng (/100),
-              mức tương ứng. Bấm vào tên để mở chi tiết.
-            </li>
-            <li>
-              Trong chi tiết từng người, mục <strong>Tiêu chí chung</strong>: chuyên viên tự chấm, tự nhận xét ưu điểm, hạn chế; lãnh đạo thêm{' '}
-              <strong>mức trừ có minh chứng</strong> theo bảng mức trừ (Phụ lục I), ghi nhận xét rồi bấm <B primary>Lưu và xác nhận</B>. Với lãnh đạo phòng: chọn đ, e
-              (100% hoặc 50%); với hợp đồng/người lao động: chấm chất lượng, tuân thủ, hiệu quả. Người nghỉ dài ngày thì đánh dấu{' '}
-              <strong>Không theo dõi, đánh giá kỳ này</strong>.
-            </li>
-            <li>
-              Bấm <B>Tải phiếu đánh giá (Excel)</B> để có Phụ biểu 01A, 01B, (01C cho lãnh đạo) và Mẫu 01 đã điền sẵn; <B>Tải bảng tổng hợp (Excel)</B> cho cả phòng.
-            </li>
-            <li>
-              Hoàn thành đánh giá quý trước ngày làm việc thứ 5 của tháng đầu quý sau. Trưởng phòng bấm <B primary>Chốt số liệu kỳ</B>; nếu quên, hệ thống tự chốt ngày
-              10. Kỳ đã chốt thì điểm, phiếu đánh giá không đổi.
-            </li>
-            <li>
-              Cuối năm (trước 15/12), vào thẻ <strong>Xếp loại năm</strong>: hệ thống tính điểm trung bình các quý, mức theo điểm và mức đề xuất sau khi áp tỷ lệ
-              Hoàn thành xuất sắc (20%, chỉ lấy phần nguyên). Lãnh đạo bấm <strong>Xếp loại</strong> để chọn mức chính thức (khác đề xuất phải ghi lý do); mỗi người
-              tự xếp loại ở dòng của mình. Tải Mẫu 02 cho từng người.
-            </li>
-            <li>
-              Thẻ <strong>Tập thể phòng</strong>: chấm phiếu tự đánh giá của phòng (30 + 70 điểm), ghi tài liệu kiểm chứng, giải thích, rồi tải phiếu Excel để nộp hồ sơ
-              trước 05/12.
-            </li>
-          </ol>
         </section>
 
         <section className="card" id="quan-tri">
-          <h2>6. Dành cho quản trị hệ thống</h2>
-          <p>Tài khoản quản trị dùng được mọi chức năng của lãnh đạo (giao việc, sửa, phê duyệt, chấm điểm, chốt kỳ…) để hỗ trợ trưởng phòng. Mọi thao tác đều ghi tên người làm trong mục Quá trình xử lý của công việc.</p>
-          <h3>6.1. Quản lý tài khoản</h3>
-          <ol className="steps">
+          <h2>7. Dành cho quản trị hệ thống</h2>
+          <p>Quản trị hệ thống dùng được mọi chức năng của lãnh đạo để hỗ trợ; mọi thao tác đều ghi tên người làm trong Quá trình xử lý của công việc.</p>
+          <ul>
             <li>
-              Vào <strong>Quản lý tài khoản</strong>, bấm <B primary>Thêm tài khoản</B>.
+              <strong>Quản lý tài khoản</strong>: <B primary>Thêm tài khoản</B>, chọn cơ quan, đơn vị, nhập họ tên, tên đăng nhập, nhóm quyền (Lãnh đạo hoặc Chuyên viên),
+              chức vụ. Ô <strong>Tên đăng nhập DNIS</strong> thường tự ghép theo họ tên; tên trên DNIS khác thì sửa cho đúng để tiện ích nhận đúng người. Người nghỉ việc:{' '}
+              <B>Sửa</B>, bỏ chọn "Đang hoạt động".
             </li>
             <li>
-              Chọn <strong>Cơ quan, đơn vị</strong> của tài khoản (bắt buộc), nhập họ tên, tên đăng nhập (chữ không dấu, viết liền, ví dụ: nguyenvana), chọn nhóm quyền
-              (Lãnh đạo hoặc Chuyên viên) và ghi chức vụ. Người dùng chỉ thấy và được giao việc trong đơn vị của mình.
+              <strong>Cơ quan, đơn vị</strong> (cuối trang Quản lý tài khoản): thêm, đổi tên, tạm ẩn; chọn loại đánh giá công chức (NĐ 335, theo quý) hoặc viên chức (phiếu
+              năm). Ô đầu trang để chọn đơn vị đang hỗ trợ.
             </li>
-            <li>Hệ thống hiện mật khẩu ban đầu; báo cho người dùng tên đăng nhập và mật khẩu này.</li>
             <li>
-              Người nghỉ việc: bấm <B>Sửa</B>, bỏ chọn "Đang hoạt động" để khoá tài khoản.
+              <Link to="/phan-quyen">Phân quyền</Link>: bật/tắt từng chức năng cho nhóm Lãnh đạo, nhóm Chuyên viên, bấm <B primary>Lưu phân quyền</B>.
             </li>
-          </ol>
-          <h3>Cơ quan, đơn vị</h3>
-          <p>
-            Cuối trang <strong>Quản lý tài khoản</strong> có danh sách cơ quan, đơn vị: thêm đơn vị mới, đổi tên, <B>Tạm ẩn</B> hoặc <B>Bật sử dụng</B>. Mỗi đơn vị chọn loại
-            đánh giá: <strong>công chức</strong> (NĐ 335, chấm theo quý) hoặc <strong>viên chức</strong> (NĐ 233, phiếu năm theo Quy chế của đơn vị sự nghiệp). Quản trị hệ
-            thống chọn đơn vị đang hỗ trợ ở ô đầu trang; mọi màn hình hiện dữ liệu của đơn vị đó.
-          </p>
-          <h3>6.2. Phân quyền</h3>
-          <p>
-            Vào <Link to="/phan-quyen">Phân quyền</Link>: tick bật/tắt từng chức năng cho nhóm Lãnh đạo và nhóm Chuyên viên (giao việc, tự ghi nhận việc, nhập văn bản,
-            phê duyệt, xem cả phòng, xem kết quả đánh giá cả phòng, chấm tiêu chí chung/xếp loại/chốt kỳ, quản lý danh mục), rồi bấm <B primary>Lưu phân quyền</B>. Có hiệu lực ngay.
-          </p>
-          <h3>6.3. Danh mục sản phẩm</h3>
-          <p>
-            Vào <Link to="/danh-muc">Danh mục sản phẩm</Link>: bấm <B primary>Thêm mục</B> để thêm công việc mới vào danh mục, hoặc <B>Sửa</B> ở từng mục để cập nhật
-            (nhóm, điểm chấm, người thực hiện…). Xoá mục không ảnh hưởng tới công việc đã giao.
-          </p>
+            <li>
+              <Link to="/danh-muc">Danh mục</Link>: thêm, sửa công việc trong danh mục (nhóm, điểm chấm, người thực hiện). Xoá mục không ảnh hưởng việc đã giao.
+            </li>
+          </ul>
         </section>
 
         <section className="card" id="trang-thai">
-          <h2>7. Ý nghĩa các trạng thái công việc</h2>
+          <h2>8. Ý nghĩa các trạng thái công việc</h2>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -440,41 +365,34 @@ export default function Guide() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">
-            Trình tự thông thường: Dự thảo → Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại chỉnh sửa → báo cáo lại).
-          </p>
+          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại).</p>
         </section>
 
         <section className="card" id="kpi">
-          <h2>8. Điểm đánh giá được tính thế nào</h2>
+          <h2>9. Điểm đánh giá được tính thế nào</h2>
           <p className="muted small">
             Theo Nghị định 335/2025/NĐ-CP, QĐ 2935/QĐ-UBND ngày 22/9/2026 của UBND TP Đồng Nai và Hướng dẫn đánh giá, xếp loại của UBND xã Lộc Quang.
           </p>
           <ul>
             <li>
-              <strong>Tổng điểm (thang 100)</strong> = tiêu chí chung (tối đa 30) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung
-              bình các quý.
+              <strong>Tổng điểm (thang 100)</strong> = tiêu chí chung (tối đa 30) + kết quả thực hiện nhiệm vụ (tối đa 70). Kỳ đánh giá là quý; điểm năm là trung bình
+              các quý.
             </li>
+            <li>Mỗi công việc tính vào kỳ có <strong>hạn xử lý</strong> rơi vào kỳ đó.</li>
             <li>
-              <strong>Tiêu chí chung</strong>: 3 nhóm, mỗi nhóm 10 điểm. Chấm từ điểm tối đa, chỉ trừ khi có minh chứng (ví dụ vi phạm nội quy có biên bản: trừ 0,5
-              điểm/lần; báo cáo không trung thực: trừ 2 điểm/lần).
-            </li>
-            <li>Mỗi công việc được tính vào kỳ có <strong>hạn xử lý</strong> rơi vào kỳ đó.</li>
-            <li>
-              <strong>Khối lượng quy đổi</strong> = số lượng × hệ số × tỷ lệ tham gia; <strong>hệ số = điểm chấm ÷ 5</strong> (ví dụ báo cáo 110 điểm có hệ số 22).
-              Việc đột xuất, nhận thêm không cộng vào khối lượng giao nhưng được cộng vào khối lượng hoàn thành.
+              <strong>Khối lượng quy đổi</strong> = số lượng × hệ số × tỷ lệ tham gia; <strong>hệ số = điểm chấm ÷ 5</strong>. Việc đột xuất, nhận thêm, tham mưu cộng vào
+              khối lượng hoàn thành, không cộng vào khối lượng giao.
             </li>
             <li>
               <strong>a – số lượng</strong> = khối lượng hoàn thành ÷ khối lượng giao. <strong>b – chất lượng</strong>: mỗi lần trả lại do sai sót lớn trừ 25% sản phẩm
-              đó. <strong>c – tiến độ</strong>: sản phẩm chậm hạn trừ 25% (trừ nguyên nhân khách quan đã xác nhận). Mỗi tỷ lệ tối đa 100%.
+              đó. <strong>c – tiến độ</strong>: sản phẩm xong trễ hạn hoặc trễ hạn chưa xong trừ 25% (trừ nguyên nhân khách quan đã xác nhận). Mỗi tỷ lệ tối đa 100%.
             </li>
             <li>
-              Công chức: điểm kết quả = (a + b + c) ÷ 3 × 70. Lãnh đạo phòng: (a + b + c + d + đ + e) ÷ 6 × 70, trong đó a, b, c gộp khối lượng của cả người được
-              phụ trách; d = 100% nếu không ai dưới 50 điểm. Hợp đồng/người lao động: (chất lượng + tuân thủ + hiệu quả) ÷ 3 × 70.
+              Công chức: điểm kết quả = (a + b + c) ÷ 3 × 70. Lãnh đạo phòng: (a + b + c + d + đ + e) ÷ 6 × 70. Hợp đồng, người lao động: (chất lượng + tuân thủ + hiệu
+              quả) ÷ 3 × 70.
             </li>
             <li>
-              <strong>Xếp loại</strong>: từ 90 điểm Hoàn thành xuất sắc; 70 đến dưới 90 Hoàn thành tốt; 50 đến dưới 70 Hoàn thành; dưới 50 hoặc bị kỷ luật trong
-              năm: Không hoàn thành. Số người xuất sắc không quá 20% số người đạt từ Hoàn thành tốt trong cùng nhóm, chỉ lấy phần nguyên.
+              <strong>Xếp loại</strong>: từ 90 điểm Hoàn thành xuất sắc; 70 đến dưới 90 Hoàn thành tốt; 50 đến dưới 70 Hoàn thành; dưới 50 Không hoàn thành.
             </li>
           </ul>
           <p>
@@ -483,18 +401,24 @@ export default function Guide() {
         </section>
 
         <section className="card" id="hoi-dap">
-          <h2>9. Câu hỏi thường gặp</h2>
+          <h2>10. Câu hỏi thường gặp</h2>
           <dl className="faq">
+            <dt>Lãnh đạo đã chuyển trên DNIS mà phần mềm chưa có việc?</dt>
+            <dd>
+              Tiện ích chỉ chạy khi DNIS đang mở trên máy lãnh đạo, khoảng 5 phút một lần. Mở DNIS, bấm biểu tượng tiện ích → Đồng bộ ngay. Biểu tượng có dấu "!" đỏ thì
+              đăng nhập lại DNIS, tải lại trang.
+            </dd>
+            <dt>Lãnh đạo tắt máy, nghỉ vài ngày thì sao?</dt>
+            <dd>Lần mở DNIS tiếp theo, tiện ích đọc lại các văn bản, dự thảo đã xử lý trong thời gian đó và ghi bù (có thể mất vài lượt đồng bộ).</dd>
+            <dt>Dự thảo tôi trình không thấy chuyển sang Chờ phê duyệt?</dt>
+            <dd>
+              Có thể dự thảo chưa gắn văn bản liên quan nên phần mềm chưa biết thuộc việc nào: lãnh đạo gắn ở thẻ Dự thảo chờ gắn trên Trang chủ. Lần sau nhớ thêm Văn
+              bản liên quan khi soạn.
+            </dd>
             <dt>Tôi lỡ bấm Tiếp nhận nhưng việc không phải của tôi?</dt>
-            <dd>Gửi ý kiến ở mục Ý kiến trao đổi để người giao việc biết; lãnh đạo có thể huỷ và giao lại cho người khác.</dd>
-            <dt>Đã gửi báo cáo kết quả nhưng muốn bổ sung?</dt>
-            <dd>Ghi ở mục Ý kiến trao đổi, hoặc đề nghị lãnh đạo trả lại để chỉnh sửa rồi báo cáo lại.</dd>
+            <dd>Bấm Xin ý kiến hoặc ghi ở mục Ý kiến trao đổi; lãnh đạo chuyển giao hoặc huỷ.</dd>
             <dt>Vì sao tôi không thấy công việc của người khác?</dt>
-            <dd>Chuyên viên chỉ thấy việc được giao cho mình (và các văn bản có việc của mình). Lãnh đạo thấy toàn bộ công việc của phòng.</dd>
-            <dt>Máy chủ báo "đang khởi động"?</dt>
-            <dd>Khi lâu không có ai dùng, máy chủ tạm nghỉ; lần mở đầu tiên mất khoảng 1 phút. Đợi rồi tải lại trang.</dd>
-            <dt>Dùng trên điện thoại được không?</dt>
-            <dd>Được. Mở trình duyệt trên điện thoại, vào cùng địa chỉ trang web và đăng nhập như trên máy tính.</dd>
+            <dd>Chuyên viên chỉ thấy việc được giao cho mình. Lãnh đạo thấy toàn bộ công việc của phòng.</dd>
           </dl>
         </section>
       </div>
