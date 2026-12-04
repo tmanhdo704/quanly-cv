@@ -59,7 +59,7 @@ const draftLog = (id, steps, gone) => sync().post(`/drafts/${id}/log`, { logs: [
 describe('Dự thảo trên DNIS → các mốc của công việc', () => {
   it('trình, lãnh đạo trả, trình lại, chuyển văn thư, văn thư trả, trình lại, duyệt, ban hành: đúng trạng thái, đúng giờ DNIS, không ghi trùng', async () => {
     const t0 = await assigned('8100', '10/CV-THU', AN, 120);
-    assert.equal(t0.status, 'giao');
+    assert.equal(t0.status, 'dang_lam'); // nhận văn bản trên DNIS là đã tiếp nhận
     // Không lưu dãy số đăng nhập DNIS
     const an = await M.User.findOne({ username: 'an' });
     assert.match(an.dnisUsername, /^h-[0-9a-f]{24}$/);
@@ -132,7 +132,7 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     const t = await M.Task.findById(t1._id);
     assert.deepEqual([t.status, t.returnCount, t.dnisReturns.length], ['tra_lai', 1, 0]);
     assert.equal(await M.Submission.countDocuments({ task: t1._id }), 1);
-    assert.equal((await M.Task.findById(t2._id)).status, 'giao');
+    assert.equal((await M.Task.findById(t2._id)).status, 'dang_lam');
     assert.ok(!(await tp.get('/api/dnis-drafts')).body.items.some((x) => x.dnisId === '9002'));
   });
 
@@ -141,7 +141,7 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     await sync().post('/drafts', { rows: [{ dnisId: '9003' }, { dnisId: '9004' }] });
     // Lần trình trước lúc giao việc (dự thảo cũ): không tính
     await draftLog('9003', [{ actId: '701', by: AN, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(60) }]);
-    assert.equal((await M.Task.findById(t._id)).status, 'giao');
+    assert.equal((await M.Task.findById(t._id)).status, 'dang_lam');
     await tp.post(`/api/tasks/${t._id}/cancel`).send({ reason: 'Thử' });
     await M.DnisDraft.updateOne({ dnisId: '9004' }, { task: t._id, link: 'confirmed' });
     await draftLog('9004', [{ actId: '801', by: AN, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(5) }], true);

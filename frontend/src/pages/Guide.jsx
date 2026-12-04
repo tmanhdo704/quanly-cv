@@ -12,7 +12,6 @@ const SECTIONS = [
   ['dang-nhap', 'Đăng nhập, màn hình chính'],
   ['lanh-dao', 'Dành cho lãnh đạo'],
   ['chuyen-vien', 'Dành cho chuyên viên'],
-  ['van-thu', 'Dành cho văn thư'],
   ['danh-gia', 'Thống kê, đánh giá, xếp loại'],
   ['quan-tri', 'Dành cho quản trị hệ thống'],
   ['trang-thai', 'Ý nghĩa các trạng thái'],
@@ -75,7 +74,7 @@ export default function Guide() {
           <h2>1. Cách làm việc với phần mềm</h2>
           <p>
             <strong>Làm việc trên DNIS như thường ngày, phần mềm tự ghi theo.</strong> Máy của lãnh đạo cài <strong>tiện ích DNIS</strong> (một lần). Khi lãnh đạo mở DNIS,
-            tiện ích đọc DNIS khoảng <strong>5 phút một lần</strong> và ghi vào phần mềm. Chuyên viên và văn thư không phải cài gì.
+            tiện ích đọc DNIS khoảng <strong>5 phút một lần</strong> và ghi vào phần mềm. Chuyên viên, văn thư chỉ làm trên DNIS, không phải cài gì.
           </p>
           <div className="table-wrap">
             <table className="data-table">
@@ -98,12 +97,12 @@ export default function Guide() {
           <p>Trong phần mềm chỉ còn làm những việc DNIS không có:</p>
           <ul>
             <li>
-              <strong>Giao nhiệm vụ</strong> không có văn bản trên DNIS (chỉ đạo trực tiếp, việc thường xuyên).
+              Lãnh đạo <strong>giao nhiệm vụ</strong> không có văn bản trên DNIS; chuyên viên <strong>ghi nhận việc đột xuất</strong>.
             </li>
             <li>
-              <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> các việc không trình qua DNIS.
+              <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> các việc đó (không trình qua DNIS).
             </li>
-            <li>Xem tiến độ, thống kê, đánh giá, xếp loại.</li>
+            <li>Xem tiến độ, thống kê, đánh giá, xếp loại; chấm tiêu chí chung.</li>
           </ul>
           <p className="alert alert-info">
             Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Cần hỏi thêm thì bấm{' '}
@@ -136,24 +135,65 @@ export default function Guide() {
         <section className="card" id="lanh-dao">
           <h2>3. Dành cho lãnh đạo</h2>
 
-          <h3>3.1. Cài tiện ích DNIS (làm một lần)</h3>
+          <h3>3.1. Cài tiện ích DNIS (làm một lần, khoảng 5 phút)</h3>
+          <p>Cài trên máy tính lãnh đạo dùng DNIS hằng ngày, trình duyệt Chrome. Chuyên viên, văn thư không phải cài.</p>
+          <p>
+            <strong>Bước A. Tải và cài vào Chrome</strong>
+          </p>
           <ol className="steps">
             <li>
-              Vào <Link to="/ca-nhan">Trang cá nhân</Link> → mục <strong>Tiện ích DNIS</strong>, làm theo <strong>Cách cài</strong> (khoảng 2 phút): tải tiện ích, cài vào
-              Chrome, ghim biểu tượng.
+              Vào <Link to="/ca-nhan">Trang cá nhân</Link> (bấm tên mình ở góc trên bên phải) → mục <strong>Tiện ích DNIS</strong> → bấm <B>Tải tiện ích</B>.
             </li>
             <li>
-              Mở DNIS, đăng nhập <strong>đúng tài khoản của mình</strong>, tải lại trang. Bấm <strong>Tạo mã kết nối</strong>, sao chép; bấm biểu tượng tiện ích → dán mã →{' '}
-              <strong>Kết nối</strong> → <strong>Đúng, kết nối</strong>.
+              Mở thư mục <strong>Tải về</strong>, bấm đúp file <strong>tien-ich-dnis.zip</strong> để giải nén, được thư mục <strong>tien-ich-dnis</strong>. Chuyển thư mục
+              này vào chỗ cố định, ví dụ thư mục <strong>Tài liệu</strong>. Không xoá, không đổi tên thư mục này về sau.
             </li>
             <li>
-              Từ đó chỉ cần <strong>mở DNIS trên máy này</strong> (để tab DNIS mở) là tiện ích tự đồng bộ. Muốn ghi ngay thì bấm biểu tượng tiện ích →{' '}
-              <strong>Đồng bộ ngay</strong>.
+              Trong Chrome, gõ vào ô địa chỉ <code>chrome://extensions</code> rồi Enter.
+            </li>
+            <li>
+              Bật <strong>Chế độ dành cho nhà phát triển</strong> (công tắc ở góc trên bên phải).
+            </li>
+            <li>
+              Bấm <strong>Tải tiện ích đã giải nén</strong>, chọn thư mục <strong>tien-ich-dnis</strong> vừa chuyển.
+            </li>
+            <li>
+              Bấm biểu tượng <strong>mảnh ghép</strong> trên thanh công cụ Chrome, bấm ghim ở dòng <strong>Quản lý công việc – DNIS</strong> để biểu tượng luôn hiện.
             </li>
           </ol>
+          <p>
+            <strong>Bước B. Kết nối với tài khoản của mình</strong>
+          </p>
+          <ol className="steps">
+            <li>
+              Mở DNIS, đăng nhập <strong>đúng tài khoản DNIS của mình</strong>, tải lại trang (⌘R hoặc F5).
+            </li>
+            <li>
+              Ở <Link to="/ca-nhan">Trang cá nhân</Link> → <strong>Tiện ích DNIS</strong>, bấm <B primary>Tạo mã kết nối</B> → <B>Sao chép mã</B>. Mã chỉ hiện một lần,
+              không gửi cho người khác.
+            </li>
+            <li>
+              Bấm biểu tượng tiện ích → <strong>Kết nối tài khoản DNIS</strong> → dán mã → <strong>Kết nối</strong>. Tiện ích hiện tên trên DNIS và tên trong phần mềm:
+              đúng là một người thì bấm <strong>Đúng, kết nối</strong>.
+            </li>
+            <li>
+              Kiểm tra: bấm biểu tượng tiện ích → <strong>Đồng bộ ngay</strong>, rồi mở <Link to="/van-ban">Văn bản đến</Link> trong phần mềm thấy văn bản trên DNIS là
+              được. Trang cá nhân cũng ghi lần gần nhất tiện ích gửi dữ liệu.
+            </li>
+          </ol>
+          <p>
+            <strong>Hằng ngày:</strong> chỉ cần <strong>mở DNIS trên máy này</strong> (để tab DNIS mở). Tiện ích tự đồng bộ khoảng 5 phút một lần; muốn ghi ngay thì bấm
+            biểu tượng tiện ích → <strong>Đồng bộ ngay</strong>.
+          </p>
+          <p>
+            <strong>Cập nhật bản mới</strong> (khi được báo; số phiên bản xem ở cuối cửa sổ tiện ích): tải lại <strong>tien-ich-dnis.zip</strong>, giải nén, chép đè vào{' '}
+            <strong>đúng thư mục tien-ich-dnis cũ</strong>, rồi vào <code>chrome://extensions</code> bấm nút tải lại (↻) ở thẻ <strong>Quản lý công việc – DNIS</strong>.
+            Giữ đúng thư mục cũ thì không phải kết nối lại.
+          </p>
           <p className="muted small">
-            Không ai phải cung cấp mật khẩu DNIS: tiện ích dùng phiên đăng nhập DNIS sẵn có trên máy, chỉ đọc, không bấm nút nghiệp vụ nào trên DNIS. Biểu tượng có dấu{' '}
-            <strong>"!" đỏ</strong> là DNIS đã hết phiên: đăng nhập lại DNIS, tải lại trang.
+            Không ai phải cung cấp mật khẩu DNIS: tiện ích dùng phiên đăng nhập DNIS sẵn có trên máy, chỉ đọc, không bấm nút nghiệp vụ nào trên DNIS. Tiện ích chỉ gửi dữ
+            liệu khi DNIS đăng nhập đúng tài khoản đã kết nối (máy dùng chung, đăng nhập nhờ thì không gửi gì). Biểu tượng có dấu <strong>"!" đỏ</strong> là DNIS đã hết
+            phiên: đăng nhập lại DNIS, tải lại trang. Đổi máy hoặc lộ mã thì bấm <strong>Tạo mã mới</strong> (mã cũ hết hiệu lực) hoặc <strong>Thu hồi mã</strong>.
           </p>
 
           <h3>3.2. Văn bản đến: xử lý trên DNIS</h3>
@@ -188,7 +228,8 @@ export default function Guide() {
             </li>
             <li>
               Mỗi lần bị trả trên DNIS (lãnh đạo hoặc văn thư) đều được đếm ở mục <strong>Các lần bị trả</strong> của việc và cột Bị trả của bảng điểm, hiện{' '}
-              <strong>chưa trừ điểm</strong>.
+              <strong>chưa trừ điểm</strong>. Nhắc văn thư: khi Trả chuyên viên trên DNIS phải <strong>đổi đúng người soạn</strong> (DNIS chọn sẵn người đầu danh sách);
+              trả nhầm người thì phần mềm không tính lần bị trả cho người soạn.
             </li>
           </ul>
 
@@ -235,63 +276,51 @@ export default function Guide() {
 
         <section className="card" id="chuyen-vien">
           <h2>4. Dành cho chuyên viên</h2>
-
-          <h3>4.1. Nhận việc</h3>
           <p>
-            Việc mới hiện ở Trang chủ, thẻ <strong>Việc mới</strong>. Bấm <B primary>Tiếp nhận</B>. Cần hỏi thêm thì bấm <B>Xin ý kiến</B> (lãnh đạo nhận thông báo).
-            Mở việc (bấm tên việc): ô <strong>Bước tiếp theo</strong> ở đầu trang luôn cho biết cần làm gì.
+            Việc có văn bản trên DNIS thì <strong>làm hết trên DNIS</strong>, không phải mở phần mềm. Chuyên viên chỉ dùng phần mềm khi có{' '}
+            <strong>việc đột xuất</strong>, khi lãnh đạo <strong>giao nhiệm vụ trong phần mềm</strong>, và để xem, tự chấm <strong>đánh giá</strong>.
           </p>
 
-          <h3>4.2. Việc có văn bản trên DNIS: làm trên DNIS</h3>
+          <h3>4.1. Việc có văn bản trên DNIS</h3>
           <ol className="steps">
+            <li>
+              Lãnh đạo chuyển văn bản trên DNIS: phần mềm tự ghi việc cho đồng chí. Không phải bấm Tiếp nhận trong phần mềm.
+            </li>
             <li>
               Soạn dự thảo văn bản đi trên DNIS. Khi soạn, ở mục <strong>Văn bản liên quan</strong> bấm <strong>+ Thêm</strong> và chọn văn bản đến được giao (hoặc soạn
               bằng nút trả lời văn bản đến): phần mềm nhờ đó tự biết dự thảo thuộc việc nào.
             </li>
             <li>
-              <strong>Trình</strong> lãnh đạo trên DNIS. Phần mềm tự chuyển việc sang Chờ phê duyệt, <strong>không phải báo cáo trong phần mềm</strong>.
+              <strong>Trình</strong> lãnh đạo trên DNIS. Bị trả thì sửa rồi trình lại trên DNIS. Lãnh đạo chuyển văn thư là xong. Phần mềm tự ghi tất cả.
             </li>
-            <li>
-              Bị trả (lãnh đạo hoặc văn thư): phần mềm báo, việc sang Trả lại. Xem ý kiến trên DNIS, sửa rồi <strong>trình lại trên DNIS</strong>.
-            </li>
-            <li>Lãnh đạo chuyển văn thư: việc Hoàn thành.</li>
           </ol>
 
-          <h3>4.3. Việc không qua DNIS: báo cáo trong phần mềm</h3>
+          <h3>4.2. Việc đột xuất (không có văn bản trên DNIS)</h3>
           <ol className="steps">
             <li>
-              Mở việc, bấm <B>Bắt đầu thực hiện</B> khi bắt đầu.
+              Bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái. Nhập tên việc, hạn xử lý; việc có trong <Link to="/danh-muc">Danh mục</Link> thì chọn từ danh mục để
+              có sẵn nhóm, điểm.
             </li>
             <li>
-              Xong thì ở mục <strong>Báo cáo kết quả thực hiện</strong>: nhập tóm tắt, đính kèm văn bản, bấm <B primary>Gửi báo cáo kết quả</B>.
+              Làm xong: mở việc, ở mục <strong>Báo cáo kết quả thực hiện</strong> nhập tóm tắt, đính kèm văn bản, bấm <B primary>Gửi báo cáo kết quả</B>. Lãnh đạo phê
+              duyệt thì việc mới được tính vào đánh giá.
             </li>
-            <li>Bị trả lại: đọc ý kiến ở mục Kết quả thực hiện, sửa rồi gửi lại ở mục Báo cáo lại kết quả.</li>
           </ol>
-          <p className="muted small">
-            Việc có dự thảo trên DNIS thì khung báo cáo tay được thu gọn: chỉ dùng khi đã trình trên DNIS mà phần mềm chưa ghi. Phần mềm sẽ hỏi lại "đã làm trên DNIS
-            chưa" trước khi ghi.
-          </p>
 
-          <h3>4.4. Tự ghi nhận việc</h3>
+          <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Được giao việc qua kênh khác (phần mềm của tỉnh, giao miệng…) mà chưa có trong phần mềm: bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái, nhập tên việc,
-            hạn, chọn từ <Link to="/danh-muc">Danh mục</Link> nếu có. Làm xong thì báo cáo kết quả; lãnh đạo phê duyệt thì mới tính KPI.
+            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; cần hỏi thêm thì bấm <B>Xin ý kiến</B>. Làm xong thì báo cáo kết
+            quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
-        </section>
 
-        <section className="card" id="van-thu">
-          <h2>5. Dành cho văn thư</h2>
-          <ul>
-            <li>Văn thư làm trên DNIS như thường lệ, không phải thao tác trong phần mềm.</li>
-            <li>
-              Khi <strong>Trả chuyên viên</strong> trên DNIS: DNIS chọn sẵn người đầu danh sách, nhớ <strong>đổi đúng người soạn</strong>. Trả nhầm người thì phần mềm
-              không tính lần bị trả cho người soạn.
-            </li>
-          </ul>
+          <h3>4.4. Đánh giá</h3>
+          <p>
+            Vào <Link to="/kpi">Đánh giá của tôi</Link> để xem điểm từng quý, tự chấm và tự nhận xét <strong>tiêu chí chung</strong>.
+          </p>
         </section>
 
         <section className="card" id="danh-gia">
-          <h2>6. Thống kê, đánh giá, xếp loại</h2>
+          <h2>5. Thống kê, đánh giá, xếp loại</h2>
           <ul>
             <li>
               Menu <Link to="/thong-ke">Thống kê</Link> (người có quyền xem thống kê, mặc định là lãnh đạo): dòng trên cùng chuyển giữa <strong>Thống kê chung</strong> và{' '}
@@ -322,7 +351,7 @@ export default function Guide() {
         </section>
 
         <section className="card" id="quan-tri">
-          <h2>7. Dành cho quản trị hệ thống</h2>
+          <h2>6. Dành cho quản trị hệ thống</h2>
           <p>Quản trị hệ thống dùng được mọi chức năng của lãnh đạo để hỗ trợ; mọi thao tác đều ghi tên người làm trong Quá trình xử lý của công việc.</p>
           <ul>
             <li>
@@ -344,7 +373,7 @@ export default function Guide() {
         </section>
 
         <section className="card" id="trang-thai">
-          <h2>8. Ý nghĩa các trạng thái công việc</h2>
+          <h2>7. Ý nghĩa các trạng thái công việc</h2>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -365,11 +394,11 @@ export default function Guide() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại).</p>
+          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS vào thẳng Đang thực hiện.</p>
         </section>
 
         <section className="card" id="kpi">
-          <h2>9. Điểm đánh giá được tính thế nào</h2>
+          <h2>8. Điểm đánh giá được tính thế nào</h2>
           <p className="muted small">
             Theo Nghị định 335/2025/NĐ-CP, QĐ 2935/QĐ-UBND ngày 22/9/2026 của UBND TP Đồng Nai và Hướng dẫn đánh giá, xếp loại của UBND xã Lộc Quang.
           </p>
@@ -401,7 +430,7 @@ export default function Guide() {
         </section>
 
         <section className="card" id="hoi-dap">
-          <h2>10. Câu hỏi thường gặp</h2>
+          <h2>9. Câu hỏi thường gặp</h2>
           <dl className="faq">
             <dt>Lãnh đạo đã chuyển trên DNIS mà phần mềm chưa có việc?</dt>
             <dd>

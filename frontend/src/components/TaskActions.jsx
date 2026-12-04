@@ -4,7 +4,7 @@ import { ErrorBox, Field, Modal, useAction } from './ui.jsx';
 import { IconAccept, IconMessage } from './icons.jsx';
 
 // Đã bỏ "Từ chối tiếp nhận" và "Đề nghị gia hạn" (12/2026): việc đã giao là phải làm, hạn giao đủ dài.
-// Máy chủ vẫn giữ dữ liệu cũ; giao diện chỉ còn Tiếp nhận và Xin ý kiến.
+// Bỏ cả chức năng ở máy chủ; việc mới chỉ còn Tiếp nhận và Xin ý kiến (việc từ DNIS vào thẳng Đang thực hiện, không cần Tiếp nhận).
 
 /** Hộp thoại "Xin ý kiến" tới người giao việc: ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo). */
 export function RequestModal({ task, onClose, onDone }) {

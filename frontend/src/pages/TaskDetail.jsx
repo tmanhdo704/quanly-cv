@@ -37,7 +37,8 @@ export default function TaskDetail() {
   // Việc có dự thảo trên DNIS đang được tiện ích theo dõi: trình, trả, duyệt làm trên DNIS, phần mềm tự ghi.
   const viaDnis = drafts.some((d) => ['auto', 'confirmed'].includes(d.link) && !d.goneAt);
   // Việc đi qua DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, việc của văn bản đến từ DNIS): ghi tay thì hỏi xác nhận.
-  const dnis = viaDnis || !!task.dnisRef || task.document?.source === 'dnis';
+  // Văn bản lãnh đạo xử lý trên DNIS mà không chuyển cho ai trong phòng (dnisLeftAt), rồi giao tay: chuyên viên không có văn bản trên DNIS.
+  const dnis = viaDnis || !!task.dnisRef || (task.document?.source === 'dnis' && !task.document?.dnisLeftAt);
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -61,7 +62,7 @@ export default function TaskDetail() {
           <h1>{task.title}</h1>
           <StatusBadge status={task.status} />
         </div>
-        <NextStep task={task} p={p} viaDnis={viaDnis} />
+        <NextStep task={task} p={p} viaDnis={viaDnis} dnis={dnis} />
         {task.document && (
           <p className="doc-link">
             Thuộc văn bản:{' '}
@@ -163,7 +164,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis} dnis={dnis} />}
+      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis || dnis} dnis={dnis} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -205,7 +206,7 @@ export default function TaskDetail() {
 }
 
 /** Ô "Bước tiếp theo": nói rõ người đang xem cần làm gì với công việc này. */
-function NextStep({ task, p, viaDnis }) {
+function NextStep({ task, p, viaDnis, dnis }) {
   const { user } = useAuth();
   const isAssignee = task.assignee?.id === user.id;
   const assignee = task.assignee?.name ?? 'người thực hiện';
@@ -240,6 +241,14 @@ function NextStep({ task, p, viaDnis }) {
     body = (
       <>
         Dự thảo của việc này đang theo dõi trên DNIS. Xong thì <strong>trình trên DNIS</strong>: phần mềm tự ghi, không phải báo cáo ở đây.
+      </>
+    );
+  } else if (p.canSubmit && dnis && task.status !== 'tra_lai') {
+    title = 'Đang thực hiện';
+    body = (
+      <>
+        Việc từ văn bản trên DNIS. Soạn dự thảo văn bản đi trên DNIS (ở mục <strong>Văn bản liên quan</strong> bấm + Thêm, chọn văn bản đến này), rồi{' '}
+        <strong>trình lãnh đạo trên DNIS</strong>: phần mềm tự ghi, không phải báo cáo ở đây.
       </>
     );
   } else if (p.canSubmit && task.status === 'tra_lai') {

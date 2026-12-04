@@ -197,7 +197,8 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     const tasks = (await an.get('/api/tasks?scope=mine')).body.items ?? (await an.get('/api/tasks')).body.items;
     const t = tasks.find((x) => /11\/CV-THU/.test(x.title));
     assert.ok(t, 'An nhận được việc');
-    assert.equal(t.status, 'giao');
+    assert.equal(t.status, 'dang_lam'); // vào thẳng Đang thực hiện, không phải bấm Tiếp nhận
+    assert.equal(t.statusHistory?.at(-1)?.note ?? 'Nhận văn bản trên DNIS', 'Nhận văn bản trên DNIS');
     const days = (new Date(t.deadline) - Date.now()) / 86400000;
     assert.ok(days > 6 && days < 8, `hạn mặc định 7 ngày, được ${days}`);
     assert.ok((await an.get('/api/notifications')).body.items.some((n) => n.type === 'giao_viec'));

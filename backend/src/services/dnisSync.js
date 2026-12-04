@@ -393,6 +393,10 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
       if (role === 'phoi_hop' && main) t.coordinationOf = main._id;
       try {
         await commitTask(t, actor, true, at);
+        // Nhận văn bản trên DNIS là đã tiếp nhận: vào thẳng Đang thực hiện, chuyên viên không phải bấm Tiếp nhận trong phần mềm.
+        t.statusHistory.push({ from: 'giao', to: 'dang_lam', by: r.u._id, at, note: 'Nhận văn bản trên DNIS' });
+        t.status = 'dang_lam';
+        await t.save();
       } catch (err) {
         if (err.code !== 11000) throw err;
         return Task.findOne({ dnisRef: ref });
