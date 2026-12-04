@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { BarList, ChartCard, DataTable, LineChart, StackedBars } from '../components/charts.jsx';
 import { IconAlert, IconChart, IconDone, IconTasks } from '../components/icons.jsx';
@@ -33,6 +33,18 @@ const sentence = (s) => {
 };
 const pct = (v) => (v == null ? '—' : `${num(v, 1)}%`);
 
+/** Thống kê và Đánh giá, xếp loại là một mục trên thanh bên: hai trang chuyển qua lại bằng dòng này (người có quyền xem thống kê). */
+export function StatsSwitch() {
+  const { can } = useAuth();
+  if (!can('xem_thong_ke')) return null;
+  return (
+    <nav className="section-switch" aria-label="Thống kê, đánh giá">
+      <NavLink to="/thong-ke">Thống kê chung</NavLink>
+      <NavLink to="/kpi">Đánh giá, xếp loại</NavLink>
+    </nav>
+  );
+}
+
 export default function Stats() {
   const [params, setParams] = useSearchParams();
   const period = params.get('period') === 'quarter' ? 'quarter' : 'year';
@@ -59,6 +71,7 @@ export default function Stats() {
 
   return (
     <div>
+      <StatsSwitch />
       <div className="page-head">
         <div>
           <h1>Thống kê của phòng</h1>

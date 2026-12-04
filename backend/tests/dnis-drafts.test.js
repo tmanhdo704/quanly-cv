@@ -265,6 +265,35 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     assert.equal(again.open, r.open);
   });
 
+  it('tài khoản cũ còn lưu tên DNIS toàn chữ số (chưa mã hoá) vẫn được giao việc và có trong bảng gợi ý', async () => {
+    await M.User.updateOne({ username: 'an' }, { dnisUsername: AN.u }); // như dữ liệu ghi trước bản 1.5.0
+    const t = await assigned('8140', '50/CV-THU', AN, 5);
+    assert.ok(t, 'có việc');
+    assert.equal(String(t.assignee), String((await M.User.findOne({ username: 'an' }))._id));
+    const plan = await sync().post('/docs/8140/plan', { people: [{ u: AN.u, name: 'An' }] });
+    assert.ok(plan.body.choices.some((c) => c.name === 'An'), JSON.stringify(plan.body.choices));
+  });
+
+  it('bị trả rồi soạn dự thảo MỚI thay vì sửa bản cũ: không tự gắn, lãnh đạo chọn được đúng việc (không bị đẩy sang tham mưu)', async () => {
+    await createUser({ name: 'Giang', username: 'giang', role: 'chuyen_vien' });
+    const GIANG = { name: 'Giang', u: 'giang.dnis' };
+    const t0 = await assigned('8150', '60/CV-THU', GIANG, 60);
+    await sync().post('/drafts', { rows: [{ dnisId: '9030', summary: 'Bản đầu' }, { dnisId: '9031', summary: 'Bản soạn lại, đổi tên' }] });
+    await draftLog('9030', [
+      { actId: '3001', by: GIANG, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(40) },
+      { actId: '3002', by: TP, to: [GIANG], action: 'Trả Chuyên viên', at: ago(30) },
+    ]);
+    assert.equal((await M.Task.findById(t0._id)).status, 'tra_lai');
+    const r = await draftLog('9031', [{ actId: '3101', by: GIANG, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(10) }]);
+    assert.equal(r.body.link, 'none');
+    const p = (await tp.get('/api/dnis-drafts')).body.items.find((x) => x.dnisId === '9031');
+    assert.match(p.linkNote, /bản soạn lại/);
+    assert.deepEqual(p.candidates.map((c) => c.id), [String(t0._id)]);
+    assert.equal((await tp.post(`/api/dnis-drafts/${p.id}/link`).send({ task: String(t0._id) })).status, 200);
+    const t = await M.Task.findById(t0._id);
+    assert.deepEqual([t.status, t.returnCount], ['nop', 1]);
+  });
+
   it('tên thao tác: nhận đúng trình, trả, chuyển văn thư, ban hành', async () => {
     const { stepKind } = await import('../src/services/dnisDrafts.js');
     assert.deepEqual(

@@ -12,9 +12,9 @@ export const STAFF_VIEWS = [
 
 export const LEADER_VIEWS = [
   { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet', tone: 'warn', params: { status: 'nop' } },
-  { key: 'tu-choi', label: 'Từ chối tiếp nhận', count: 'tu-choi', tone: 'warn', params: { status: 'tu_choi' } },
   { key: 'qua-han', label: 'Quá hạn', count: 'qua-han', tone: 'danger', params: { overdue: '1' } },
-  { key: 'dang-xu-ly', label: 'Đang theo dõi', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao', 'tu_choi'].join(',') } },
+  // Mọi việc đã giao, chưa xong (người làm đang thực hiện; gồm cả việc cũ bị từ chối trước khi bỏ chức năng này).
+  { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao', 'tu_choi'].join(',') } },
   // Lãnh đạo cũng có thể được giao việc (phó phòng): chỉ hiện khi có việc.
   { key: 'cua-toi', label: 'Việc của tôi', count: ['moi', 'dang-lam'], params: { status: 'giao,nhan,dang_lam,tra_lai,nop', scope: 'assigned' }, optional: true },
   { key: 'tat-ca', label: 'Tất cả công việc', params: { sort: '-deadline' } },

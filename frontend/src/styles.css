@@ -865,6 +865,32 @@ fieldset.scope legend {
   background: rgba(15, 23, 42, 0.08);
 }
 
+/* Chuyển giữa hai trang cùng nhóm (Thống kê ↔ Đánh giá, xếp loại): gạch chân, khác hẳn hàng thẻ bên trong trang. */
+.section-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+.section-switch a {
+  padding: var(--sp-2) 2px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.section-switch a:hover {
+  color: var(--ink);
+}
+.section-switch a.active {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
 /* ───────────── Bảng dữ liệu ───────────── */
 .data-table td.row-action {
   text-align: right;

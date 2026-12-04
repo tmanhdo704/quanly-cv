@@ -81,7 +81,7 @@ syncRouter.post('/bind', async (req, res) => {
   const me = req.user;
   const bound = me.dnisSync.dnisUser;
   if (bound && bound !== dnisUser) throw conflict(`Mã này đã gắn với tài khoản DNIS "${bound}", không dùng cho "${dnisUser}" được. Dùng mã của đúng người đang đăng nhập DNIS.`);
-  if (me.dnisUsername && me.dnisUsername !== dnisUser) {
+  if (me.dnisUsername && dnisKey(me.dnisUsername) !== dnisUser) {
     throw conflict(`Tài khoản phần mềm ${me.name} ghi tên đăng nhập DNIS là "${me.dnisUsername}", còn DNIS đang đăng nhập "${dnisUser}".`);
   }
   const other = await User.findOne({ _id: { $ne: me._id }, $or: [{ dnisUsername: dnisUser }, { 'dnisSync.dnisUser': dnisUser }] }).select('name');

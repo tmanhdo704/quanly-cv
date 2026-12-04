@@ -102,6 +102,7 @@ function AddTasks({ doc, onDone }) {
     setRows([{ ...first, catalogItem: a, level: a.complexity ?? first.level, assignee: first.assignee || performer?.id || '' }, ...rest]);
   };
   const { busy, error, setError, run } = useAction();
+  const viaDnis = doc.source === 'dnis' && !doc.dnisLeftAt;
   // Bấm "Giao việc" ngay ở danh sách Chờ xử lý (?giao=1): mở sẵn bảng giao việc.
   const [params] = useSearchParams();
   const autoOpened = useRef(false);
@@ -130,6 +131,16 @@ function AddTasks({ doc, onDone }) {
         e.preventDefault();
         const tasks = rowsToPayload(rows);
         if (!tasks.length) return setError(new Error('Nhập ít nhất một dòng công việc.'));
+        // Văn bản từ DNIS còn trong hộp chờ của lãnh đạo: thường chuyển trên DNIS để tiện ích tự giao; giao tay thì hỏi lại.
+        if (
+          viaDnis &&
+          !window.confirm(
+            'Văn bản này đến từ DNIS: bình thường lãnh đạo Chuyển xử lý trên DNIS thì phần mềm tự giao việc sau lần đồng bộ kế tiếp (vài phút).\n\n' +
+              'Chỉ giao tay khi ĐÃ CHUYỂN TRÊN DNIS mà phần mềm chưa giao, hoặc giao thêm việc không chuyển trên DNIS. Giao tay rồi thì lần đồng bộ sau không giao trùng cho cùng người.\n\n' +
+              'Đồng chí xác nhận giao tay?',
+          )
+        )
+          return;
         run(async () => {
           await api.post(`/documents/${doc.id}/tasks`, { tasks });
           setRows([emptyRow()]);
@@ -143,6 +154,11 @@ function AddTasks({ doc, onDone }) {
         <p className="muted small">
           Phần mềm đã đề xuất sẵn theo người xử lý chính (XLC) trên DNIS, danh mục sản phẩm và hạn ghi trong văn bản{doc.content ? '' : ' (chưa có nội dung PDF nên chưa tìm được hạn)'}. Đồng chí
           xem lại, sửa nếu cần rồi bấm Giao việc.
+        </p>
+      )}
+      {viaDnis && (
+        <p className="alert alert-warn small">
+          Văn bản đến từ DNIS: chuyển xử lý trên DNIS thì phần mềm tự giao việc. Chỉ giao tay ở đây khi đã chuyển trên DNIS mà phần mềm chưa giao, hoặc giao thêm việc ngoài DNIS.
         </p>
       )}
       <ErrorBox error={error} />

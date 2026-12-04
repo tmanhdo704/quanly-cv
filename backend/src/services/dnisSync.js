@@ -136,7 +136,8 @@ function userMapper(people) {
     byName.set(k, byName.has(k) ? null : u);
   }
   return (p) => {
-    const known = people.find((u) => u.dnisUsername === p.u);
+    // So theo dạng đã mã hoá: tài khoản cũ có thể còn lưu tên DNIS toàn chữ số (trước bản 1.5.0).
+    const known = p.u && people.find((u) => u.dnisUsername && dnisKey(u.dnisUsername) === dnisKey(p.u));
     if (known) return known;
     const u = byName.get(norm(p.name));
     return u && !u.dnisUsername ? u : null;

@@ -6,6 +6,7 @@ import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../component
 import { formatDate, formatDateTime, num, RATING_LABELS } from '../labels.js';
 import { currentValue, PeriodPicker, RatingBadge } from './Kpi.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
+import { StatsSwitch } from './Stats.jsx';
 
 /**
  * Đánh giá, xếp loại viên chức (Quy chế của đơn vị sự nghiệp, NĐ 233/2026/NĐ-CP). Cùng khung với trang của đơn vị công chức:
@@ -29,6 +30,7 @@ export default function VienChuc() {
   const setTab = (k) => setParams(k === 'quy' ? {} : { tab: k }, { replace: true });
   return (
     <div>
+      <StatsSwitch />
       <div className="page-head">
         <div>
           <h1>Đánh giá, xếp loại chất lượng</h1>

@@ -352,7 +352,7 @@ router.get('/:id', async (req, res) => {
     { path: 'assignee', select: USER_FIELDS },
     { path: 'createdBy', select: USER_FIELDS },
     { path: 'approvedBy', select: 'name' },
-    { path: 'document', select: 'number summary issuer issuedDate deadline' },
+    { path: 'document', select: 'number summary issuer issuedDate deadline source' },
     { path: 'sourceFiles' },
     { path: 'statusHistory.by', select: 'name' },
     { path: 'deadlineHistory.by', select: 'name' },

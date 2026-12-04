@@ -14,7 +14,7 @@ import {
   toDateInput,
   todayInput,
 } from '../labels.js';
-import { DeclineModal, RequestModal } from '../components/TaskActions.jsx';
+import { RequestModal } from '../components/TaskActions.jsx';
 import { ContinuousField, PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
 import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
@@ -37,6 +37,8 @@ export default function TaskDetail() {
   const { task, submissions, extensions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
   // Việc có dự thảo trên DNIS đang được tiện ích theo dõi: trình, trả, duyệt làm trên DNIS, phần mềm tự ghi.
   const viaDnis = drafts.some((d) => ['auto', 'confirmed'].includes(d.link) && !d.goneAt);
+  // Việc đi qua DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, việc của văn bản đến từ DNIS): ghi tay thì hỏi xác nhận.
+  const dnis = viaDnis || !!task.dnisRef || task.document?.source === 'dnis';
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -168,7 +170,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis} />}
+      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis} dnis={dnis} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -180,6 +182,7 @@ export default function TaskDetail() {
               task={task}
               scoring={scoring}
               canReview={p.canReview && i === 0 && !s.review?.result}
+              dnis={dnis}
               onDone={reload}
               index={submissions.length - i}
             />
@@ -191,9 +194,9 @@ export default function TaskDetail() {
 
       <DraftsSection drafts={drafts} canManage={p.canReturn} onChange={reload} />
 
-      <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} />
+      <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} dnis={dnis} />
 
-      <ExtensionsSection task={task} extensions={extensions} p={p} onChange={reload} />
+      <ExtensionsSection extensions={extensions} p={p} onChange={reload} />
 
       <section className="card">
         <h2>Ý kiến trao đổi</h2>
@@ -225,7 +228,7 @@ function NextStep({ task, p, extensions, viaDnis }) {
     title = 'Đồng chí được giao công việc này';
     body = (
       <>
-        Bấm <B>Tiếp nhận</B> để nhận việc. Nếu không thuộc phạm vi phụ trách, bấm <B>Từ chối tiếp nhận</B> và ghi lý do. Cần hỏi thêm hoặc xin thêm thời gian thì bấm <B>Gửi đề nghị</B>.
+        Bấm <B>Tiếp nhận</B> để nhận việc. Cần hỏi thêm thì bấm <B>Xin ý kiến</B>.
       </>
     );
   } else if (p.canStart) {
@@ -261,12 +264,6 @@ function NextStep({ task, p, extensions, viaDnis }) {
     body = (
       <>
         Khi hoàn thành, nhập nội dung và đính kèm văn bản ở mục <strong>Báo cáo kết quả thực hiện</strong> bên dưới rồi bấm <B>Gửi báo cáo kết quả</B>.
-        {p.canRequestExtension && (
-          <>
-            {' '}
-            Nếu không kịp hạn, bấm <B>Đề nghị gia hạn</B> ở cuối trang.
-          </>
-        )}
       </>
     );
   } else if (isAssignee && task.status === 'nop' && viaDnis) {
@@ -403,13 +400,8 @@ function Actions({ task, p, onChange }) {
           </button>
         )}
         {p.canDecline && (
-          <button className="btn btn-danger-outline" disabled={busy} onClick={() => setModal('decline')}>
-            Từ chối tiếp nhận
-          </button>
-        )}
-        {p.canDecline && (
           <button className="btn" disabled={busy} onClick={() => setModal('request')}>
-            Gửi đề nghị
+            Xin ý kiến
           </button>
         )}
         {p.canStart && (
@@ -448,10 +440,7 @@ function Actions({ task, p, onChange }) {
       {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'transfer' && <TransferModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
-      {modal === 'decline' && <DeclineModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
-      {modal === 'request' && (
-        <RequestModal task={task} canExtend={p.canRequestExtension} onClose={() => setModal(null)} onDone={onChange} />
-      )}
+      {modal === 'request' && <RequestModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
     </div>
   );
 }
@@ -577,7 +566,7 @@ function EditModal({ task, onClose, onSaved }) {
               <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
             </Field>
           ) : (
-            <p className="muted small span-2">Người thực hiện đã tiếp nhận: muốn đổi hạn phải qua đề nghị gia hạn; không đổi người thực hiện được nữa.</p>
+            <p className="muted small span-2">Người thực hiện đã tiếp nhận: không đổi hạn xử lý, người thực hiện được nữa.</p>
           )}
         </div>
         <div className="row">
@@ -875,7 +864,7 @@ function DraftsSection({ drafts, canManage, onChange }) {
   );
 }
 
-function ReturnsSection({ task, submissions, p, onChange }) {
+function ReturnsSection({ task, submissions, p, onChange, dnis }) {
   const [open, setOpen] = useState(false);
   const { busy, error, run } = useAction();
   const rows = [
@@ -941,12 +930,12 @@ function ReturnsSection({ task, submissions, p, onChange }) {
       ) : (
         <p className="muted small">Chưa bị trả lần nào.</p>
       )}
-      {open && <ReturnModal task={task} onClose={() => setOpen(false)} onDone={onChange} />}
+      {open && <ReturnModal task={task} dnis={dnis} onClose={() => setOpen(false)} onDone={onChange} />}
     </section>
   );
 }
 
-function ReturnModal({ task, onClose, onDone }) {
+function ReturnModal({ task, dnis, onClose, onDone }) {
   const [form, setForm] = useState({ at: toDateInput(new Date()), source: 'van_thu', note: '' });
   const [major, setMajor] = useState(null);
   const canRedo = ['nop', 'hoan_thanh'].includes(task.status);
@@ -955,6 +944,7 @@ function ReturnModal({ task, onClose, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = (e) => {
     e.preventDefault();
+    if (dnis && !confirmDnis('lãnh đạo hoặc văn thư Trả Chuyên viên')) return;
     run(async () => {
       await api.post(`/tasks/${task.id}/returns`, { ...form, major: task.continuous ? false : major, redo: canRedo && redo });
       onDone();
@@ -1023,13 +1013,26 @@ function ReturnModal({ task, onClose, onDone }) {
   );
 }
 
-function SubmitForm({ task, onDone, viaDnis }) {
+/**
+ * Ghi tay một bước thường làm trên DNIS (dự phòng khi đồng bộ lỗi, phần mềm chưa ghi): hỏi xác nhận trước.
+ * Ghi tay rồi thì lần đồng bộ sau chỉ gắn vào bản ghi có sẵn, không ghi trùng (services/dnisDrafts.js).
+ */
+function confirmDnis(step) {
+  return window.confirm(
+    `Việc này đi qua DNIS: bình thường ${step} trên DNIS thì phần mềm tự ghi sau lần đồng bộ kế tiếp (vài phút).\n\n` +
+      'Chỉ ghi tay khi bước này ĐÃ LÀM TRÊN DNIS mà phần mềm chưa ghi, hoặc kết quả không qua DNIS. Ghi tay rồi thì lần đồng bộ sau không ghi trùng.\n\n' +
+      'Đồng chí xác nhận ghi tay?',
+  );
+}
+
+function SubmitForm({ task, onDone, viaDnis, dnis }) {
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
   const { busy, error, run } = useAction();
   const submit = (e) => {
     e.preventDefault();
+    if (dnis && !confirmDnis('trình dự thảo')) return;
     const fd = new FormData();
     fd.append('content', content);
     files.forEach((f) => fd.append('files', f));
@@ -1061,13 +1064,13 @@ function SubmitForm({ task, onDone, viaDnis }) {
   // Trình trên DNIS thì phần mềm tự ghi; báo cáo tay chỉ để dự phòng (kết quả không qua DNIS).
   return (
     <details className="card">
-      <summary className="muted">{heading} bằng tay (chỉ khi kết quả không trình qua DNIS)</summary>
+      <summary className="muted">{heading} bằng tay (chỉ khi đã trình trên DNIS mà phần mềm chưa ghi, hoặc kết quả không qua DNIS)</summary>
       {form}
     </details>
   );
 }
 
-function Submission({ s, task, scoring, canReview, onDone, index }) {
+function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
   const [comment, setComment] = useState('');
   const qty = task.quantity ?? 1;
   const [quantityDone, setQuantityDone] = useState(qty);
@@ -1076,6 +1079,7 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [majorError, setMajorError] = useState(null);
   const { busy, error, run } = useAction();
   const review = (result) =>
+    (!dnis || confirmDnis(result === 'dat' ? 'lãnh đạo Chuyển Văn thư (duyệt)' : 'lãnh đạo Trả Chuyên viên')) &&
     run(async () => {
       const body = { result, comment: comment.trim() || undefined };
       if (result === 'dat') {
@@ -1111,6 +1115,11 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
       {canReview && (
         <div className="review-box">
           <ErrorBox error={error} />
+          {dnis && (
+            <p className="alert alert-warn small">
+              Việc đi qua DNIS: Chuyển Văn thư hay Trả Chuyên viên trên DNIS thì phần mềm tự ghi. Chỉ bấm ở đây khi đã xử lý trên DNIS mà phần mềm chưa ghi.
+            </p>
+          )}
           <Field label="Ý kiến của người duyệt" hint="Bắt buộc khi trả lại để chỉnh sửa.">
             <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
@@ -1183,56 +1192,15 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
   );
 }
 
-function ExtensionsSection({ task, extensions, p, onChange }) {
-  const [form, setForm] = useState({ newDeadline: '', reason: '' });
-  const [open, setOpen] = useState(false);
-  const { busy, error, run } = useAction();
-  const minDate = toDateInput(new Date(Math.max(new Date(task.deadline).getTime(), Date.now()) + 86400000));
-
-  if (!extensions.length && !p.canRequestExtension) return null;
+/** Đề nghị gia hạn cũ (chức năng đã bỏ 12/2026): chỉ hiện để xem/xử lý dữ liệu đã có. */
+function ExtensionsSection({ extensions, p, onChange }) {
+  if (!extensions.length) return null;
   return (
     <section className="card">
-      <h2>Đề nghị gia hạn</h2>
-      <ErrorBox error={error} />
+      <h2>Đề nghị gia hạn (trước đây)</h2>
       {extensions.map((e) => (
         <ExtensionItem key={e.id} e={e} canDecide={p.canDecideExtension} onChange={onChange} />
       ))}
-      {p.canRequestExtension &&
-        (open ? (
-          <form
-            className="subsection"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              run(async () => {
-                await api.post(`/tasks/${task.id}/extensions`, form);
-                setOpen(false);
-                setForm({ newDeadline: '', reason: '' });
-                onChange();
-              });
-            }}
-          >
-            <div className="grid-2">
-              <Field label="Hạn xử lý mới đề nghị *">
-                <input type="date" min={minDate} value={form.newDeadline} onChange={(e) => setForm({ ...form, newDeadline: e.target.value })} required />
-              </Field>
-            </div>
-            <Field label="Lý do *" hint="Nếu được đồng ý, hạn xử lý được dời và không bị tính trễ hạn.">
-              <textarea rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} required minLength={5} />
-            </Field>
-            <div className="row">
-              <button className="btn btn-primary" disabled={busy}>
-                Gửi đề nghị
-              </button>
-              <button type="button" className="btn" onClick={() => setOpen(false)}>
-                Đóng
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button className="btn" onClick={() => setOpen(true)}>
-            Đề nghị gia hạn
-          </button>
-        ))}
     </section>
   );
 }

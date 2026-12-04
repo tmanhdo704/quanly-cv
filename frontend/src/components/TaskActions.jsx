@@ -1,111 +1,46 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
-import { toDateInput } from '../labels.js';
 import { ErrorBox, Field, Modal, useAction } from './ui.jsx';
-import { IconAccept, IconMessage, IconReject } from './icons.jsx';
+import { IconAccept, IconMessage } from './icons.jsx';
 
-/** Hộp thoại "Từ chối tiếp nhận": bắt buộc nêu lý do, gửi về người giao việc. */
-export function DeclineModal({ task, onClose, onDone }) {
-  const [reason, setReason] = useState('');
-  const { busy, error, run } = useAction();
-  return (
-    <Modal title="Từ chối tiếp nhận công việc" onClose={onClose}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            await api.post(`/tasks/${task.id}/decline`, { reason });
-            onDone?.();
-            onClose();
-          });
-        }}
-      >
-        <p>
-          <strong>{task.title}</strong>
-        </p>
-        <p className="muted small">Lý do sẽ được gửi tới {task.createdBy?.name ?? 'người giao việc'} để xem xét giao lại cho người khác hoặc điều chỉnh.</p>
-        <ErrorBox error={error} />
-        <Field label="Lý do từ chối *">
-          <textarea
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Ví dụ: không thuộc mảng em phụ trách; đang xử lý việc gấp khác đến hết tuần…"
-            required
-            minLength={5}
-            autoFocus
-          />
-        </Field>
-        <div className="row">
-          <button className="btn btn-danger" disabled={busy || reason.trim().length < 5}>
-            Gửi lý do từ chối
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Đóng
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
+// Đã bỏ "Từ chối tiếp nhận" và "Đề nghị gia hạn" (12/2026): việc đã giao là phải làm, hạn giao đủ dài.
+// Máy chủ vẫn giữ dữ liệu cũ; giao diện chỉ còn Tiếp nhận và Xin ý kiến.
 
-/**
- * Hộp thoại "Gửi đề nghị" tới người giao việc:
- *  - Xin ý kiến / đề nghị làm rõ → ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo);
- *  - Đề nghị gia hạn → tạo đề nghị gia hạn chờ người giao việc xem xét.
- */
-export function RequestModal({ task, canExtend = true, onClose, onDone }) {
-  const [kind, setKind] = useState('hoi');
+/** Hộp thoại "Xin ý kiến" tới người giao việc: ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo). */
+export function RequestModal({ task, onClose, onDone }) {
   const [content, setContent] = useState('');
-  const [newDeadline, setNewDeadline] = useState('');
   const { busy, error, run } = useAction();
-  const minDate = toDateInput(new Date(Math.max(new Date(task.deadline).getTime(), Date.now()) + 86400000));
 
   const submit = (e) => {
     e.preventDefault();
     run(async () => {
-      if (kind === 'hoi') await api.post(`/tasks/${task.id}/comments`, { content });
-      else await api.post(`/tasks/${task.id}/extensions`, { reason: content, newDeadline });
-      onDone?.(kind);
+      await api.post(`/tasks/${task.id}/comments`, { content });
+      onDone?.('hoi');
       onClose();
     });
   };
 
   return (
-    <Modal title="Gửi đề nghị tới người giao việc" onClose={onClose}>
+    <Modal title="Xin ý kiến người giao việc" onClose={onClose}>
       <form onSubmit={submit}>
         <p>
           <strong>{task.title}</strong>
           <span className="muted small"> · người giao việc: {task.createdBy?.name ?? '—'}</span>
         </p>
-        <div className="segmented" role="radiogroup" aria-label="Loại đề nghị">
-          <label className={kind === 'hoi' ? 'active' : ''}>
-            <input type="radio" name="kind" checked={kind === 'hoi'} onChange={() => setKind('hoi')} /> Xin ý kiến / làm rõ
-          </label>
-          <label className={kind === 'gia_han' ? 'active' : ''} title={canExtend ? '' : 'Đã có đề nghị gia hạn đang chờ xem xét'}>
-            <input type="radio" name="kind" checked={kind === 'gia_han'} disabled={!canExtend} onChange={() => setKind('gia_han')} /> Đề nghị gia hạn
-          </label>
-        </div>
         <ErrorBox error={error} />
-        {kind === 'gia_han' && (
-          <Field label="Hạn mới đề nghị *">
-            <input type="date" min={minDate} value={newDeadline} onChange={(e) => setNewDeadline(e.target.value)} required />
-          </Field>
-        )}
-        <Field label={kind === 'hoi' ? 'Nội dung xin ý kiến *' : 'Lý do đề nghị gia hạn *'}>
+        <Field label="Nội dung xin ý kiến *">
           <textarea
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={kind === 'hoi' ? 'Ví dụ: Anh/chị cho em xin mẫu báo cáo năm trước…' : 'Ví dụ: chờ số liệu của các thôn gửi về…'}
+            placeholder="Ví dụ: Anh/chị cho em xin mẫu báo cáo năm trước…"
             required
-            minLength={kind === 'gia_han' ? 5 : 1}
             autoFocus
           />
         </Field>
         <div className="row">
-          <button className="btn btn-primary" disabled={busy || !content.trim() || (kind === 'gia_han' && !newDeadline)}>
-            Gửi đề nghị
+          <button className="btn btn-primary" disabled={busy || !content.trim()}>
+            Gửi
           </button>
           <button type="button" className="btn" onClick={onClose}>
             Đóng
@@ -116,10 +51,10 @@ export function RequestModal({ task, canExtend = true, onClose, onDone }) {
   );
 }
 
-/** Ba nút phản hồi việc vừa được giao: Tiếp nhận / Từ chối tiếp nhận / Gửi đề nghị. */
-export function RespondButtons({ task, canExtend = true, onChanged, compact = false }) {
+/** Nút phản hồi việc vừa được giao: Tiếp nhận / Xin ý kiến. */
+export function RespondButtons({ task, onChanged, compact = false }) {
   const [modal, setModal] = useState(null);
-  const [sent, setSent] = useState(null);
+  const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
   const accept = () =>
     run(async () => {
@@ -129,29 +64,23 @@ export function RespondButtons({ task, canExtend = true, onChanged, compact = fa
   return (
     <div className="respond">
       <ErrorBox error={error} />
-      {sent && <div className="alert alert-ok small">{sent === 'hoi' ? 'Đã gửi ý kiến tới người giao việc.' : 'Đã gửi đề nghị gia hạn, chờ xem xét.'}</div>}
+      {sent && <div className="alert alert-ok small">Đã gửi ý kiến tới người giao việc.</div>}
       <div className="row">
         <button className={`btn btn-primary ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={accept}>
           <IconAccept size={16} />
           Tiếp nhận
         </button>
-        <button className={`btn btn-danger-outline ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('decline')}>
-          <IconReject size={16} />
-          Từ chối tiếp nhận
-        </button>
         <button className={`btn ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('request')}>
           <IconMessage size={16} />
-          Gửi đề nghị
+          Xin ý kiến
         </button>
       </div>
-      {modal === 'decline' && <DeclineModal task={task} onClose={() => setModal(null)} onDone={onChanged} />}
       {modal === 'request' && (
         <RequestModal
           task={task}
-          canExtend={canExtend}
           onClose={() => setModal(null)}
-          onDone={(kind) => {
-            setSent(kind);
+          onDone={() => {
+            setSent(true);
             onChanged?.();
           }}
         />

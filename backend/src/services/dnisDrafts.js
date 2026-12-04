@@ -15,7 +15,7 @@ import { REVIEW_RESULT, STATUS } from '../constants.js';
 import { DnisDraft, Document, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { parseLog } from './dnisLog.js';
+import { dnisKey, parseLog } from './dnisLog.js';
 import { notify } from './notify.js';
 import { unitFilter } from './units.js';
 import { formatDateVN, sameId } from '../utils.js';
@@ -72,7 +72,7 @@ const unitPeople = (unit) => User.find({ ...unitFilter(unit), active: true, role
 function mapperOf(people) {
   const byName = new Map();
   for (const u of people) byName.set(norm(u.name), byName.has(norm(u.name)) ? null : u);
-  return (p) => (p ? (p.u && people.find((u) => u.dnisUsername === p.u)) || byName.get(norm(p.name)) || null : null);
+  return (p) => (p ? (p.u && people.find((u) => u.dnisUsername && dnisKey(u.dnisUsername) === dnisKey(p.u))) || byName.get(norm(p.name)) || null : null);
 }
 
 /**
@@ -110,14 +110,20 @@ export async function upsertDrafts(syncUser, unit, rows, now = new Date()) {
   return { watch: list.map((d) => d.dnisId), open: open.length };
 }
 
-/** Việc có thể là của dự thảo: việc đang làm của người soạn. sure: có liên kết "Văn bản trả lời" trên DNIS. */
-async function candidatesFor(draft, author) {
-  if (!author) return { tasks: [], sure: false };
+/**
+ * Việc có thể là của dự thảo: việc đang làm của người soạn. sure: có liên kết "Văn bản trả lời" trên DNIS.
+ * Tự gắn thì bỏ qua việc đã có dự thảo khác đang theo dõi; lãnh đạo chọn tay (withBusy) thì vẫn hiện, vì chuyên viên có thể soạn
+ * bản mới thay cho bản bị trả. busy: số việc đang làm đã có dự thảo khác.
+ */
+async function candidatesFor(draft, author, { withBusy = false } = {}) {
+  if (!author) return { tasks: [], sure: false, busy: 0 };
   const busy = (await DnisDraft.find({ _id: { $ne: draft._id }, task: { $ne: null }, link: { $in: ['auto', 'confirmed'] }, issuedAt: null, goneAt: null }).select('task').lean()).map((d) => String(d.task));
-  const tasks = (await Task.find({ ...unitFilter(draft.unit), assignee: author._id, status: { $in: OPEN } }).select('title status document assignedAt').sort({ assignedAt: -1 }).lean()).filter((t) => !busy.includes(String(t._id)));
+  const all = await Task.find({ ...unitFilter(draft.unit), assignee: author._id, status: { $in: OPEN } }).select('title status document assignedAt').sort({ assignedAt: -1 }).lean();
+  const tasks = withBusy ? all : all.filter((t) => !busy.includes(String(t._id)));
+  const busyCount = all.length - all.filter((t) => !busy.includes(String(t._id))).length;
   const docs = await Document.find({ dnisReplies: draft.dnisId, ...unitFilter(draft.unit) }).select('_id').lean();
   const linked = tasks.filter((t) => docs.some((d) => sameId(d._id, t.document)));
-  return linked.length === 1 ? { tasks: linked, sure: true } : { tasks, sure: false };
+  return linked.length === 1 ? { tasks: linked, sure: true, busy: busyCount } : { tasks, sure: false, busy: busyCount };
 }
 
 /** Lịch sử của một dự thảo: lưu các bước, gắn với việc (khi chắc), ghi các mốc chưa ghi. */
@@ -150,7 +156,9 @@ export async function applyDraftLog(syncUser, unit, dnisId, logs, { gone = false
       draft.task = c.tasks[0]._id;
       draft.link = 'auto';
       draft.linkNote = c.sure ? 'Theo liên kết "Văn bản trả lời" trên DNIS' : 'Người soạn chỉ có một việc đang làm';
-    } else draft.linkNote = c.tasks.length ? `Người soạn có ${c.tasks.length} việc đang làm, chờ lãnh đạo chọn` : 'Không thuộc việc nào đang làm: nếu là tham mưu thì bấm "Là tham mưu"';
+    } else if (c.tasks.length) draft.linkNote = `Người soạn có ${c.tasks.length} việc đang làm, chờ lãnh đạo chọn`;
+    else if (c.busy) draft.linkNote = 'Có thể là bản soạn lại của dự thảo bị trả: chọn đúng việc rồi bấm Gắn (không bấm "Là tham mưu")';
+    else draft.linkNote = 'Không thuộc việc nào đang làm: nếu là tham mưu thì bấm "Là tham mưu"';
   }
   // Đã gắn việc: lưu các bước cùng lúc với lúc ghi vào việc (applySteps lưu), để trang công việc không thấy bước mới mà trạng thái còn cũ.
   const linked = draft.task && ['auto', 'confirmed'].includes(draft.link);
@@ -292,7 +300,7 @@ export async function pendingDrafts(unit) {
   const out = [];
   for (const d of list) {
     if (!d.author || d.author.role === 'lanh_dao') continue;
-    const { tasks } = await candidatesFor(d, d.author);
+    const { tasks } = await candidatesFor(d, d.author, { withBusy: true });
     out.push({ ...summary(d), candidates: tasks.map((t) => ({ id: String(t._id), title: t.title, status: t.status })) });
   }
   return out;

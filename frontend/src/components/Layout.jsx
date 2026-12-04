@@ -10,7 +10,6 @@ import {
   IconAll,
   IconBell,
   IconUser,
-  IconDeclined,
   IconDone,
   IconInbox,
   IconWaiting,
@@ -23,7 +22,6 @@ import {
   IconSideClose,
   IconSideOpen,
   IconDocument,
-  IconExtension,
   IconContact,
   IconGuide,
   IconHouse,
@@ -66,9 +64,18 @@ function UnitSwitcher() {
   );
 }
 
-function Item({ to, icon: Icon, children, end, count, tone }) {
+function Item({ to, icon: Icon, children, end, count, tone, also }) {
+  // `also`: đường dẫn khác cũng tính là đang ở mục này (Thống kê gồm cả trang Đánh giá, xếp loại).
+  const { pathname } = useLocation();
+  const extra = also && pathname.startsWith(also);
   return (
-    <NavLink to={to} end={end} className="nav-item" data-tip={typeof children === 'string' ? children : undefined}>
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) => `nav-item ${isActive || extra ? 'active' : ''}`}
+      aria-current={extra ? 'page' : undefined}
+      data-tip={typeof children === 'string' ? children : undefined}
+    >
       <Icon />
       <span>{children}</span>
       <NavCount n={count} tone={tone} />
@@ -88,7 +95,6 @@ const VIEW_ICONS = {
   'qua-han': IconAlert,
   'cho-duyet': IconWaiting,
   'hoan-thanh': IconDone,
-  'tu-choi': IconDeclined,
   'dang-xu-ly': IconWatch,
   'cua-toi': IconInbox,
   'tat-ca': IconAll,
@@ -203,30 +209,31 @@ export default function Layout() {
         <nav className="sidebar-nav">
           <div className="nav-group">
             <span className="nav-group-title">{isLeader ? 'Công việc' : 'Việc của tôi'}</span>
-            {views.slice(0, isLeader ? 1 : views.length).map((v) => (
-              <ViewItem key={v.key} view={v} counts={counts} isLeader={isLeader} />
-            ))}
-            {isLeader && can('phe_duyet') && (
-              <Item to="/gia-han" icon={IconExtension} count={counts?.['gia-han']} tone="warn">
-                Đề nghị gia hạn
-              </Item>
-            )}
-            {isLeader &&
-              views.slice(1).map((v) => <ViewItem key={v.key} view={v} counts={counts} isLeader={isLeader} />)}
+            {/* Lãnh đạo: văn bản đến lên đầu (đa số việc đến từ văn bản trên DNIS), rồi giao nhiệm vụ không có văn bản. */}
             {isLeader && (
               <Item to="/van-ban" icon={IconDocument} count={counts?.['van-ban']} tone="warn">
                 Văn bản đến
               </Item>
             )}
+            {isLeader && can('giao_viec') && (
+              <Item to="/viec/moi" icon={IconPlus}>
+                Giao nhiệm vụ
+              </Item>
+            )}
+            {views.map((v) => (
+              <ViewItem key={v.key} view={v} counts={counts} isLeader={isLeader} />
+            ))}
           </div>
           <div className="nav-group">
             <span className="nav-group-title">{isLeader ? 'Theo dõi, đánh giá' : 'Đánh giá'}</span>
-            <Item to="/kpi" icon={IconChart}>
-              {isLeader ? 'Đánh giá, xếp loại' : 'Đánh giá của tôi'}
-            </Item>
-            {can('xem_thong_ke') && (
-              <Item to="/thong-ke" icon={IconStats}>
+            {/* Có quyền xem thống kê: một mục "Thống kê", trong đó có thẻ "Đánh giá, xếp loại". */}
+            {can('xem_thong_ke') ? (
+              <Item to="/thong-ke" icon={IconStats} also="/kpi">
                 Thống kê
+              </Item>
+            ) : (
+              <Item to="/kpi" icon={IconChart}>
+                {isLeader ? 'Đánh giá, xếp loại' : 'Đánh giá của tôi'}
               </Item>
             )}
             <Item to="/danh-muc" icon={IconCatalog}>
@@ -323,10 +330,17 @@ export default function Layout() {
           <span>Công việc</span>
           {urgent > 0 && <span className="bottom-count">{urgent > 99 ? '99+' : urgent}</span>}
         </NavLink>
-        <NavLink to="/kpi" className="bottom-item">
-          <IconChart />
-          <span>Đánh giá</span>
-        </NavLink>
+        {can('xem_thong_ke') ? (
+          <NavLink to="/thong-ke" className={({ isActive }) => `bottom-item ${isActive || location.pathname.startsWith('/kpi') ? 'active' : ''}`}>
+            <IconStats />
+            <span>Thống kê</span>
+          </NavLink>
+        ) : (
+          <NavLink to="/kpi" className="bottom-item">
+            <IconChart />
+            <span>Đánh giá</span>
+          </NavLink>
+        )}
         <NavLink to="/thong-bao" className="bottom-item" aria-label={`Thông báo, ${unread} chưa đọc`}>
           <IconBell />
           <span>Thông báo</span>

@@ -17,6 +17,7 @@ import {
 } from '../labels.js';
 import OrgAssessment from './OrgAssessment.jsx';
 import VienChuc from './VienChuc.jsx';
+import { StatsSwitch } from './Stats.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
 
 export function currentValue(type) {
@@ -99,6 +100,7 @@ function CongChuc() {
   const setTab = (k) => setParams(k === 'quy' ? {} : { tab: k }, { replace: true });
   return (
     <div>
+      <StatsSwitch />
       <div className="page-head">
         <div>
           <h1>Đánh giá, xếp loại chất lượng</h1>

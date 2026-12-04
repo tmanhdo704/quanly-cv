@@ -71,7 +71,7 @@ export default function Tasks() {
         {(can('giao_viec') || can('tu_ghi_nhan')) && (
           <Link to={can('giao_viec') ? '/viec/moi' : '/viec/moi?self=1'} className="btn btn-primary">
             <IconPlus size={16} />
-            {can('giao_viec') ? 'Giao việc mới' : 'Ghi nhận việc'}
+            {can('giao_viec') ? 'Giao nhiệm vụ' : 'Ghi nhận việc'}
           </Link>
         )}
       </div>

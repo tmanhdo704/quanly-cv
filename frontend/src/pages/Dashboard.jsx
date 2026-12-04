@@ -87,7 +87,7 @@ function NewTaskCard({ t, canExtend, onChanged }) {
         <span>Mức {levelOf(t)}</span>
         {t.catalog?.section && <span>{t.catalog.section}</span>}
       </div>
-      <RespondButtons task={t} canExtend={canExtend} onChanged={onChanged} compact />
+      <RespondButtons task={t} onChanged={onChanged} compact />
     </div>
   );
 }

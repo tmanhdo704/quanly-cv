@@ -19,7 +19,7 @@ const SECTIONS = [
 
 const STATUS_ROWS = [
   ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao cho ai.'],
-  ['giao', 'Đã giao, đang chờ người thực hiện bấm Tiếp nhận hoặc Từ chối tiếp nhận.'],
+  ['giao', 'Đã giao, đang chờ người thực hiện bấm Tiếp nhận.'],
   ['tu_choi', 'Người thực hiện không nhận việc (có ghi lý do); chờ lãnh đạo giao lại hoặc huỷ.'],
   ['nhan', 'Người thực hiện đã nhận việc, chưa bắt đầu.'],
   ['dang_lam', 'Đang thực hiện.'],
@@ -75,11 +75,11 @@ export default function Guide() {
               <tbody>
                 <tr>
                   <td>Lãnh đạo (trưởng phòng, phó phòng)</td>
-                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, cho ý kiến gia hạn, theo dõi công việc và kết quả đánh giá cả phòng, chấm tiêu chí chung, xếp loại, chốt kỳ, quản lý danh mục.</td>
+                  <td>Nhập văn bản đến, giao việc, phê duyệt kết quả, theo dõi công việc và kết quả đánh giá cả phòng, chấm tiêu chí chung, xếp loại, chốt kỳ, quản lý danh mục.</td>
                 </tr>
                 <tr>
                   <td>Chuyên viên</td>
-                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, đề nghị gia hạn, xin ý kiến, tự chấm tiêu chí chung và xem kết quả đánh giá của bản thân.</td>
+                  <td>Tiếp nhận việc, tự ghi nhận việc được chuyển qua phần mềm khác, báo cáo kết quả, xin ý kiến, tự chấm tiêu chí chung và xem kết quả đánh giá của bản thân.</td>
                 </tr>
                 <tr>
                   <td>Quản trị hệ thống</td>
@@ -121,9 +121,10 @@ export default function Guide() {
             </li>
             <li>
               <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Quá hạn, Chờ phê duyệt,
-              Đã hoàn thành; lãnh đạo thấy Chờ phê duyệt, Đề nghị gia hạn, Từ chối tiếp nhận, Quá hạn, Đang theo dõi, Tất cả công việc, Văn bản đến. Số màu
+              Đã hoàn thành; lãnh đạo thấy Văn bản đến, Giao nhiệm vụ (giao việc không có văn bản trên DNIS), Chờ phê duyệt, Quá hạn, Đang thực hiện, Tất cả công việc;
+              nhóm Theo dõi, đánh giá có mục Thống kê (bên trong có Đánh giá, xếp loại). Số màu
               đỏ là việc quá hạn, màu vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên bên phải (cạnh tên mình) báo mọi thông báo chung; bấm vào tên mình để mở trang Cá nhân (đổi mật khẩu). Trên điện thoại:
-              dùng thanh dưới đáy (Công việc, Đánh giá, Thông báo); bấm "Thêm" để mở menu đầy đủ.
+              dùng thanh dưới đáy (Công việc, Thống kê hoặc Đánh giá, Thông báo); bấm "Thêm" để mở menu đầy đủ.
             </li>
             <li>
               Trang <strong>tự cập nhật</strong> khoảng 20 giây một lần: không cần bấm tải lại để thấy việc mới hay kết quả mới.
@@ -150,10 +151,7 @@ export default function Guide() {
               <B primary>Tiếp nhận</B>: nhận việc.
             </li>
             <li>
-              <B>Từ chối tiếp nhận</B>: khi việc không thuộc phạm vi phụ trách. <strong>Bắt buộc ghi lý do</strong>; lý do được gửi tới người giao việc.
-            </li>
-            <li>
-              <B>Gửi đề nghị</B>: chọn <em>Xin ý kiến / làm rõ</em> (hỏi thêm thông tin) hoặc <em>Đề nghị gia hạn</em> (xin thêm thời gian).
+              <B>Xin ý kiến</B>: hỏi thêm thông tin người giao việc. Việc đã giao là phải làm, hạn giao đủ dài: không có từ chối tiếp nhận, không có đề nghị gia hạn.
             </li>
           </ul>
 
@@ -184,10 +182,11 @@ export default function Guide() {
             </li>
           </ol>
 
-          <h3>4.4. Đề nghị gia hạn</h3>
+          <h3>4.4. Việc đi qua DNIS: ghi tay khi phần mềm chưa ghi</h3>
           <p>
-            Nếu không kịp hạn, mở công việc và bấm <B>Đề nghị gia hạn</B> (cuối trang), chọn hạn mới và ghi lý do. Nếu lãnh đạo đồng ý, hạn xử lý được dời và
-            <strong> không bị tính trễ hạn</strong>. Mỗi lúc chỉ có một đề nghị gia hạn chờ xem xét.
+            Việc có văn bản hoặc dự thảo trên DNIS: trình, trả, chuyển văn thư làm trên DNIS, phần mềm tự ghi sau lần đồng bộ kế tiếp. Nếu đã làm trên DNIS mà phần mềm
+            chưa ghi (đồng bộ lỗi), vẫn ghi tay được ở trang công việc; phần mềm hỏi lại <strong>"đã làm trên DNIS chưa"</strong> trước khi ghi. Ghi tay rồi thì lần
+            đồng bộ sau không ghi trùng.
           </p>
 
           <h3>4.5. Ý kiến trao đổi</h3>
@@ -283,7 +282,7 @@ export default function Guide() {
               nhóm, điểm chấm theo Phụ lục III và người phụ trách (gợi ý) được điền sẵn.
             </li>
             <li>
-              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao việc mới</B> ở đầu các trang danh sách công việc.
+              <strong>Tự nhập</strong>: bấm <B>Giao việc lẻ</B> ở Trang chủ hoặc <B primary>Giao nhiệm vụ</B> ở thanh bên hoặc đầu các trang danh sách công việc.
             </li>
           </ul>
           <ol className="steps">
@@ -319,12 +318,6 @@ export default function Guide() {
           </p>
           <ul>
             <li>
-              <strong>Đề nghị gia hạn</strong>: bấm <B primary>Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B> (ghi lý do) ngay tại Trang chủ.
-            </li>
-            <li>
-              <strong>Từ chối tiếp nhận</strong>: mở công việc, bấm <B>Sửa thông tin</B> để đổi người thực hiện hoặc hạn, rồi bấm <B primary>Giao lại</B>; hoặc huỷ công việc.
-            </li>
-            <li>
               <strong>Xin ý kiến</strong>: bấm <B>Xem và trả lời</B>, trả lời ở mục Ý kiến trao đổi.
             </li>
           </ul>
@@ -332,7 +325,7 @@ export default function Guide() {
           <h3>5.4. Theo dõi tiến độ</h3>
           <ul>
             <li>
-              Các mục công việc ở thanh bên (Đang theo dõi, Chờ phê duyệt, Quá hạn, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
+              Các mục công việc ở thanh bên (Đang thực hiện: mọi việc đã giao chưa xong; Chờ phê duyệt, Quá hạn, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
             </li>
             <li>
               Bảng <strong>Tình hình thực hiện theo người</strong> trên Trang chủ: mỗi người đang có bao nhiêu việc, quá hạn bao nhiêu.
@@ -341,7 +334,7 @@ export default function Guide() {
 
           <h3>5.4b. Thống kê bằng biểu đồ</h3>
           <p>
-            Mục <Link to="/thong-ke">Thống kê</Link> (nhóm được bật quyền "Xem thống kê", mặc định là lãnh đạo) cho xem nhanh theo năm hoặc theo quý: số việc giao
+            Mục <Link to="/thong-ke">Thống kê</Link> (nhóm được bật quyền "Xem thống kê", mặc định là lãnh đạo; dòng trên cùng chuyển sang <strong>Đánh giá, xếp loại</strong>) cho xem nhanh theo năm hoặc theo quý: số việc giao
             và hoàn thành từng tháng, tỷ lệ đúng hạn, tiến độ và điểm đánh giá của từng người, việc theo lĩnh vực. Rê chuột vào biểu đồ để xem số; bấm{' '}
             <B>Xem bảng số liệu</B> dưới mỗi biểu đồ để xem dạng bảng; bấm tên một người để mở bảng điểm của người đó.
           </p>

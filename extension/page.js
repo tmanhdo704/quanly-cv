@@ -307,6 +307,7 @@
       ifr.src = url;
       let tries = 0;
       let empty = 0;
+      let quiet = 0;
       const cacheKey = `pageCache_${who}`; // DNIS nhớ trang đang xem ở đây và xoá khi nạp: giữ lại cho người dùng
       const cached = sessionStorage.getItem(cacheKey);
       const finish = (rows) => {
@@ -330,6 +331,14 @@
           });
           empty = none && !rows.length ? empty + 1 : 0;
           if (empty >= 3) return finish(Object.assign([], { sure: true })) || true;
+          // Có danh sách DNIS rỗng chỉ báo bằng thông báo nổi, bảng để trống: bảng đã vẽ ~20 giây mà không có dòng thì coi là rỗng
+          // nhưng KHÔNG chắc (không dùng để đánh dấu văn bản đã rời hộp chờ).
+          const drawn = frames(ifr.contentWindow).some((f) => {
+            const box = f.document.getElementById('div_data_list');
+            return box && userOf(f) === who && !!box.querySelector('table');
+          });
+          quiet = drawn && !rows.length ? quiet + 1 : 0;
+          if (quiet >= 14) return finish([]) || true;
         } catch (e) {
           return finish(null) || true;
         }
@@ -641,7 +650,8 @@
       progress('Đang tải danh sách văn bản đi (tối đa 1 phút)…');
       const got = await loadHidden(urls[kind], who, (list) => list.every(old), draftsIn);
       if (!got) {
-        status.errors.push('Không tải được danh sách văn bản đi (DNIS chậm hoặc đã hết phiên đăng nhập)');
+        const name = { draftTodo: 'Văn bản đi cần trình ký', draftDone: 'Văn bản đi đã trình ký', draftIssued: 'Văn bản đi đã phát hành' }[kind];
+        status.errors.push(`Không tải được danh sách "${name}" (DNIS chậm hoặc đã hết phiên đăng nhập)`);
         continue;
       }
       loaded[kind] = Date.now();

@@ -143,7 +143,13 @@ export default function TaskNew() {
 
   return (
     <form className="card narrow" onSubmit={submit}>
-      <h1>{selfMode ? 'Ghi nhận việc của tôi' : 'Giao việc mới'}</h1>
+      <h1>{selfMode ? 'Ghi nhận việc của tôi' : 'Giao nhiệm vụ'}</h1>
+      {!selfMode && (
+        <p className="muted">
+          Giao việc không có văn bản trên DNIS (chỉ đạo trực tiếp, việc thường xuyên…). Việc có văn bản đến thì chuyển xử lý trên DNIS, phần mềm tự giao. Chọn từ danh mục để việc
+          được chấm đúng mức trong đánh giá KPI.
+        </p>
+      )}
       {canAssign && canSelf && (
         <div className="segmented" role="radiogroup" aria-label="Loại">
           <label className={!selfMode ? 'active' : ''}>
