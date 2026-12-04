@@ -100,7 +100,7 @@ const text = (max, msg) => z.string().trim().max(max, msg);
 const itemSchema = z.object({
   section: text(300).min(1, 'Chọn hoặc nhập lĩnh vực'),
   task: text(500).optional().default(''),
-  detail: text(1000).min(1, 'Nhập công việc chi tiết'),
+  detail: text(1000).optional().default(''),
   output: text(1000).optional().default(''),
   frequency: text(300).optional().default(''),
   performerNames: z.array(text(120).min(1)).max(20).optional().default([]),
@@ -109,7 +109,7 @@ const itemSchema = z.object({
   ref2935: text(50).optional().default(''),
   note: text(1000).optional().default(''),
   timeRange: text(200).optional().default(''),
-});
+}).refine((d) => d.detail || d.task, { message: 'Nhập công việc chi tiết (hoặc nhiệm vụ)', path: ['detail'] });
 
 function applyFields(item, data) {
   const names = [...new Set(data.performerNames)];

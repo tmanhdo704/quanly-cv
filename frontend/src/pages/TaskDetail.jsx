@@ -12,6 +12,7 @@ import {
   STATUS_LABELS,
   toDateInput,
   todayInput,
+  catalogName,
 } from '../labels.js';
 import { RequestModal } from '../components/TaskActions.jsx';
 import { ContinuousField, PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
@@ -148,7 +149,7 @@ export default function TaskDetail() {
               {task.catalog.section}
               {task.catalog.task ? ` › ${task.catalog.task}` : ''}
             </div>
-            <div className="small">Công việc: {task.catalog.detail}</div>
+            <div className="small">Công việc: {catalogName(task.catalog)}</div>
             <div className="small">
               Sản phẩm đầu ra: {task.catalog.output || '—'} · Tần suất: {task.catalog.frequency || '—'}
             </div>

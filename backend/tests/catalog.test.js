@@ -129,7 +129,12 @@ describe('API danh mục', () => {
     assert.equal(edited.body.item.minutes, 5);
     assert.equal((await cv.get('/api/catalog?q=2026')).body.total, 1);
 
-    assert.equal((await tp.post('/api/catalog').send({ ...body, detail: '' })).status, 400);
+    // Trống cả công việc chi tiết lẫn nhiệm vụ thì không lưu; có nhiệm vụ thì được (mục nhập từ báo cáo chỉ có nhiệm vụ).
+    assert.equal((await tp.post('/api/catalog').send({ ...body, detail: '', task: '' })).status, 400);
+    const onlyTask = await tp.post('/api/catalog').send({ ...body, detail: '', output: '' });
+    assert.equal(onlyTask.status, 201);
+    assert.equal(onlyTask.body.item.task, 'Kế hoạch năm học');
+    assert.equal((await tp.delete(`/api/catalog/${onlyTask.body.item.id}`)).status, 200);
     assert.equal((await cv.delete(`/api/catalog/${id}`)).status, 403);
     assert.equal((await tp.delete(`/api/catalog/${id}`)).status, 200);
     assert.equal((await cv.get(`/api/catalog/${id}`)).status, 404);

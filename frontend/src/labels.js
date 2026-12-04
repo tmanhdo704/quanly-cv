@@ -55,6 +55,9 @@ export const OUTCOME_LABELS = {
 export const ACTIVE_STATUSES = ['giao', 'nhan', 'dang_lam', 'tra_lai'];
 
 // Mô tả ngắn mức độ (không kèm mã) để hiện trong danh mục.
+/** Tên một mục danh mục: công việc chi tiết; mục chỉ có nhiệm vụ (nhập từ báo cáo) thì lấy tên nhiệm vụ. */
+export const catalogName = (it) => (it?.detail || it?.output || it?.task || '').replace(/\s+/g, ' ').trim();
+
 export const COMPLEXITY_LABELS = Object.fromEntries(Object.entries(LEVEL_LABELS).map(([k, v]) => [k, v.split(' – ')[1]]));
 
 export function foldVietnamese(s) {

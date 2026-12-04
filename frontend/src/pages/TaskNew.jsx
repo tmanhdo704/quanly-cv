@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { PointsFields, pointsPayload, ContinuousField, QuantityField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
-import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput } from '../labels.js';
+import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput, catalogName } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 
 /** Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị. */
@@ -99,7 +99,7 @@ export default function TaskNew() {
     setMatched(hits.length === 1);
     setForm((f) => ({
       ...f,
-      title: item.detail,
+      title: catalogName(item),
       assignee: hits.length === 1 ? hits[0].id : f.assignee,
     }));
     if (item.complexity) setScore({ level: item.complexity, points: item.points ?? groupPoints[item.complexity] });

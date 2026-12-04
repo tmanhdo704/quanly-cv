@@ -3,7 +3,7 @@ import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
-import { coefOf, COMPLEXITY_LABELS, formatDateTime, LEVEL_MAX_POINTS, num } from '../labels.js';
+import { coefOf, COMPLEXITY_LABELS, formatDateTime, LEVEL_MAX_POINTS, num, catalogName } from '../labels.js';
 import { IconEdit, IconPlus } from '../components/icons.jsx';
 
 /** Thẻ chuyển giữa danh mục của phòng và khung vị trí việc làm (tham khảo). */
@@ -142,7 +142,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
     });
   };
   const remove = () =>
-    window.confirm(`Xoá mục "${initial.detail}" khỏi danh mục?\nCông việc đã giao từ mục này không bị ảnh hưởng.`) &&
+    window.confirm(`Xoá mục "${catalogName(initial)}" khỏi danh mục?\nCông việc đã giao từ mục này không bị ảnh hưởng.`) &&
     run(async () => {
       await api.del(`/catalog/${initial.id}`);
       onSaved();
@@ -169,8 +169,8 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
             ))}
           </datalist>
         </Field>
-        <Field label="Công việc chi tiết *">
-          <textarea rows={2} value={form.detail} onChange={set('detail')} required />
+        <Field label={form.task.trim() ? 'Công việc chi tiết' : 'Công việc chi tiết *'} hint={form.task.trim() ? 'Bỏ trống thì dùng tên nhiệm vụ.' : undefined}>
+          <textarea rows={2} value={form.detail} onChange={set('detail')} required={!form.task.trim()} />
         </Field>
         <Field label="Sản phẩm đầu ra">
           <input value={form.output} onChange={set('output')} />
@@ -378,12 +378,12 @@ export default function Catalog() {
               <ul className="catalog-list">
                 {g.items.map((it, i) => (
                   <li key={it.id}>
-                    {(i === 0 || g.items[i - 1].task !== it.task) && it.task && g.items.filter((x) => x.task === it.task).length > 1 && (
+                    {(i === 0 || g.items[i - 1].task !== it.task) && it.task && (it.detail || it.output) && g.items.filter((x) => x.task === it.task).length > 1 && (
                       <div className="catalog-task">{it.task}</div>
                     )}
                     <div className="catalog-item">
                       <div className="catalog-main">
-                        <strong>{it.detail || it.output}</strong>
+                        <strong>{catalogName(it)}</strong>
                         <span className="muted small">
                           {[it.output && it.detail ? `Sản phẩm: ${it.output}` : '', it.frequency, shortTime(it.timeRange), it.performer]
                             .filter(Boolean)
@@ -398,7 +398,7 @@ export default function Catalog() {
                           </span>
                         )}
                         {isTP && (
-                          <button className="icon-btn" onClick={() => setEditing(it)} title="Sửa mục" aria-label={`Sửa mục: ${it.detail}`}>
+                          <button className="icon-btn" onClick={() => setEditing(it)} title="Sửa mục" aria-label={`Sửa mục: ${catalogName(it)}`}>
                             <IconEdit size={16} />
                           </button>
                         )}
