@@ -11,7 +11,6 @@ import DocumentDetail from './pages/DocumentDetail.jsx';
 import Documents, { DocumentNew } from './pages/Documents.jsx';
 import DocumentImport from './pages/DocumentImport.jsx';
 import DnisFill from './pages/DnisFill.jsx';
-import Extensions from './pages/Extensions.jsx';
 import { Positions } from './pages/Framework.jsx';
 import Guide from './pages/Guide.jsx';
 import Kpi from './pages/Kpi.jsx';
@@ -106,7 +105,6 @@ function App() {
           }
         />
         <Route path="viec/:id" element={<TaskDetail />} />
-        <Route path="gia-han" element={<Extensions />} />
         <Route path="danh-muc" element={<Catalog />} />
         <Route path="danh-muc/vi-tri" element={<Positions />} />
         <Route path="lich" element={<Navigate to="/" replace />} />

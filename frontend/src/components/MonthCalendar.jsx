@@ -12,7 +12,6 @@ export const todayKey = () => dayKey(new Date());
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export const TASK_KINDS = {
-  overdue: 'Quá hạn',
   review: 'Chờ duyệt',
   doing: 'Đang làm',
   new: 'Chờ nhận',
@@ -20,9 +19,8 @@ export const TASK_KINDS = {
 };
 export function kindOf(t) {
   if (t.status === 'hoan_thanh') return 'done';
-  if (t.isOverdue) return 'overdue';
   if (t.status === 'nop') return 'review';
-  if (t.status === 'giao' || t.status === 'tao' || t.status === 'tu_choi') return 'new';
+  if (t.status === 'giao' || t.status === 'tao') return 'new';
   return 'doing';
 }
 

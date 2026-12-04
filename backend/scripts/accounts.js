@@ -25,7 +25,7 @@ import mongoose from 'mongoose';
 import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { ROLES } from '../src/constants.js';
-import { CatalogItem, Comment, Extension, KpiSnapshot, Notification, StoredFile, Submission } from '../src/models/index.js';
+import { CatalogItem, Comment, KpiSnapshot, Notification, StoredFile, Submission } from '../src/models/index.js';
 import { Task } from '../src/models/Task.js';
 import { getStorage } from '../src/services/storage.js';
 import { User } from '../src/models/User.js';
@@ -138,7 +138,6 @@ if (command === 'remove-demo') {
     'bài nộp': (await Submission.deleteMany({ task: { $in: taskIds } })).deletedCount,
     file: (await StoredFile.deleteMany({ task: { $in: taskIds } })).deletedCount,
     'trao đổi': (await Comment.deleteMany({ task: { $in: taskIds } })).deletedCount,
-    'gia hạn': (await Extension.deleteMany({ task: { $in: taskIds } })).deletedCount,
     'thông báo': (await Notification.deleteMany({ $or: [{ task: { $in: taskIds } }, { user: { $in: demoIds } }] })).deletedCount,
     // Bản chốt KPI chứa số liệu của dữ liệu mẫu nên cũng bỏ.
     'kỳ KPI đã chốt': (await KpiSnapshot.deleteMany({})).deletedCount,

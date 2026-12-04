@@ -20,7 +20,6 @@ const SECTIONS = [
 const STATUS_ROWS = [
   ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao cho ai.'],
   ['giao', 'Đã giao, đang chờ người thực hiện bấm Tiếp nhận.'],
-  ['tu_choi', 'Người thực hiện không nhận việc (có ghi lý do); chờ lãnh đạo giao lại hoặc huỷ.'],
   ['nhan', 'Người thực hiện đã nhận việc, chưa bắt đầu.'],
   ['dang_lam', 'Đang thực hiện.'],
   ['nop', 'Đã báo cáo kết quả, chờ lãnh đạo phê duyệt.'],
@@ -61,7 +60,7 @@ export default function Guide() {
           <h2>1. Giới thiệu chung</h2>
           <p>
             Quy trình chính: lãnh đạo nhận <strong>văn bản đến</strong> (ví dụ công văn của Thành uỷ) → <strong>chia thành công việc</strong> cho từng người → người
-            được giao <strong>tiếp nhận</strong>, từ chối hoặc xin ý kiến → làm xong <strong>báo cáo kết quả</strong> → lãnh đạo <strong>phê duyệt</strong>. Mọi thao tác đều
+            được giao <strong>tiếp nhận</strong> (cần thì xin ý kiến) → làm xong <strong>báo cáo kết quả</strong> → lãnh đạo <strong>phê duyệt</strong>. Mọi thao tác đều
             được ghi lại thời điểm, làm căn cứ <strong>đánh giá, xếp loại chất lượng</strong> theo quý và năm (Nghị định 335/2025/NĐ-CP).
           </p>
           <div className="table-wrap">
@@ -111,19 +110,19 @@ export default function Guide() {
           <p>Sau khi đăng nhập, Trang chủ cho biết ngay những việc cần làm hôm nay:</p>
           <ul>
             <li>
-              Các <strong>ô số liệu</strong> ở trên cùng (việc mới, đang thực hiện, quá hạn…). Bấm vào ô để mở danh sách tương ứng.
+              Các <strong>ô số liệu</strong> ở trên cùng (việc mới, đang thực hiện, chờ phê duyệt…). Bấm vào ô để mở danh sách tương ứng.
             </li>
             <li>
-              <strong>Chuyên viên</strong>: việc mới được giao (có nút tiếp nhận ngay), việc cần chú ý, việc đang thực hiện, điểm quý (tạm tính) của mình.
+              <strong>Chuyên viên</strong>: việc mới được giao (có nút tiếp nhận ngay), việc sắp đến hạn, việc đang thực hiện, điểm quý (tạm tính) của mình.
             </li>
             <li>
-              <strong>Lãnh đạo</strong>: văn bản đang xử lý kèm tiến độ, kết quả chờ phê duyệt, đề nghị của người thực hiện, công việc quá hạn, tình hình thực hiện của từng người, điểm trung bình quý của phòng.
+              <strong>Lãnh đạo</strong>: văn bản đến (đầu tiên) kèm tiến độ, kết quả chờ phê duyệt, ý kiến của người thực hiện, tình hình thực hiện của từng người, điểm trung bình quý của phòng.
             </li>
             <li>
-              <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Quá hạn, Chờ phê duyệt,
-              Đã hoàn thành; lãnh đạo thấy Văn bản đến, Giao nhiệm vụ (giao việc không có văn bản trên DNIS), Chờ phê duyệt, Quá hạn, Đang thực hiện, Tất cả công việc;
+              <strong>Thanh bên trái</strong> có sẵn các mục hay dùng kèm <strong>số đếm</strong>: chuyên viên thấy Việc mới, Đang làm, Chờ phê duyệt,
+              Đã hoàn thành; lãnh đạo thấy Văn bản đến, Giao nhiệm vụ (giao việc không có văn bản trên DNIS), Chờ phê duyệt, Đang thực hiện, Tất cả công việc;
               nhóm Theo dõi, đánh giá có mục Thống kê (bên trong có Đánh giá, xếp loại). Số màu
-              đỏ là việc quá hạn, màu vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên bên phải (cạnh tên mình) báo mọi thông báo chung; bấm vào tên mình để mở trang Cá nhân (đổi mật khẩu). Trên điện thoại:
+              vàng là việc cần mình xử lý. Biểu tượng <strong>chuông</strong> ở góc trên bên phải (cạnh tên mình) báo mọi thông báo chung; bấm vào tên mình để mở trang Cá nhân (đổi mật khẩu). Trên điện thoại:
               dùng thanh dưới đáy (Công việc, Thống kê hoặc Đánh giá, Thông báo); bấm "Thêm" để mở menu đầy đủ.
             </li>
             <li>
@@ -230,7 +229,7 @@ export default function Guide() {
               Bấm <B primary>Lưu văn bản và giao việc</B>. Mọi người được giao nhận thông báo ngay.
             </li>
             <li>
-              Mở văn bản để xem <strong>thanh tiến độ</strong> (bao nhiêu việc đã xong, chờ duyệt, quá hạn) và trạng thái từng việc. Cần thêm việc thì bấm{' '}
+              Mở văn bản để xem <strong>thanh tiến độ</strong> (bao nhiêu việc đã xong, chờ duyệt) và trạng thái từng việc. Cần thêm việc thì bấm{' '}
               <B primary>Giao thêm việc</B>.
             </li>
           </ol>
@@ -312,23 +311,19 @@ export default function Guide() {
             </li>
           </ol>
 
-          <h3>5.3. Xử lý đề nghị của người thực hiện</h3>
+          <h3>5.3. Trả lời ý kiến của người thực hiện</h3>
           <p>
-            Mục <strong>Đề nghị của người thực hiện</strong> trên Trang chủ gom tất cả:
+            Thẻ <strong>Xin ý kiến</strong> trên Trang chủ: bấm <B>Xem và trả lời</B>, trả lời ở mục Ý kiến trao đổi. Phần mềm không có từ chối tiếp nhận, đề nghị
+            gia hạn hay mục quá hạn: việc đã giao là phải làm, hạn giao đủ dài.
           </p>
-          <ul>
-            <li>
-              <strong>Xin ý kiến</strong>: bấm <B>Xem và trả lời</B>, trả lời ở mục Ý kiến trao đổi.
-            </li>
-          </ul>
 
           <h3>5.4. Theo dõi tiến độ</h3>
           <ul>
             <li>
-              Các mục công việc ở thanh bên (Đang thực hiện: mọi việc đã giao chưa xong; Chờ phê duyệt, Quá hạn, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
+              Các mục công việc ở thanh bên (Đang thực hiện: mọi việc đã giao chưa xong; Chờ phê duyệt, Tất cả công việc…): mỗi mục là một danh sách, tìm được theo tên việc và lọc theo người thực hiện.
             </li>
             <li>
-              Bảng <strong>Tình hình thực hiện theo người</strong> trên Trang chủ: mỗi người đang có bao nhiêu việc, quá hạn bao nhiêu.
+              Bảng <strong>Tình hình thực hiện theo người</strong> trên Trang chủ: mỗi người đang có bao nhiêu việc chờ nhận, đang làm, chờ duyệt.
             </li>
           </ul>
 
@@ -442,12 +437,6 @@ export default function Guide() {
                     <td>{text}</td>
                   </tr>
                 ))}
-                <tr>
-                  <td>
-                    <span className="badge badge-danger">Quá hạn</span>
-                  </td>
-                  <td>Đã qua hạn xử lý mà chưa báo cáo kết quả.</td>
-                </tr>
               </tbody>
             </table>
           </div>
@@ -470,7 +459,7 @@ export default function Guide() {
               <strong>Tiêu chí chung</strong>: 3 nhóm, mỗi nhóm 10 điểm. Chấm từ điểm tối đa, chỉ trừ khi có minh chứng (ví dụ vi phạm nội quy có biên bản: trừ 0,5
               điểm/lần; báo cáo không trung thực: trừ 2 điểm/lần).
             </li>
-            <li>Mỗi công việc được tính vào kỳ có <strong>hạn xử lý</strong> (đã cộng gia hạn được đồng ý) rơi vào kỳ đó.</li>
+            <li>Mỗi công việc được tính vào kỳ có <strong>hạn xử lý</strong> rơi vào kỳ đó.</li>
             <li>
               <strong>Khối lượng quy đổi</strong> = số lượng × hệ số × tỷ lệ tham gia; <strong>hệ số = điểm chấm ÷ 5</strong> (ví dụ báo cáo 110 điểm có hệ số 22).
               Việc đột xuất, nhận thêm không cộng vào khối lượng giao nhưng được cộng vào khối lượng hoàn thành.

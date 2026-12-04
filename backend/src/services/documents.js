@@ -1,4 +1,4 @@
-import { ACTIVE_STATUSES, STATUS } from '../constants.js';
+import { STATUS } from '../constants.js';
 import { Document } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { can, isAdmin } from './permissions.js';
@@ -7,7 +7,6 @@ import { can, isAdmin } from './permissions.js';
 export const DOC_STATUS_LABELS = {
   chua_giao: 'Chờ xử lý',
   dang_xu_ly: 'Đang xử lý',
-  qua_han: 'Quá hạn',
   hoan_thanh: 'Hoàn thành',
   de_biet: 'Để biết',
   khong_giao: 'Không giao việc',
@@ -27,10 +26,6 @@ export async function documentProgress(docIds, now = new Date()) {
         total: { $sum: 1 },
         done: { $sum: { $cond: [{ $eq: ['$status', STATUS.HOAN_THANH] }, 1, 0] } },
         waitingReview: { $sum: { $cond: [{ $eq: ['$status', STATUS.NOP] }, 1, 0] } },
-        declined: { $sum: { $cond: [{ $eq: ['$status', STATUS.TU_CHOI] }, 1, 0] } },
-        overdue: {
-          $sum: { $cond: [{ $and: [{ $in: ['$status', ACTIVE_STATUSES] }, { $lt: ['$deadline', now] }] }, 1, 0] },
-        },
       },
     },
   ]);
@@ -41,13 +36,12 @@ export function documentStatus(doc, p, now = new Date()) {
   // Lãnh đạo đã xử lý trên DNIS (văn bản rời hộp chờ) mà không chuyển cho ai trong phòng: không còn là văn bản chờ xử lý.
   if (!p || !p.total) return doc.forInfo ? 'de_biet' : doc.dnisLeftAt ? 'khong_giao' : 'chua_giao';
   if (p.done === p.total) return 'hoan_thanh';
-  if (p.overdue > 0 || (doc.deadline && doc.deadline < now)) return 'qua_han';
   return 'dang_xu_ly';
 }
 
 export function withProgress(doc, progress, now = new Date()) {
   const json = typeof doc.toJSON === 'function' ? doc.toJSON() : doc;
-  const p = progress.get(String(doc._id)) ?? { total: 0, done: 0, waitingReview: 0, declined: 0, overdue: 0 };
+  const p = progress.get(String(doc._id)) ?? { total: 0, done: 0, waitingReview: 0 };
   const { _id, ...rest } = p;
   const status = documentStatus(doc, p, now);
   return {

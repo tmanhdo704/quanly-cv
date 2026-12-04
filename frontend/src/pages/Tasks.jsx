@@ -14,8 +14,7 @@ function DeadlineCell({ task }) {
   const open = ACTIVE_STATUSES.includes(task.status);
   const d = daysUntil(task.deadline);
   let note = null;
-  if (open && task.isOverdue) note = <span className="danger small">quá {Math.max(1, -d)} ngày</span>;
-  else if (open && d === 0) note = <span className="warn small">hôm nay</span>;
+  if (open && d === 0) note = <span className="warn small">hôm nay</span>;
   else if (open && d > 0 && d <= 2) note = <span className="warn small">còn {d} ngày</span>;
   return (
     <span className="deadline">
@@ -115,9 +114,9 @@ export default function Tasks() {
       ) : list.data?.items.length ? (
         <ul className="task-list">
           {list.data.items.map((t) => (
-            <li key={t.id} className={t.isOverdue ? 'row-overdue' : ''}>
+            <li key={t.id}>
               <Link to={`/viec/${t.id}`} className="task-item">
-                <span className={`task-dot status-${t.status} ${t.isOverdue ? 'overdue' : ''}`} aria-hidden="true" />
+                <span className={`task-dot status-${t.status}`} aria-hidden="true" />
                 <span className="task-main">
                   <span className="task-name">{t.title}</span>
                   <span className="task-meta">

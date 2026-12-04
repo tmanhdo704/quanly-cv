@@ -11,7 +11,7 @@ import mongoose from 'mongoose';
 import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { ROLES } from '../src/constants.js';
-import { Assessment, CatalogItem, Comment, Extension, Notification, StoredFile, Submission } from '../src/models/index.js';
+import { Assessment, CatalogItem, Comment, Notification, StoredFile, Submission } from '../src/models/index.js';
 import { Task } from '../src/models/Task.js';
 import { User } from '../src/models/User.js';
 import { foldVietnamese } from '../src/services/catalog.js';
@@ -92,11 +92,7 @@ const RETURN_COMMENTS = [
   'Kiểm tra lại số liệu tổng hợp, chưa khớp.',
   'Cần ý kiến của đơn vị phối hợp trước khi trình.',
 ];
-const DECLINE_REASONS = [
-  'Việc này thuộc mảng đồng chí khác phụ trách, đề nghị giao lại.',
-  'Đang tập trung hoàn thành việc gấp khác trong tuần, xin giao người khác.',
-];
-const EXTENSION_REASONS = [
+const DELAY_REASONS = [
   'Chờ số liệu của các thôn gửi về.',
   'Đơn vị phối hợp chưa gửi ý kiến.',
   'Phát sinh việc đột xuất theo chỉ đạo của UBND xã.',
@@ -110,7 +106,6 @@ async function removeSimulated() {
   const ids = (await Task.find({ seedTag: TAG }).select('_id').lean()).map((t) => t._id);
   const out = { 'công việc': ids.length };
   out['bài nộp'] = (await Submission.deleteMany({ task: { $in: ids } })).deletedCount;
-  out['gia hạn'] = (await Extension.deleteMany({ task: { $in: ids } })).deletedCount;
   out['trao đổi'] = (await Comment.deleteMany({ task: { $in: ids } })).deletedCount;
   out['thông báo'] = (await Notification.deleteMany({ task: { $in: ids } })).deletedCount;
   out.file = (await StoredFile.deleteMany({ task: { $in: ids } })).deletedCount;
@@ -142,7 +137,6 @@ if (!items.length) throw new Error('Chưa có danh mục. Chạy npm run import:
 
 const tasks = [];
 const submissions = [];
-const extensions = [];
 const notifications = [];
 const stats = { items: items.length, skippedNoPerformer: 0, instances: 0, byStatus: {}, byPerson: {} };
 
@@ -262,18 +256,7 @@ for (const item of items) {
         step('nhan', 'dang_lam', tStart, assignee._id);
         status = chance(0.3) ? doReturns(1, tStart, now) : 'dang_lam';
       } else {
-        // Đã hoàn thành. Có thể đã được gia hạn hợp lệ trước đó.
-        if (chance(0.05)) {
-          const orig = endOfDayVN(new Date(deadline.getTime() - Math.round(between(3, 7)) * DAY));
-          if (orig > tStart) {
-            t.originalDeadline = orig;
-            const reason = pick(EXTENSION_REASONS);
-            const reqAt = new Date(orig.getTime() - between(1, 2) * DAY);
-            const ext = { _id: new mongoose.Types.ObjectId(), task: id, requestedBy: assignee._id, reason, oldDeadline: orig, newDeadline: deadline, status: 'dong_y', decidedBy: leader._id, decidedAt: new Date(reqAt.getTime() + 0.3 * DAY), note: 'Đồng ý.', createdAt: reqAt };
-            extensions.push(ext);
-            t.deadlineHistory.push({ from: orig, to: deadline, by: leader._id, at: ext.decidedAt, reason, extension: ext._id });
-          }
-        }
+        // Đã hoàn thành.
         step('giao', 'nhan', tAccept, assignee._id);
         step('nhan', 'dang_lam', tStart, assignee._id);
         const pReturn = { de: 0.07, trung_binh: 0.12, kho: 0.2 }[difficulty] * rel;
@@ -290,23 +273,15 @@ for (const item of items) {
         step(prev, 'nop', completedAt, assignee._id);
         step('nop', 'hoan_thanh', approvedAt, leader._id, 'Đạt.');
         Object.assign(t, { completedAt, approvedAt, approvedBy: leader._id, quantityDone: 1 });
-        if (completedAt > deadline && chance(0.3)) t.objectiveDelay = { note: pick(EXTENSION_REASONS), by: leader._id, at: approvedAt };
+        if (completedAt > deadline && chance(0.3)) t.objectiveDelay = { note: pick(DELAY_REASONS), by: leader._id, at: approvedAt };
         status = 'hoan_thanh';
       }
     } else {
       // ── Việc đang trong hạn (chưa tới hạn) ──
       const progress = (now - assignedAt) / (deadline - assignedAt);
       if (progress < 0.15) {
-        if (chance(0.08)) {
-          const reason = pick(DECLINE_REASONS);
-          step('giao', 'tu_choi', tAccept < now ? tAccept : now, assignee._id, reason);
-          t.declineReason = reason;
-          status = 'tu_choi';
-          notifications.push({ user: leader._id, type: 'tu_choi_nhan', task: id, message: `${assignee.name} từ chối tiếp nhận công việc "${t.title}": ${reason}` });
-        } else {
-          status = 'giao';
-          notifications.push({ user: assignee._id, type: 'giao_viec', task: id, message: `Đồng chí được giao công việc "${t.title}".` });
-        }
+        status = 'giao';
+        notifications.push({ user: assignee._id, type: 'giao_viec', task: id, message: `Đồng chí được giao công việc "${t.title}".` });
       } else if (progress < 0.3 || tStart > now) {
         step('giao', 'nhan', tAccept < now ? tAccept : now, assignee._id);
         status = 'nhan';
@@ -327,11 +302,6 @@ for (const item of items) {
           notifications.push({ user: assignee._id, type: 'tra_lai', task: id, message: `Kết quả công việc "${t.title}" bị trả lại để chỉnh sửa.` });
         } else {
           status = 'dang_lam';
-          if (deadline - now < 5 * DAY && chance(0.35)) {
-            const reason = pick(EXTENSION_REASONS);
-            extensions.push({ task: id, requestedBy: assignee._id, reason, oldDeadline: deadline, newDeadline: endOfDayVN(new Date(deadline.getTime() + 5 * DAY)), status: 'cho_duyet', createdAt: new Date(now.getTime() - between(0.1, 1) * DAY) });
-            notifications.push({ user: leader._id, type: 'xin_gia_han', task: id, message: `${assignee.name} đề nghị gia hạn công việc "${t.title}".` });
-          }
         }
       }
     }
@@ -359,7 +329,7 @@ for (let q = 0; q < 5; q++) {
     assessments.push({ seedTag: TAG, user: u._id, periodKey: key, deductions: [{ rule, criterion, times: 1, evidence: 'Biên bản nhắc nhở (dữ liệu mô phỏng)', by: leader._id, at: now }] });
   }
 }
-console.log(`Sinh ${stats.instances} công việc, ${submissions.length} bài nộp, ${extensions.length} yêu cầu gia hạn, ${notifications.length} thông báo.`);
+console.log(`Sinh ${stats.instances} công việc, ${submissions.length} bài nộp, ${notifications.length} thông báo.`);
 console.log('Theo trạng thái:', stats.byStatus);
 console.log('Theo người:', Object.fromEntries(Object.entries(stats.byPerson).sort((a, b) => b[1] - a[1])));
 
@@ -371,7 +341,6 @@ if (dryRun) {
   // Ghi thẳng (không qua middleware/timestamps tự động) để giữ đúng ngày trong quá khứ.
   await Task.insertMany(tasks, { timestamps: false });
   await Submission.insertMany(submissions.map((s) => ({ ...s, createdAt: s.submittedAt, updatedAt: s.submittedAt })), { timestamps: false });
-  if (extensions.length) await Extension.insertMany(extensions.map((e) => ({ ...e, updatedAt: e.decidedAt ?? e.createdAt })), { timestamps: false });
   if (notifications.length) await Notification.insertMany(notifications);
   for (const a of assessments) {
     // Không ghi đè phiếu đánh giá thật nếu đã có.

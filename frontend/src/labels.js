@@ -7,7 +7,6 @@ export const ROLE_LABELS = {
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
   giao: 'Chờ tiếp nhận',
-  tu_choi: 'Từ chối tiếp nhận',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',
   nop: 'Chờ phê duyệt',
@@ -45,11 +44,10 @@ export const GROUP_LABELS = { lanh_dao: 'Lãnh đạo phòng', cong_chuc: 'Công
 export const TASK_ROLE_LABELS = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 const OLD_TO_LEVEL = { de: 'N1', trung_binh: 'N2', kho: 'N3' };
 export const levelOf = (t) => t?.level ?? OLD_TO_LEVEL[t?.difficulty] ?? 'N2';
-export const EXTENSION_LABELS = { cho_duyet: 'Chờ xem xét', dong_y: 'Đã đồng ý', tu_choi: 'Không đồng ý' };
 export const OUTCOME_LABELS = {
   dung_han: 'Đúng hạn',
   tre_han: 'Trễ hạn',
-  qua_han: 'Quá hạn',
+  qua_han: 'Trễ hạn, chưa xong', // chỉ dùng trong chấm điểm tiến độ KPI
   chua_den_han: 'Chưa đến hạn',
   chuyen_giao: 'Đã chuyển giao',
 };

@@ -6,7 +6,6 @@ import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import {
   levelOf,
-  EXTENSION_LABELS,
   formatDate,
   formatDateTime,
   PRIORITY_LABELS,
@@ -34,7 +33,7 @@ export default function TaskDetail() {
   if (detail.loading && !detail.data) return <Loading />;
   if (detail.error) return <ErrorBox error={detail.error} />;
 
-  const { task, submissions, extensions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
+  const { task, submissions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
   // Việc có dự thảo trên DNIS đang được tiện ích theo dõi: trình, trả, duyệt làm trên DNIS, phần mềm tự ghi.
   const viaDnis = drafts.some((d) => ['auto', 'confirmed'].includes(d.link) && !d.goneAt);
   // Việc đi qua DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, việc của văn bản đến từ DNIS): ghi tay thì hỏi xác nhận.
@@ -60,9 +59,9 @@ export default function TaskDetail() {
       <div className="card">
         <div className="detail-head">
           <h1>{task.title}</h1>
-          <StatusBadge status={task.status} overdue={task.isOverdue} />
+          <StatusBadge status={task.status} />
         </div>
-        <NextStep task={task} p={p} extensions={extensions} viaDnis={viaDnis} />
+        <NextStep task={task} p={p} viaDnis={viaDnis} />
         {task.document && (
           <p className="doc-link">
             Thuộc văn bản:{' '}
@@ -83,7 +82,7 @@ export default function TaskDetail() {
           </div>
           <div>
             <dt>Hạn xử lý</dt>
-            <dd className={task.isOverdue ? 'danger' : ''}>
+            <dd>
               {formatDate(task.deadline)}
               {task.originalDeadline && toDateInput(task.originalDeadline) !== toDateInput(task.deadline) && (
                 <span className="muted small"> (ban đầu {formatDate(task.originalDeadline)})</span>
@@ -127,12 +126,6 @@ export default function TaskDetail() {
         {task.transferredFrom && (
           <div className="alert alert-info">
             Việc nhận chuyển giao từ người khác (<Link to={`/viec/${task.transferredFrom}`}>xem việc gốc</Link>): tính là nhiệm vụ nhận thêm.
-          </div>
-        )}
-        {task.status === 'tu_choi' && (
-          <div className="alert alert-error">
-            <strong>{task.assignee?.name} từ chối tiếp nhận:</strong> {task.declineReason}
-            {p.canAssign && <div className="small">Bấm "Sửa thông tin" để đổi người thực hiện hoặc hạn xử lý, sau đó bấm "Giao lại"; hoặc huỷ công việc.</div>}
           </div>
         )}
         {coordination.length > 0 && (
@@ -196,8 +189,6 @@ export default function TaskDetail() {
 
       <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} dnis={dnis} />
 
-      <ExtensionsSection extensions={extensions} p={p} onChange={reload} />
-
       <section className="card">
         <h2>Ý kiến trao đổi</h2>
         <Comments taskId={task.id} state={comments} />
@@ -214,12 +205,11 @@ export default function TaskDetail() {
 }
 
 /** Ô "Bước tiếp theo": nói rõ người đang xem cần làm gì với công việc này. */
-function NextStep({ task, p, extensions, viaDnis }) {
+function NextStep({ task, p, viaDnis }) {
   const { user } = useAuth();
   const isAssignee = task.assignee?.id === user.id;
   const assignee = task.assignee?.name ?? 'người thực hiện';
   const leader = task.createdBy?.name ?? 'người giao việc';
-  const pendingExt = extensions.some((e) => e.status === 'cho_duyet');
   const B = ({ children }) => <span className="ui-btn">{children}</span>;
 
   let title;
@@ -286,25 +276,11 @@ function NextStep({ task, p, extensions, viaDnis }) {
         Xem nội dung và văn bản ở mục <strong>Kết quả thực hiện</strong>, rồi bấm <B>Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B> (ghi rõ ý kiến).
       </>
     );
-  } else if (p.canAssign && task.status === 'tu_choi') {
-    title = `${assignee} từ chối tiếp nhận`;
-    body = (
-      <>
-        Xem lý do bên dưới. Có thể bấm <B>Sửa thông tin</B> để đổi người thực hiện hoặc hạn xử lý rồi bấm <B>Giao lại</B>, hoặc <B>Huỷ công việc</B>.
-      </>
-    );
   } else if (p.canAssign) {
     title = 'Công việc đang ở dạng dự thảo';
     body = (
       <>
         Bấm <B>Sửa thông tin</B> để chọn người thực hiện (nếu chưa có), rồi bấm <B>Giao việc</B>.
-      </>
-    );
-  } else if (p.canDecideExtension && pendingExt) {
-    title = 'Có đề nghị gia hạn chờ ý kiến';
-    body = (
-      <>
-        Xem lý do ở mục <strong>Đề nghị gia hạn</strong> cuối trang, rồi bấm <B>Đồng ý gia hạn</B> hoặc <B>Không đồng ý…</B>
       </>
     );
   } else if (task.status === 'giao') {
@@ -387,7 +363,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canDecline || p.canClassify || p.canTransfer;
+  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify || p.canTransfer;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -399,7 +375,7 @@ function Actions({ task, p, onChange }) {
             Tiếp nhận
           </button>
         )}
-        {p.canDecline && (
+        {p.canAsk && (
           <button className="btn" disabled={busy} onClick={() => setModal('request')}>
             Xin ý kiến
           </button>
@@ -411,7 +387,7 @@ function Actions({ task, p, onChange }) {
         )}
         {p.canAssign && (
           <button className="btn btn-primary" disabled={busy || !task.assignee} onClick={() => act('assign')} title={task.assignee ? '' : 'Chọn người thực hiện trước (bấm Sửa thông tin)'}>
-            {task.status === 'tu_choi' ? `Giao lại cho ${task.assignee?.name ?? '…'}` : 'Giao việc'}
+            Giao việc
           </button>
         )}
         {p.canEdit && (
@@ -476,7 +452,7 @@ function TentativeDeadline({ task, canConfirm, onDone }) {
 }
 
 function EditModal({ task, onClose, onSaved }) {
-  const early = ['tao', 'giao', 'tu_choi'].includes(task.status);
+  const early = ['tao', 'giao'].includes(task.status);
   const canEditDeadline = early || task.selfReported || task.deadlineTentative;
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({
@@ -1186,96 +1162,6 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
               Trả lại để chỉnh sửa
             </button>
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Đề nghị gia hạn cũ (chức năng đã bỏ 12/2026): chỉ hiện để xem/xử lý dữ liệu đã có. */
-function ExtensionsSection({ extensions, p, onChange }) {
-  if (!extensions.length) return null;
-  return (
-    <section className="card">
-      <h2>Đề nghị gia hạn (trước đây)</h2>
-      {extensions.map((e) => (
-        <ExtensionItem key={e.id} e={e} canDecide={p.canDecideExtension} onChange={onChange} />
-      ))}
-    </section>
-  );
-}
-
-export function ExtensionItem({ e, canDecide, onChange, showTask }) {
-  const [note, setNote] = useState('');
-  const [rejecting, setRejecting] = useState(false);
-  const { busy, error, run } = useAction();
-  const decide = (approve) =>
-    run(async () => {
-      await api.post(`/extensions/${e.id}/decide`, { approve, note: note.trim() || undefined });
-      onChange();
-    });
-  return (
-    <div className="extension">
-      <div className="submission-head">
-        {showTask && e.task && (
-          <Link to={`/viec/${e.task.id}`}>
-            <strong>{e.task.title}</strong>
-          </Link>
-        )}
-        <span>
-          {formatDate(e.oldDeadline)} → <strong>{formatDate(e.newDeadline)}</strong>
-        </span>
-        <span className={`badge ext-${e.status}`}>{EXTENSION_LABELS[e.status]}</span>
-      </div>
-      <p>
-        <span className="muted small">
-          {e.requestedBy?.name} · {formatDateTime(e.createdAt)}:
-        </span>{' '}
-        {e.reason}
-      </p>
-      {e.decidedAt && (
-        <p className="muted small">
-          {e.decidedBy?.name} cho ý kiến lúc {formatDateTime(e.decidedAt)}
-          {e.note ? `: ${e.note}` : ''}
-        </p>
-      )}
-      {canDecide && e.status === 'cho_duyet' && (
-        <div className="decide">
-          <ErrorBox error={error} />
-          {rejecting ? (
-            <form
-              className="row"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                decide(false);
-              }}
-            >
-              <input
-                className="grow"
-                value={note}
-                onChange={(ev) => setNote(ev.target.value)}
-                placeholder="Lý do không đồng ý (bắt buộc)"
-                required
-                autoFocus
-              />
-              <button className="btn btn-danger btn-small" disabled={busy || !note.trim()}>
-                Gửi ý kiến
-              </button>
-              <button type="button" className="btn btn-small" onClick={() => setRejecting(false)}>
-                Huỷ
-              </button>
-            </form>
-          ) : (
-            <div className="row">
-              <button className="btn btn-primary btn-small" disabled={busy} onClick={() => decide(true)}>
-                <IconCheck size={16} />
-                Đồng ý gia hạn
-              </button>
-              <button className="btn btn-danger-outline btn-small" disabled={busy} onClick={() => setRejecting(true)}>
-                Không đồng ý…
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

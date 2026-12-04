@@ -51,7 +51,6 @@ if (cmd === 'danh-sach') {
     [Task, { _id: { $in: taskIds } }],
     [M.Submission, byTask],
     [M.Comment, byTask],
-    [M.Extension, byTask],
     [M.StoredFile, byTask],
     [M.Notification, { $or: [byTask, { task: null }] }],
     [M.Assessment, {}],

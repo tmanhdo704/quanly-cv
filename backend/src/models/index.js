@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { EXTENSION_STATUS, REVIEW_RESULT } from '../constants.js';
+import { REVIEW_RESULT } from '../constants.js';
 
 export { User } from './User.js';
 export { Task } from './Task.js';
@@ -54,23 +54,6 @@ const commentSchema = new Schema(
   { timestamps: true },
 );
 export const Comment = mongoose.model('Comment', commentSchema);
-
-const extensionSchema = new Schema(
-  {
-    task: { ...ref('Task'), required: true, index: true },
-    requestedBy: { ...ref('User'), required: true },
-    reason: { type: String, required: true, trim: true, maxlength: 5000 },
-    oldDeadline: { type: Date, required: true },
-    newDeadline: { type: Date, required: true },
-    status: { type: String, enum: Object.values(EXTENSION_STATUS), default: EXTENSION_STATUS.CHO_DUYET, index: true },
-    unit: { ...ref('Unit'), index: true },
-    decidedBy: ref('User'),
-    decidedAt: Date,
-    note: { type: String, maxlength: 5000 },
-  },
-  { timestamps: true },
-);
-export const Extension = mongoose.model('Extension', extensionSchema);
 
 const storedFileSchema = new Schema(
   {

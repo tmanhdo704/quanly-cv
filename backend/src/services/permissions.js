@@ -78,23 +78,20 @@ export function taskVisibilityFilter(user) {
 }
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
-export function taskPermissions(user, task, { hasPendingExtension = false } = {}) {
+export function taskPermissions(user, task) {
   const manage = canManageTask(user, task);
   const isAssignee = sameId(task.assignee, user._id);
   const open = !TERMINAL_STATUSES.includes(task.status);
   return {
     canEdit: manage && open,
-    canAssign: manage && can(user, 'giao_viec') && ['tao', 'tu_choi'].includes(task.status),
+    canAssign: manage && can(user, 'giao_viec') && task.status === 'tao',
     canAccept: isAssignee && task.status === 'giao',
-    canDecline: isAssignee && task.status === 'giao',
+    canAsk: isAssignee && task.status === 'giao', // Xin ý kiến người giao khi vừa nhận việc
     canStart: isAssignee && task.status === 'nhan',
     canSubmit: isAssignee && ['dang_lam', 'tra_lai'].includes(task.status),
     canReview: manage && task.status === 'nop',
-    canReturn: manage && !['tao', 'huy', 'tu_choi'].includes(task.status), // ghi lần bị trả trên DNIS
+    canReturn: manage && !['tao', 'huy'].includes(task.status), // ghi lần bị trả trên DNIS
     canCancel: manage && open,
-    canRequestExtension:
-      isAssignee && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status) && !hasPendingExtension,
-    canDecideExtension: manage && open,
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
     // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
     canClassify: manage && task.status !== 'huy',

@@ -88,8 +88,7 @@ describe('Số đếm trên thanh bên', () => {
     assert.ok(mine.moi >= 1);
     assert.equal(mine['cho-duyet'], undefined); // chuyên viên không có số của lãnh đạo
     const lead = (await ld.get('/api/sync')).body.counts;
-    assert.equal(lead['dang-xu-ly'], (await ld.get('/api/tasks?status=giao,nhan,dang_lam,tra_lai,tao,tu_choi&limit=1')).body.total);
-    assert.equal(lead['qua-han'], (await ld.get('/api/tasks?overdue=1&limit=1')).body.total);
-    assert.equal(typeof lead['gia-han'], 'number');
+    assert.equal(lead['dang-xu-ly'], (await ld.get('/api/tasks?status=giao,nhan,dang_lam,tra_lai,tao&limit=1')).body.total);
+    assert.equal(['qua-han', 'qua-han-cua-toi', 'tu-choi', 'gia-han'].some((k) => k in lead || k in mine), false);
   });
 });

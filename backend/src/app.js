@@ -18,7 +18,7 @@ import dnisDraftsRouter from './routes/dnisDrafts.js';
 import { positionsRouter } from './routes/framework.js';
 import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
-import { extensionsRouter, submissionsRouter } from './routes/reviews.js';
+import { submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
 import usersRouter, { unitsRouter } from './routes/users.js';
 
@@ -51,7 +51,6 @@ export function createApp() {
   // Dữ liệu công việc: admin không được xem.
   api.use('/tasks', tasksRouter);
   api.use('/submissions', submissionsRouter);
-  api.use('/extensions', extensionsRouter);
   api.use('/files', filesRouter);
   api.use('/kpi', kpiRouter);
   api.use('/dashboard', dashboardRouter);

@@ -269,7 +269,7 @@ async function onReturn(task, s, by, actor, label, now, stale, map) {
   } else if (task.status === STATUS.HOAN_THANH) {
     // Duyệt rồi mới bị trả (văn thư trả): coi như chưa hoàn thành, làm lại rồi trình lại.
     setStatus(task, STATUS.TRA_LAI, s.at, note, actor, byName);
-    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'overdueNotifiedAt']) task[k] = undefined;
+    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
   }
   await task.save();
   await notify({ users: [task.assignee], actor: actor._id, type: 'tra_lai', task, message: `Công việc "${task.title}": ${SOURCE_LABELS[source].toLowerCase()} trên DNIS lúc ${formatDateVN(s.at)}. Đồng chí chỉnh sửa rồi trình lại.` });

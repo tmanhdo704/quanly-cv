@@ -27,7 +27,7 @@ after(async () => ctx?.teardown());
 describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trưởng phòng)', () => {
   it('có mọi quyền của lãnh đạo: xem, sửa, phê duyệt công việc của cả phòng', async () => {
     const created = await ld.post('/api/tasks').send({ title: 'Việc A', assignee: u.an.id, deadline: inDays(3), assignNow: true });
-    for (const url of ['/api/tasks', '/api/dashboard', '/api/kpi', '/api/documents', '/api/extensions']) {
+    for (const url of ['/api/tasks', '/api/dashboard', '/api/kpi', '/api/documents']) {
       assert.equal((await admin.get(url)).status, 200, url);
     }
     assert.ok((await admin.get('/api/tasks')).body.items.some((t) => t.title === 'Việc A'));

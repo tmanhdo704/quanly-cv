@@ -1,7 +1,7 @@
 import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { BarList, ChartCard, DataTable, LineChart, StackedBars } from '../components/charts.jsx';
-import { IconAlert, IconChart, IconDone, IconTasks } from '../components/icons.jsx';
+import { IconChart, IconDone, IconTasks } from '../components/icons.jsx';
 import { ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { num } from '../labels.js';
 import { Stat } from './Dashboard.jsx';
@@ -16,7 +16,7 @@ const SERIES = { assigned: 'var(--series-1)', completed: 'var(--series-2)' };
 const OUTCOMES = [
   { key: 'onTime', label: 'Đúng hạn', color: 'var(--status-good)' },
   { key: 'late', label: 'Hoàn thành trễ hạn', color: 'var(--status-warning)', ink: '#0b0b0b' },
-  { key: 'overdue', label: 'Quá hạn chưa xong', color: 'var(--status-critical)' },
+  { key: 'overdue', label: 'Trễ hạn, chưa xong', color: 'var(--status-critical)' },
   { key: 'pending', label: 'Chưa đến hạn', color: 'var(--status-neutral)', ink: '#0b0b0b' },
 ];
 const SECTION_TOP = 10;
@@ -120,13 +120,6 @@ export default function Stats() {
               icon={IconChart}
               hint={`${num(d.summary.late)} việc xong trễ hạn`}
             />
-            <Stat
-              label="Quá hạn chưa xong"
-              value={num(d.summary.overdue)}
-              icon={IconAlert}
-              tone={d.summary.overdue ? 'tone-danger' : ''}
-              to={d.summary.overdue ? '/viec?tab=qua-han' : undefined}
-            />
             {!vc && <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100 (tiêu chí chung + kết quả)" />}
           </div>
 
@@ -164,14 +157,14 @@ export default function Stats() {
 
             <ChartCard
               title="Tỷ lệ hoàn thành đúng hạn theo tháng"
-              subtitle="Trong các việc có hạn rơi vào tháng đó (đã xong hoặc đã quá hạn)."
+              subtitle="Trong các việc có hạn rơi vào tháng đó (đã xong hoặc đã qua hạn)."
               table={
                 <DataTable
                   columns={[
                     { key: 'label', label: 'Tháng' },
                     { key: 'onTime', label: 'Đúng hạn', num: true },
                     { key: 'late', label: 'Trễ hạn', num: true },
-                    { key: 'overdue', label: 'Quá hạn', num: true },
+                    { key: 'overdue', label: 'Trễ hạn, chưa xong', num: true },
                     { key: 'onTimeRate', label: 'Tỷ lệ', num: true, format: pct },
                   ]}
                   rows={d.months}

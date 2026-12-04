@@ -7,7 +7,6 @@ import {
   BarChart3,
   Bell,
   BookOpen,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -56,7 +55,6 @@ export const IconChart = wrap(BarChart3);
 export const IconBell = wrap(Bell);
 export const IconGuide = wrap(BookOpen);
 export const IconContact = wrap(Phone);
-export const IconExtension = wrap(CalendarClock);
 export const IconCheck = wrap(Check);
 export const IconDone = wrap(CheckCircle2);
 export const IconBack = wrap(ChevronLeft);

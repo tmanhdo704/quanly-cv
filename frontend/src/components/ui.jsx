@@ -3,11 +3,10 @@ import { fileUrl } from '../api/client.js';
 import { formatSize, STATUS_LABELS } from '../labels.js';
 import { IconAttach, IconClose, IconDownload, IconInbox } from './icons.jsx';
 
-export function StatusBadge({ status, overdue }) {
+export function StatusBadge({ status }) {
   return (
     <span className="badges">
       <span className={`badge dot status-${status}`}>{STATUS_LABELS[status] ?? status}</span>
-      {overdue && <span className="badge dot badge-danger">Quá hạn</span>}
     </span>
   );
 }

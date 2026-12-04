@@ -3,7 +3,7 @@ import { dnisKey } from '../services/dnisLog.js';
 import { z } from 'zod';
 import { LEVELS, PRIORITY_VALUES, STATUS } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
-import { Comment, DnisDraft, Document, Extension, Notification, StoredFile, Submission } from '../models/index.js';
+import { Comment, DnisDraft, Document, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { canViewDocument, documentProgress, documentStatus, sortByArrival, withProgress } from '../services/documents.js';
@@ -83,7 +83,7 @@ router.get('/', async (req, res) => {
   const q = parse(
     z.object({
       q: z.string().trim().max(200).optional(),
-      status: z.enum(['chua_giao', 'dang_xu_ly', 'qua_han', 'hoan_thanh', 'de_biet', 'khong_giao']).optional(),
+      status: z.enum(['chua_giao', 'dang_xu_ly', 'hoan_thanh', 'de_biet', 'khong_giao']).optional(),
     }),
     req.query,
   );
@@ -99,7 +99,7 @@ router.get('/', async (req, res) => {
   const now = new Date();
   const all = await Document.find(filter).select('deadline receivedDate arrivalNumber createdAt forInfo dnisLeftAt').lean();
   const progress = await documentProgress(all.map((d) => d._id), now);
-  const counts = { chua_giao: 0, dang_xu_ly: 0, qua_han: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 };
+  const counts = { chua_giao: 0, dang_xu_ly: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 };
   const matched = all.filter((d) => {
     const status = documentStatus(d, progress.get(String(d._id)), now);
     counts[status] += 1;
@@ -247,7 +247,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
     doc.dnisId = ref.dnisId;
     await doc.save();
   }
-  const tasks = await Task.find({ document: doc._id, status: { $nin: ['huy', 'tu_choi'] }, assignee: { $ne: null } })
+  const tasks = await Task.find({ document: doc._id, status: { $ne: 'huy' }, assignee: { $ne: null } })
     .populate('assignee', 'name dnisUsername')
     .sort({ role: 1, createdAt: 1, _id: 1 }); // 'chu_tri' trước 'phoi_hop'; giao cùng lúc thì theo thứ tự dòng
   if (!tasks.length) throw badRequest(`Văn bản ${doc.number || ''} chưa giao việc trong Quản lý công việc. Hãy giao việc trước rồi bấm lại nút.`.replace(/\s+/g, ' '));
@@ -304,7 +304,7 @@ router.get('/:id', async (req, res) => {
   await doc.populate([{ path: 'files' }, { path: 'createdBy', select: 'name' }]);
   const now = new Date();
   const tasks = await Task.find({ document: doc._id })
-    .select('title status priority level deadline assignee createdBy declineReason completedAt')
+    .select('title status priority level deadline assignee createdBy completedAt')
     .populate('assignee', 'name')
     .sort({ deadline: 1, createdAt: 1 });
   const progress = await documentProgress([doc._id], now);
@@ -376,7 +376,6 @@ router.delete('/:id', requireLeader, async (req, res) => {
   await Promise.all([
     Submission.deleteMany({ task: { $in: ids } }),
     Comment.deleteMany({ task: { $in: ids } }),
-    Extension.deleteMany({ task: { $in: ids } }),
     Notification.deleteMany({ task: { $in: ids } }),
     DnisDraft.updateMany({ task: { $in: ids } }, { $unset: { task: 1 }, link: 'ignored' }),
   ]);

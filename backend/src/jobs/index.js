@@ -1,13 +1,11 @@
-import { ACTIVE_STATUSES, ROLES } from '../constants.js';
+import { ACTIVE_STATUSES } from '../constants.js';
 import { KpiSnapshot } from '../models/index.js';
 import { Task } from '../models/Task.js';
-import { User } from '../models/User.js';
 import { env } from '../config/env.js';
 import { periodRange, previousPeriodValue } from '../services/kpi.js';
 import { closePeriod } from '../services/kpiStore.js';
 import { closeVcQuarter } from '../services/vienchuc.js';
 import { notify } from '../services/notify.js';
-import { usersWithPerm } from '../services/permissions.js';
 import { loadUnits, unitFilter } from '../services/units.js';
 import { formatDateVN, VN_OFFSET_MS, vnDateKey } from '../utils.js';
 
@@ -16,7 +14,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Chạy hằng ngày (khuyến nghị 7h sáng giờ Việt Nam). Chạy lại nhiều lần trong ngày vẫn an toàn.
  * 1. Nhắc chuyên viên các việc sắp đến hạn trong REMIND_DAYS_BEFORE ngày tới (mỗi việc tối đa 1 lần/ngày).
- * 2. Báo người nhận, người giao và trưởng phòng khi việc quá hạn (mỗi lần quá hạn báo 1 lần).
  */
 export async function runDailyJob(now = new Date()) {
   const today = vnDateKey(now);
@@ -40,34 +37,7 @@ export async function runDailyJob(now = new Date()) {
     });
   }
 
-  const overdue = await Task.find({
-    status: { $in: ACTIVE_STATUSES },
-    deadline: { $lt: now },
-    overdueNotifiedAt: null,
-  })
-    .select('title deadline assignee createdBy unit')
-    .populate('assignee', 'name');
-
-  let overdueAlerts = 0;
-  if (overdue.length) {
-    await loadUnits();
-    const leadersByUnit = new Map();
-    for (const task of overdue) {
-      const key = String(task.unit ?? '');
-      if (!leadersByUnit.has(key)) leadersByUnit.set(key, await usersWithPerm('phe_duyet', task.unit ?? (await loadUnits()).defaultId));
-      const truongPhong = leadersByUnit.get(key);
-      overdueAlerts += await notify({
-        users: [task.assignee?._id, task.createdBy, ...truongPhong.map((u) => u._id)],
-        type: 'qua_han',
-        task,
-        message: `Quá hạn: "${task.title}" (${task.assignee?.name ?? 'chưa rõ người thực hiện'}) đã quá hạn ${formatDateVN(task.deadline)}.`,
-        dedupeKey: `qua_han:${task._id}:${task.deadline.getTime()}`,
-      });
-      await Task.updateOne({ _id: task._id }, { overdueNotifiedAt: now });
-    }
-  }
-
-  return { upcoming: upcoming.length, reminders, overdue: overdue.length, overdueAlerts };
+  return { upcoming: upcoming.length, reminders };
 }
 
 /** Mốc 0h (giờ VN) của ngày chứa `date`, để đếm số ngày lịch còn lại. */

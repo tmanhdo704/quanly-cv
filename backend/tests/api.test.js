@@ -152,7 +152,7 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 200);
   });
 
-  it('sau khi nhận, lãnh đạo không tự đổi hạn được (phải qua gia hạn)', async () => {
+  it('sau khi nhận, không đổi hạn được nữa (không có gia hạn)', async () => {
     const res = await tp.patch(`/api/tasks/${taskId}`).send({ deadline: inDays(30) });
     assert.equal(res.status, 409);
   });
@@ -229,34 +229,16 @@ describe('Vòng đời công việc và phân quyền', () => {
   });
 });
 
-describe('Gia hạn', () => {
-  let taskId;
-  let extId;
-
-  before(async () => {
-    const t = await pp.post('/api/tasks').send({ title: 'Cần gia hạn', assignee: users.cv2.id, deadline: inDays(2), assignNow: true, difficulty: 'de' });
-    taskId = t.body.task.id;
-  });
-
-  it('chuyên viên xin gia hạn có lý do; chỉ một yêu cầu chờ duyệt', async () => {
-    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'ngắn', newDeadline: inDays(5) })).status, 400);
-    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Chờ số liệu từ thôn', newDeadline: inDays(1) })).status, 400);
-    const res = await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Chờ số liệu từ thôn', newDeadline: inDays(6) });
-    assert.equal(res.status, 201);
-    extId = res.body.extension.id;
-    assert.equal((await cv2.post(`/api/tasks/${taskId}/extensions`).send({ reason: 'Lần nữa nhé', newDeadline: inDays(7) })).status, 409);
-  });
-
-  it('phó phòng thấy và duyệt được yêu cầu trong phạm vi; chuyên viên khác thì không', async () => {
-    const list = await pp.get('/api/extensions?status=cho_duyet');
-    assert.ok(list.body.items.some((e) => e.id === extId));
-    assert.equal((await cv1.post(`/api/extensions/${extId}/decide`).send({ approve: true })).status, 404);
-    const res = await pp.post(`/api/extensions/${extId}/decide`).send({ approve: true, note: 'Đồng ý' });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.extension.status, 'dong_y');
-    const detail = await cv2.get(`/api/tasks/${taskId}`);
-    assert.equal(detail.body.task.deadlineHistory.length, 1);
-    assert.notEqual(detail.body.task.deadline, detail.body.task.originalDeadline);
+describe('Đã bỏ: gia hạn, từ chối tiếp nhận', () => {
+  it('không còn đường gửi đề nghị gia hạn, từ chối tiếp nhận', async () => {
+    const t = await pp.post('/api/tasks').send({ title: 'Việc đã giao là làm', assignee: users.cv2.id, deadline: inDays(10), assignNow: true, difficulty: 'de' });
+    assert.equal((await cv2.post(`/api/tasks/${t.body.task.id}/extensions`).send({ reason: 'Chờ số liệu từ thôn', newDeadline: inDays(6) })).status, 404);
+    assert.equal((await cv2.post(`/api/tasks/${t.body.task.id}/decline`).send({ reason: 'Không thuộc phạm vi' })).status, 404);
+    assert.equal((await pp.get('/api/extensions')).status, 404);
+    const p = (await cv2.get(`/api/tasks/${t.body.task.id}`)).body.permissions;
+    assert.equal(p.canAccept, true);
+    assert.equal(p.canAsk, true);
+    assert.equal('canDecline' in p || 'canRequestExtension' in p, false);
   });
 });
 
@@ -318,7 +300,7 @@ describe('Cron', () => {
     assert.equal((await request(ctx.app).post('/api/cron/daily').set('x-cron-secret', 'sai')).status, 401);
   });
 
-  it('nhắc hạn và báo quá hạn, chạy lại không gửi trùng', async () => {
+  it('nhắc hạn (không còn báo quá hạn), chạy lại không gửi trùng', async () => {
     const { Task } = await import('../src/models/Task.js');
     const t = await tp.post('/api/tasks').send({ title: 'Sắp quá hạn', assignee: users.cv1.id, deadline: inDays(1), assignNow: true });
     await Task.updateOne({ _id: t.body.task.id }, { deadline: new Date(Date.now() - 3600000) });
@@ -331,13 +313,12 @@ describe('Cron', () => {
     assert.equal(first.body.reminders, 1, JSON.stringify(first.body));
     const reminder = (await cv1.get('/api/notifications')).body.items.find((n) => n.type === 'nhac_han');
     assert.match(reminder.message, /Sắp đến hạn/);
-    assert.ok(first.body.overdueAlerts >= 2); // cv1 + trưởng phòng
+    assert.equal(first.body.overdueAlerts, undefined);
     const second = await run();
     assert.equal(second.body.reminders, 0);
-    assert.equal(second.body.overdue, 0);
 
     const notes = await tp.get('/api/notifications?unread=1');
-    assert.ok(notes.body.items.some((n) => n.type === 'qua_han'));
+    assert.ok(!notes.body.items.some((n) => n.type === 'qua_han'));
     assert.equal((await tp.post('/api/notifications/read-all')).status, 200);
     assert.equal((await tp.get('/api/notifications')).body.unreadCount, 0);
   });

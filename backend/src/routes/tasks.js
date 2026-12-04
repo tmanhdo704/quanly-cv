@@ -6,7 +6,6 @@ import {
   DIFFICULTY_VALUES,
   LEVELS,
   LEVEL_MAX_POINTS,
-  EXTENSION_STATUS,
   PRIORITY_VALUES,
   STATUS,
   STATUS_VALUES,
@@ -14,7 +13,7 @@ import {
   UNASSIGNED_STATUSES,
 } from '../constants.js';
 import { uploadFiles } from '../middleware/upload.js';
-import { CatalogItem, Comment, DnisDraft, Extension, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
+import { CatalogItem, Comment, DnisDraft, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
 import { summary as draftSummary } from '../services/dnisDrafts.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
@@ -52,12 +51,9 @@ const router = Router();
 
 const USER_FIELDS = 'name role position';
 
-export function serializeTask(task, now = new Date()) {
-  const json = typeof task.toJSON === 'function' ? task.toJSON() : task;
-  return {
-    ...json,
-    isOverdue: ACTIVE_STATUSES.includes(task.status) && new Date(task.deadline) < now,
-  };
+// Không còn chức năng "quá hạn" (bỏ 12/2026); giữ tham số `now` để các nơi gọi không phải sửa.
+export function serializeTask(task, _now) {
+  return typeof task.toJSON === 'function' ? task.toJSON() : { ...task };
 }
 
 /** Tải công việc và kiểm tra quyền xem; không có quyền thì báo "không tìm thấy" để không lộ dữ liệu. */
@@ -123,13 +119,6 @@ async function assignTask(task, user, now) {
   });
 }
 
-async function rejectPendingExtensions(task, user, note) {
-  await Extension.updateMany(
-    { task: task._id, status: EXTENSION_STATUS.CHO_DUYET },
-    { status: EXTENSION_STATUS.TU_CHOI, decidedBy: user._id, decidedAt: new Date(), note },
-  );
-}
-
 // ───────────────────────── Danh sách ─────────────────────────
 
 const listSchema = z.object({
@@ -138,7 +127,6 @@ const listSchema = z.object({
   createdBy: objectId.optional(),
   document: objectId.optional(),
   scope: z.enum(['assigned', 'created', 'all']).optional(),
-  overdue: z.enum(['1', 'true']).optional(),
   q: z.string().trim().max(200).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
@@ -162,7 +150,6 @@ router.get('/', async (req, res) => {
   if (q.assignee) and.push({ assignee: q.assignee });
   if (q.createdBy) and.push({ createdBy: q.createdBy });
   if (q.document) and.push({ document: q.document });
-  if (q.overdue) and.push({ status: { $in: ACTIVE_STATUSES }, deadline: { $lt: now } });
   if (q.q) and.push({ title: { $regex: escapeRegex(q.q), $options: 'i' } });
   const from = q.from && parseDeadline(q.from);
   const to = q.to && parseDeadline(q.to);
@@ -358,16 +345,12 @@ router.get('/:id', async (req, res) => {
     { path: 'deadlineHistory.by', select: 'name' },
     { path: 'dnisReturns.recordedBy', select: 'name' },
   ]);
-  const [submissions, extensions, coordination] = await Promise.all([
+  const [submissions, coordination] = await Promise.all([
     Submission.find({ task: task._id })
       .sort({ submittedAt: -1 })
       .populate('submittedBy', 'name')
       .populate('review.by', 'name')
       .populate('files'),
-    Extension.find({ task: task._id })
-      .sort({ createdAt: -1 })
-      .populate('requestedBy', 'name')
-      .populate('decidedBy', 'name'),
     Task.find({ $or: [{ coordinationOf: task._id }, ...(task.coordinationOf ? [{ _id: task.coordinationOf }] : [])] })
       .select('title status assignee share role deadline')
       .populate('assignee', 'name'),
@@ -382,16 +365,14 @@ router.get('/:id', async (req, res) => {
     lateDays: days,
     late: days != null && days > 0,
   };
-  const hasPendingExtension = extensions.some((e) => e.status === EXTENSION_STATUS.CHO_DUYET);
   const drafts = (await DnisDraft.find({ task: task._id, link: { $in: ['auto', 'confirmed'] } }).sort({ firstSeenAt: 1 })).map(draftSummary);
   res.json({
     task: serializeTask(task),
     drafts,
     submissions,
-    extensions,
     coordination,
     scoring,
-    permissions: taskPermissions(req.user, base, { hasPendingExtension }),
+    permissions: taskPermissions(req.user, base),
   });
 });
 
@@ -485,7 +466,6 @@ router.patch('/:id', async (req, res) => {
     }
     task.deadline = data.deadline;
     task.deadlineTentative = undefined;
-    task.overdueNotifiedAt = undefined;
   }
   if (data.confirmDeadline) task.deadlineTentative = undefined;
 
@@ -509,7 +489,6 @@ router.patch('/:id', async (req, res) => {
 
   await task.save();
   if (task.status === STATUS.GIAO && reassignedFrom) {
-    await rejectPendingExtensions(task, req.user, 'Công việc đã chuyển cho người khác');
     await notify({ users: [task.assignee], actor: req.user._id, type: 'giao_viec', task, message: `Đồng chí được giao công việc "${task.title}", hạn xử lý ${formatDateVN(task.deadline)}.` });
     await notify({ users: [reassignedFrom], actor: req.user._id, type: 'chuyen_viec', task, message: `Công việc "${task.title}" đã được chuyển cho người khác.` });
   }
@@ -534,7 +513,7 @@ const returnSchema = z.object({
 async function loadForReturn(req) {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden('Chỉ lãnh đạo ghi nhận được lần bị trả.');
-  if ([STATUS.TAO, STATUS.HUY, STATUS.TU_CHOI].includes(task.status)) throw conflict('Công việc chưa giao hoặc đã huỷ, không ghi lần bị trả được.');
+  if ([STATUS.TAO, STATUS.HUY].includes(task.status)) throw conflict('Công việc chưa giao hoặc đã huỷ, không ghi lần bị trả được.');
   await assertKpiOpen(task);
   return task;
 }
@@ -555,7 +534,7 @@ router.post('/:id/returns', async (req, res) => {
     task.statusHistory.push({ from: task.status, to: STATUS.TRA_LAI, by: req.user._id, at: now, note: `Bị trả trên DNIS: ${data.note}`.slice(0, 2000) });
     task.status = STATUS.TRA_LAI;
     // Coi như chưa hoàn thành: đúng hạn hay chậm sẽ xét theo lần báo cáo lại được duyệt.
-    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'overdueNotifiedAt']) task[k] = undefined;
+    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
   }
   await task.save();
   await notify({
@@ -585,11 +564,10 @@ router.delete('/:id/returns/:returnId', async (req, res) => {
 router.post('/:id/assign', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
-  if (![STATUS.TAO, STATUS.TU_CHOI].includes(task.status)) throw conflict('Công việc đã được giao rồi.');
+  if (task.status !== STATUS.TAO) throw conflict('Công việc đã được giao rồi.');
   const { assignee } = parse(z.object({ assignee: objectId.optional() }), req.body ?? {});
   if (assignee) task.assignee = (await resolveAssignee(req.user, assignee))._id;
   else if (task.assignee) await resolveAssignee(req.user, task.assignee);
-  task.declineReason = undefined;
   await assignTask(task, req.user, new Date());
   res.json({ task: serializeTask(task) });
 });
@@ -608,28 +586,6 @@ function assigneeAction(to, from, type, verb) {
 
 router.post('/:id/accept', assigneeAction(STATUS.NHAN, STATUS.GIAO, 'nhan_viec', 'đã tiếp nhận công việc'));
 
-// Người được giao không nhận việc: bắt buộc nêu lý do, báo về người giao để giao lại hoặc huỷ.
-router.post('/:id/decline', async (req, res) => {
-  const task = await findVisibleTask(req.params.id, req.user);
-  if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao mới thực hiện được.');
-  if (task.status !== STATUS.GIAO) throw conflict('Chỉ từ chối được khi việc vừa được giao, chưa nhận.');
-  const { reason } = parse(
-    z.object({ reason: z.string().trim().min(5, 'Nêu rõ lý do từ chối tiếp nhận').max(2000) }),
-    req.body ?? {},
-  );
-  transition(task, STATUS.TU_CHOI, req.user, reason);
-  task.declineReason = reason;
-  await task.save();
-  await rejectPendingExtensions(task, req.user, 'Người thực hiện đã từ chối tiếp nhận');
-  await notify({
-    users: await reviewersOf(task),
-    actor: req.user._id,
-    type: 'tu_choi_nhan',
-    task,
-    message: `${req.user.name} từ chối tiếp nhận công việc "${task.title}": ${reason}`,
-  });
-  res.json({ task: serializeTask(task) });
-});
 router.post('/:id/start', assigneeAction(STATUS.DANG_LAM, STATUS.NHAN, 'bat_dau', 'đã bắt đầu thực hiện'));
 
 // Chuyển giao: người đang làm không hoàn thành được, lãnh đạo giao cho người khác. Việc cũ vẫn tính vào khối lượng giao
@@ -681,7 +637,6 @@ router.post('/:id/transfer', async (req, res) => {
   task.transferredTo = copy._id;
   await assignTask(copy, req.user, now);
   await task.save();
-  await rejectPendingExtensions(task, req.user, 'Công việc đã chuyển giao cho người khác');
   await notify({
     users: [task.assignee],
     actor: req.user._id,
@@ -699,7 +654,6 @@ router.post('/:id/cancel', async (req, res) => {
   transition(task, STATUS.HUY, req.user, reason);
   task.cancelReason = reason;
   await task.save();
-  await rejectPendingExtensions(task, req.user, 'Công việc đã bị huỷ');
   await notify({ users: [task.assignee], actor: req.user._id, type: 'huy_viec', task, message: `Công việc "${task.title}" đã bị huỷ: ${reason}` });
   res.json({ task: serializeTask(task) });
 });
@@ -789,39 +743,6 @@ router.post('/:id/comments', async (req, res) => {
     message: `${req.user.name} (về "${task.title}"): ${content.length > 160 ? `${content.slice(0, 160)}…` : content}`,
   });
   res.status(201).json({ comment });
-});
-
-// ───────────────────────── Xin gia hạn ─────────────────────────
-
-router.post('/:id/extensions', async (req, res) => {
-  const task = await findVisibleTask(req.params.id, req.user);
-  if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao việc mới đề nghị gia hạn được.');
-  if (!ACTIVE_STATUSES.includes(task.status)) throw conflict('Không thể đề nghị gia hạn ở trạng thái hiện tại.');
-  const data = parse(
-    z.object({ reason: z.string().trim().min(5, 'Nêu rõ lý do đề nghị gia hạn').max(5000), newDeadline: deadlineSchema }),
-    req.body,
-  );
-  if (data.newDeadline <= task.deadline) throw badRequest('Hạn mới phải sau hạn hiện tại.');
-  if (data.newDeadline <= new Date()) throw badRequest('Hạn mới phải sau thời điểm hiện tại.');
-  if (await Extension.exists({ task: task._id, status: EXTENSION_STATUS.CHO_DUYET })) {
-    throw conflict('Đã có một yêu cầu gia hạn đang chờ duyệt.');
-  }
-  const extension = await Extension.create({
-    task: task._id,
-    unit: task.unit ?? unitIdOf(req.user),
-    requestedBy: req.user._id,
-    reason: data.reason,
-    oldDeadline: task.deadline,
-    newDeadline: data.newDeadline,
-  });
-  await notify({
-    users: await reviewersOf(task),
-    actor: req.user._id,
-    type: 'xin_gia_han',
-    task,
-    message: `${req.user.name} đề nghị gia hạn công việc "${task.title}" đến ${formatDateVN(data.newDeadline)}.`,
-  });
-  res.status(201).json({ extension });
 });
 
 export default router;

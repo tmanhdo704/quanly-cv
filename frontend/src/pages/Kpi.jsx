@@ -468,7 +468,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                     <div className="muted small">
                       Hạn {formatDate(t.deadline)}
                       {t.deadlineTentative && ' (hạn tạm, không tính chậm)'}
-                      {t.extended && ` (gia hạn từ ${formatDate(t.originalDeadline)})`}
+                      {t.extended && ` (đổi hạn từ ${formatDate(t.originalDeadline)})`}
                       {t.completedAt && ` · báo cáo ${formatDate(t.completedAt)}`}
                       {t.role === 'phoi_hop' && ` · ${TASK_ROLE_LABELS.phoi_hop}`}
                       {t.unplanned && ' · đột xuất/nhận thêm'}

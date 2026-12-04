@@ -6,7 +6,6 @@ import { ROLE_LABELS } from '../labels.js';
 import { useLiveSync } from '../live.js';
 import { UNIT_KEY } from '../api/client.js';
 import {
-  IconAlert,
   IconAll,
   IconBell,
   IconUser,
@@ -92,7 +91,6 @@ function NavCount({ n, tone }) {
 const VIEW_ICONS = {
   moi: IconInbox,
   'dang-lam': IconTasks,
-  'qua-han': IconAlert,
   'cho-duyet': IconWaiting,
   'hoan-thanh': IconDone,
   'dang-xu-ly': IconWatch,
@@ -172,7 +170,7 @@ export default function Layout() {
   };
   const location = useLocation();
   useEffect(() => setNavOpen(false), [location.pathname, location.search]);
-  // Số trên mục "Công việc" của thanh dưới (điện thoại): các mục cần chú ý (việc mới, quá hạn, chờ duyệt…).
+  // Số trên mục "Công việc" của thanh dưới (điện thoại): các mục cần chú ý (việc mới, chờ duyệt…).
   const urgent = views.filter((v) => v.tone).reduce((s, v) => s + (viewCount(v, counts) ?? 0), 0);
 
   return (

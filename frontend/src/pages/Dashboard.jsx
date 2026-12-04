@@ -6,14 +6,13 @@ import MonthCalendar, { dayKey, monthDays, todayKey } from '../components/MonthC
 import { RespondButtons } from '../components/TaskActions.jsx';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
-import { ExtensionItem } from './TaskDetail.jsx';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
 import { hasSideAction } from '../components/Layout.jsx';
 import { IconNext, IconPlus } from '../components/icons.jsx';
 
 const dayTitle = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric' });
-const CAL_STATUSES = 'tao,giao,tu_choi,nhan,dang_lam,nop,tra_lai,hoan_thanh';
+const CAL_STATUSES = 'tao,giao,nhan,dang_lam,nop,tra_lai,hoan_thanh';
 
 
 export function Stat({ label, value, to, tone, hint, icon: Icon }) {
@@ -42,7 +41,6 @@ export function Stat({ label, value, to, tone, hint, icon: Icon }) {
 
 function DueText({ task }) {
   const d = daysUntil(task.deadline);
-  if (task.isOverdue) return <span className="danger">Quá hạn {Math.max(1, -d)} ngày ({formatDate(task.deadline)})</span>;
   if (d === 0) return <span className="warn">Hạn hôm nay</span>;
   if (d === 1) return <span className="warn">Hạn ngày mai</span>;
   return <span>Hạn {formatDate(task.deadline)}</span>;
@@ -53,7 +51,7 @@ function TaskLine({ t, who = 'assignee', extra }) {
   const doc = t.document ? `Văn bản ${t.document.number || t.document.summary}` : null;
   return (
     <Link to={`/viec/${t.id}`} className="task-item">
-      <span className={`task-dot status-${t.status} ${t.isOverdue ? 'overdue' : ''}`} aria-hidden="true" />
+      <span className={`task-dot status-${t.status}`} aria-hidden="true" />
       <span className="task-main">
         <span className="task-name">{t.title}</span>
         <span className="task-meta">
@@ -70,7 +68,7 @@ function TaskLine({ t, who = 'assignee', extra }) {
 }
 
 /** Thẻ việc mới được giao, có nút phản hồi ngay. */
-function NewTaskCard({ t, canExtend, onChanged }) {
+function NewTaskCard({ t, onChanged }) {
   return (
     <div className={`new-task ${t.priority === 'khan' ? 'urgent' : ''}`}>
       <div className="row-between">
@@ -92,32 +90,11 @@ function NewTaskCard({ t, canExtend, onChanged }) {
   );
 }
 
-function Requests({ leader, reload }) {
-  const n = leader.declined.length + leader.extensions.length + leader.messages.length;
-  if (!n) return <Empty>Không có đề nghị nào.</Empty>;
+/** Ý kiến của người thực hiện gửi lãnh đạo (Xin ý kiến). Không còn từ chối tiếp nhận, đề nghị gia hạn (bỏ 12/2026). */
+function Requests({ leader }) {
+  if (!leader.messages.length) return <Empty>Không có ý kiến nào.</Empty>;
   return (
     <>
-      {leader.declined.map((t) => (
-        <div key={t.id} className="request-item">
-          <div className="row-between">
-            <span>
-              <span className="badge status-tu_choi">Từ chối tiếp nhận</span> <Link to={`/viec/${t.id}`}>{t.title}</Link>
-            </span>
-            <Link to={`/viec/${t.id}`} className="btn btn-small">
-              Xem và giao lại
-            </Link>
-          </div>
-          <p className="small">
-            <strong>{t.assignee?.name}</strong>: {t.declineReason}
-          </p>
-        </div>
-      ))}
-      {leader.extensions.map((e) => (
-        <div key={e.id} className="request-item">
-          <span className="badge ext-cho_duyet">Đề nghị gia hạn</span>
-          <ExtensionItem e={e} showTask canDecide onChange={reload} />
-        </div>
-      ))}
       {leader.messages.map((m) => (
         <div key={m.id} className="request-item">
           <div className="row-between">
@@ -147,7 +124,6 @@ function Workload({ rows }) {
           <th>Chờ nhận</th>
           <th>Đang làm</th>
           <th>Chờ duyệt</th>
-          <th>Quá hạn</th>
           <th title="Hoàn thành trong tháng này">Xong tháng</th>
         </tr>
       </thead>
@@ -160,7 +136,6 @@ function Workload({ rows }) {
             <td>{r.newTasks || <span className="muted">0</span>}</td>
             <td>{r.inProgress || <span className="muted">0</span>}</td>
             <td>{r.waitingReview || <span className="muted">0</span>}</td>
-            <td className={r.overdue ? 'danger' : ''}>{r.overdue || <span className="muted">0</span>}</td>
             <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
           </tr>
         ))}
@@ -202,24 +177,22 @@ function Summary({ leader, mine, kpi, onTab }) {
   let title;
   let parts;
   if (leader) {
-    const requests = leader.declined.length + leader.extensions.length + leader.messages.length;
+    const requests = leader.messages.length;
     const pending = leader.toReview.length + requests;
     const working = leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0);
     title = pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
     parts = [
       { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
-      { n: requests, text: 'đề nghị', tab: 'de-nghi' },
-      { n: leader.overdue.length, text: 'quá hạn', tab: 'qua-han', tone: 'danger' },
+      { n: requests, text: 'xin ý kiến', tab: 'de-nghi' },
       { n: working, text: 'đang thực hiện', tab: 'theo-nguoi', always: true },
     ];
   } else {
     const todo = mine.newTasks.length + mine.inProgress.length;
-    const open = [...mine.newTasks, ...mine.inProgress].filter((t) => !t.isOverdue && t.deadline);
+    const open = [...mine.newTasks, ...mine.inProgress].filter((t) => t.deadline);
     const next = open.sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
     title = todo ? `Còn ${todo} việc cần làm` : 'Không còn việc nào cần làm';
     parts = [
       { n: mine.newTasks.length, text: 'việc mới chờ nhận', tab: 'moi' },
-      { n: mine.overdue.length, text: 'quá hạn', tab: 'chu-y', tone: 'danger' },
       { n: mine.waitingReview.length, text: 'chờ phê duyệt', tab: 'cho-duyet' },
       ...(next ? [{ label: `việc gần nhất hạn ${formatDate(next.deadline)}`, tab: daysUntil(next.deadline) <= 2 ? 'chu-y' : 'dang-lam' }] : []),
     ];
@@ -320,8 +293,7 @@ function DraftInbox({ items, reload }) {
 }
 
 function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
-  const pendingExt = new Set(mine.pendingExtensionTaskIds);
-  const myNew = (t) => <NewTaskCard key={t.id} t={t} canExtend={!pendingExt.has(t.id)} onChanged={reload} />;
+  const myNew = (t) => <NewTaskCard key={t.id} t={t} onChanged={reload} />;
   const myLine = (t) => (
     <TaskLine
       key={t.id}
@@ -331,20 +303,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
     />
   );
   if (leader) {
-    const requests = leader.declined.length + leader.extensions.length + leader.messages.length;
     return [
-      {
-        key: 'duyet',
-        label: 'Chờ duyệt',
-        count: leader.toReview.length,
-        content: list(
-          leader.toReview,
-          (t) => <TaskLine key={t.id} t={t} extra={<span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>} />,
-          'Không có kết quả nào chờ phê duyệt.',
-        ),
-      },
-      { key: 'de-nghi', label: 'Đề nghị', count: requests, content: <Requests leader={leader} reload={reload} /> },
-      { key: 'qua-han', label: 'Quá hạn', count: leader.overdue.length, content: list(leader.overdue, (t) => <TaskLine key={t.id} t={t} />, 'Không có việc quá hạn.') },
       {
         key: 'van-ban',
         label: 'Văn bản đến',
@@ -367,6 +326,17 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
           'Không có văn bản chờ xử lý hoặc đang xử lý.',
         ),
       },
+      {
+        key: 'duyet',
+        label: 'Chờ duyệt',
+        count: leader.toReview.length,
+        content: list(
+          leader.toReview,
+          (t) => <TaskLine key={t.id} t={t} extra={<span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>} />,
+          'Không có kết quả nào chờ phê duyệt.',
+        ),
+      },
+      { key: 'de-nghi', label: 'Xin ý kiến', count: leader.messages.length, content: <Requests leader={leader} /> },
       ...(drafts.length ? [{ key: 'du-thao-dnis', label: 'Dự thảo chờ gắn', count: drafts.length, content: <DraftInbox items={drafts} reload={reload} /> }] : []),
       { key: 'theo-nguoi', label: 'Theo người', content: <Workload rows={leader.workload} /> },
       ...(leader.drafts.length ? [{ key: 'du-thao', label: 'Dự thảo', count: leader.drafts.length, content: leader.drafts.map((t) => <TaskLine key={t.id} t={t} />) }] : []),
@@ -387,7 +357,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
         : []),
     ];
   }
-  const attention = [...mine.overdue, ...mine.dueSoon.filter((t) => t.status !== 'giao')];
+  const attention = mine.dueSoon.filter((t) => t.status !== 'giao');
   return [
     {
       key: 'moi',
@@ -395,7 +365,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
       count: mine.newTasks.length,
       content: mine.newTasks.length ? <div className="new-tasks">{mine.newTasks.map(myNew)}</div> : <Empty>Không có việc mới.</Empty>,
     },
-    { key: 'chu-y', label: 'Cần chú ý', count: attention.length, content: list(attention, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc quá hạn hay sắp đến hạn.') },
+    { key: 'chu-y', label: 'Sắp đến hạn', count: attention.length, content: list(attention, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc sắp đến hạn.') },
     { key: 'dang-lam', label: 'Đang làm', count: mine.inProgress.length, content: list(mine.inProgress, myLine, 'Không có việc đang thực hiện.') },
     { key: 'cho-duyet', label: 'Chờ duyệt', count: mine.waitingReview.length, content: list(mine.waitingReview, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc chờ phê duyệt.') },
   ];

@@ -756,9 +756,7 @@ fieldset.scope legend {
   color: var(--warn);
 }
 .status-tra_lai,
-.status-tu_choi,
 .badge-danger,
-.ext-tu_choi,
 .outcome-qua_han {
   background: var(--danger-bg);
   color: var(--danger);
@@ -958,10 +956,6 @@ fieldset.scope legend {
 .data-table .task-title:hover {
   color: var(--accent);
   text-decoration: underline;
-}
-.data-table tr.row-overdue td:first-child,
-.row-overdue {
-  box-shadow: inset 3px 0 0 var(--danger);
 }
 .kpi-table tbody tr {
   cursor: pointer;
@@ -1536,9 +1530,6 @@ a.stat:hover {
   color: var(--ink);
   font-weight: 500;
   box-shadow: inset 3px 0 0 var(--accent);
-}
-.notif.type-qua_han.unread {
-  box-shadow: inset 3px 0 0 var(--danger);
 }
 
 /* ───────────── Hộp thoại ───────────── */
@@ -2378,10 +2369,6 @@ th.num {
   gap: 6px;
 }
 /* Màu theo trạng thái việc; luôn đi kèm chữ (chú thích, danh sách ngày). */
-.kind-overdue {
-  --kind: var(--status-critical);
-  --kind-bg: #fde8e8;
-}
 .kind-review {
   --kind: var(--status-warning);
   --kind-bg: #fef6dd;
@@ -3123,9 +3110,6 @@ th.num {
 .task-item:hover .task-name {
   color: var(--accent);
 }
-.task-list li.row-overdue {
-  box-shadow: none;
-}
 .task-dot {
   flex-shrink: 0;
   width: 10px;
@@ -3149,11 +3133,6 @@ th.num {
 .task-dot.status-hoan_thanh {
   border-color: var(--ok);
   background: var(--ok);
-}
-.task-dot.status-tu_choi,
-.task-dot.overdue {
-  border-color: var(--danger);
-  background: var(--danger);
 }
 .task-main {
   display: flex;

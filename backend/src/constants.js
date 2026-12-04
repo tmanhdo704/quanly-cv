@@ -75,11 +75,10 @@ export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức, viên chức', hop_
 export const TASK_ROLES = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 
 // Vòng đời: Tạo → Giao → Nhận → Đang làm → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).
-// Khi được giao, người nhận có thể "Không nhận" (kèm lý do) → Từ chối nhận → lãnh đạo giao lại hoặc huỷ.
+// Không có từ chối tiếp nhận, không có gia hạn (bỏ 12/2026): việc đã giao là phải làm, hạn giao đủ dài.
 export const STATUS = Object.freeze({
   TAO: 'tao',
   GIAO: 'giao',
-  TU_CHOI: 'tu_choi',
   NHAN: 'nhan',
   DANG_LAM: 'dang_lam',
   NOP: 'nop',
@@ -91,7 +90,6 @@ export const STATUS_VALUES = Object.values(STATUS);
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
   giao: 'Chờ tiếp nhận',
-  tu_choi: 'Từ chối tiếp nhận',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',
   nop: 'Chờ phê duyệt',
@@ -100,18 +98,17 @@ export const STATUS_LABELS = {
   huy: 'Đã huỷ',
 };
 
-// Các trạng thái mà người nhận đang chịu trách nhiệm xử lý (dùng để nhắc hạn và báo quá hạn).
+// Các trạng thái mà người nhận đang chịu trách nhiệm xử lý (dùng để nhắc hạn).
 export const ACTIVE_STATUSES = [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI];
 export const TERMINAL_STATUSES = [STATUS.HOAN_THANH, STATUS.HUY];
 // Lãnh đạo còn được sửa hạn, đổi người nhận trực tiếp ở các trạng thái này (chưa ai nhận việc).
-export const UNASSIGNED_STATUSES = [STATUS.TAO, STATUS.GIAO, STATUS.TU_CHOI];
-// Không tính vào KPI: chưa giao, bị từ chối nhận (chờ giao lại), đã huỷ.
-export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.TU_CHOI, STATUS.HUY];
+export const UNASSIGNED_STATUSES = [STATUS.TAO, STATUS.GIAO];
+// Không tính vào KPI: chưa giao, đã huỷ.
+export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.HUY];
 
 export const TRANSITIONS = {
   tao: ['giao', 'huy'],
-  giao: ['nhan', 'tu_choi', 'huy'],
-  tu_choi: ['giao', 'huy'],
+  giao: ['nhan', 'huy'],
   nhan: ['dang_lam', 'huy'],
   dang_lam: ['nop', 'huy'],
   nop: ['hoan_thanh', 'tra_lai', 'huy'],
@@ -127,11 +124,5 @@ export const PRIORITY_LABELS = { thap: 'Thấp', trung_binh: 'Trung bình', cao:
 export const DIFFICULTY_VALUES = ['de', 'trung_binh', 'kho'];
 export const DIFFICULTY_LABELS = { de: 'Dễ', trung_binh: 'Trung bình', kho: 'Khó' };
 export const DIFFICULTY_TO_LEVEL = { de: 'N1', trung_binh: 'N2', kho: 'N3' };
-
-export const EXTENSION_STATUS = Object.freeze({
-  CHO_DUYET: 'cho_duyet',
-  DONG_Y: 'dong_y',
-  TU_CHOI: 'tu_choi',
-});
 
 export const REVIEW_RESULT = Object.freeze({ DAT: 'dat', TRA_LAI: 'tra_lai' });

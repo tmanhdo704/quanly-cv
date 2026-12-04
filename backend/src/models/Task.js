@@ -23,7 +23,6 @@ const deadlineChangeSchema = new Schema(
     by: ref('User'),
     at: { type: Date, required: true },
     reason: { type: String, maxlength: 2000 },
-    extension: ref('Extension'),
   },
   { _id: false },
 );
@@ -80,8 +79,6 @@ const taskSchema = new Schema(
     approvedBy: ref('User'),
     returnCount: { type: Number, default: 0 },
     cancelReason: { type: String, maxlength: 2000 },
-    declineReason: { type: String, maxlength: 2000 },
-    overdueNotifiedAt: Date,
     // Đánh dấu dữ liệu sinh tự động để chạy thử (ví dụ "mo-phong"); xoá được bằng scripts/simulate-year.js --remove.
     seedTag: { type: String, index: true },
     // Chuyên viên tự ghi nhận (việc được chuyển qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI.

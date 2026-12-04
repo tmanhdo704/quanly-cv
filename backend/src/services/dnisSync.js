@@ -366,7 +366,7 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
     const reportRow = report && { title: report.title, deadline: future(parseDeadline(report.deadline)), level: report.level, catalogItem: report.catalogItem?.id };
 
     // Việc chủ trì đã có (tự tạo lần trước, hoặc lãnh đạo giao tay trong phần mềm): người phối hợp mới gắn vào việc đó.
-    let main = await Task.findOne({ document: doc._id, role: 'chu_tri', dnisRef: { $not: EXTRA_REF }, status: { $nin: ['huy', 'tu_choi'] }, assignee: { $in: recips.filter(isMain).map((r) => r.u._id) } }).sort({ createdAt: 1, _id: 1 });
+    let main = await Task.findOne({ document: doc._id, role: 'chu_tri', dnisRef: { $not: EXTRA_REF }, status: { $ne: 'huy' }, assignee: { $in: recips.filter(isMain).map((r) => r.u._id) } }).sort({ createdAt: 1, _id: 1 });
     const mains = todo.filter(isMain);
     const ph = todo.filter((r) => !isMain(r));
     const nMain = recips.filter(isMain).length;

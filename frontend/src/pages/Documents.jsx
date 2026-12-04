@@ -12,7 +12,7 @@ import { IconPlus } from '../components/icons.jsx';
 export const ISSUERS = ['Thành uỷ', 'Huyện uỷ', 'Đảng uỷ xã', 'UBND tỉnh', 'UBND huyện', 'UBND xã', 'HĐND xã', 'Sở Văn hoá, Thể thao và Du lịch', 'Sở Lao động – Thương binh và Xã hội', 'Sở Giáo dục và Đào tạo'];
 
 export function DocStatus({ doc }) {
-  const cls = { chua_giao: 'status-tao', dang_xu_ly: 'status-giao', qua_han: 'badge-danger', hoan_thanh: 'status-hoan_thanh', de_biet: 'status-huy', khong_giao: 'status-huy' }[doc.docStatus];
+  const cls = { chua_giao: 'status-tao', dang_xu_ly: 'status-giao', hoan_thanh: 'status-hoan_thanh', de_biet: 'status-huy', khong_giao: 'status-huy' }[doc.docStatus];
   return <span className={`badge ${cls}`}>{doc.docStatusLabel}</span>;
 }
 
@@ -24,7 +24,6 @@ export function Progress({ p, wide }) {
       </span>
       <span className="small">
         {p.done}/{p.total} việc xong{p.waitingReview ? ` · ${p.waitingReview} chờ duyệt` : ''}
-        {p.overdue ? <span className="danger"> · {p.overdue} quá hạn</span> : null}
       </span>
     </div>
   );
@@ -36,7 +35,6 @@ export const docLabel = (d) => [d.number, d.summary].filter(Boolean).join(' – 
 const DOC_TABS = [
   ['chua_giao', 'Chờ xử lý'],
   ['dang_xu_ly', 'Đang xử lý'],
-  ['qua_han', 'Quá hạn'],
   ['hoan_thanh', 'Hoàn thành'],
   ['de_biet', 'Để biết'],
   ['khong_giao', 'Không giao việc'],
@@ -46,7 +44,6 @@ const DOC_TABS = [
 const EMPTY_TEXT = {
   chua_giao: 'Không còn văn bản chờ xử lý.',
   dang_xu_ly: 'Không có văn bản đang xử lý.',
-  qua_han: 'Không có văn bản quá hạn.',
   hoan_thanh: 'Chưa có văn bản hoàn thành.',
   de_biet: 'Chưa có văn bản nào lãnh đạo chọn "Chỉ để biết".',
   khong_giao: 'Chưa có văn bản nào lãnh đạo đã xử lý trên DNIS mà không giao việc trong phòng.',
@@ -131,7 +128,7 @@ export default function Documents() {
             </thead>
             <tbody>
               {list.data.items.map((d, i) => (
-                <tr key={d.id} className={d.docStatus === 'qua_han' ? 'row-overdue' : ''}>
+                <tr key={d.id}>
                   <td className="stt">{i + 1}</td>
                   <td data-label="Số đến">
                     <strong>{d.arrivalNumber || '—'}</strong>

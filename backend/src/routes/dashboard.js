@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { ACTIVE_STATUSES, EXTENSION_STATUS, ROLES, STATUS } from '../constants.js';
-import { Document, Extension, Notification } from '../models/index.js';
+import { ACTIVE_STATUSES, ROLES, STATUS } from '../constants.js';
+import { Document, Notification } from '../models/index.js';
 import { documentProgress, withProgress } from '../services/documents.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { currentPeriodValue, periodRange } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
-import { can, canManageTask, taskVisibilityFilter } from '../services/permissions.js';
+import { can, taskVisibilityFilter } from '../services/permissions.js';
 import { sameId } from '../utils.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
 import { serializeTask } from './tasks.js';
@@ -19,7 +19,7 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt declineReason statusHistory catalog.section document';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
 const brief = (t, now) => {
   const s = serializeTask(t, now);
@@ -42,18 +42,13 @@ async function mineSection(user, now, monthStart) {
 
   const soon = now.getTime() + 3 * DAY;
   const active = tasks.filter((t) => ACTIVE_STATUSES.includes(t.status));
-  const pendingExtensions = await Extension.find({ requestedBy: user._id, status: EXTENSION_STATUS.CHO_DUYET })
-    .select('task newDeadline createdAt')
-    .lean();
 
   return {
     newTasks: tasks.filter((t) => t.status === STATUS.GIAO).map((t) => brief(t, now)),
     inProgress: tasks.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status)).map((t) => brief(t, now)),
     waitingReview: tasks.filter((t) => t.status === STATUS.NOP).map((t) => brief(t, now)),
-    overdue: active.filter((t) => t.deadline < now).map((t) => brief(t, now)),
     dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now)),
     completedThisMonth: tasks.filter((t) => t.status === STATUS.HOAN_THANH).length,
-    pendingExtensionTaskIds: pendingExtensions.map((e) => String(e.task)),
   };
 }
 
@@ -67,15 +62,9 @@ async function leaderSection(user, now, monthStart) {
       .populate('createdBy', 'name')
       .populate('document', 'number summary');
 
-  const [toReview, declined, overdue, drafts, extensions, messages, workloadTasks, doneThisMonth] = await Promise.all([
+  const [toReview, drafts, messages, workloadTasks, doneThisMonth] = await Promise.all([
     find({ status: STATUS.NOP }).sort({ updatedAt: 1 }),
-    find({ status: STATUS.TU_CHOI }).sort({ updatedAt: -1 }),
-    find({ status: { $in: ACTIVE_STATUSES }, deadline: { $lt: now } }).sort({ deadline: 1 }),
     find({ status: STATUS.TAO, createdBy: user._id }).sort({ createdAt: -1 }),
-    Extension.find({ status: EXTENSION_STATUS.CHO_DUYET, ...unitFilter(unitIdOf(user)) })
-      .sort({ createdAt: 1 })
-      .populate('requestedBy', 'name')
-      .populate({ path: 'task', select: 'title deadline status assignee createdBy' }),
     Notification.find({ user: user._id, read: false, type: 'trao_doi' })
       .sort({ createdAt: -1 })
       .limit(10)
@@ -98,7 +87,7 @@ async function leaderSection(user, now, monthStart) {
     .sort({ name: 1 })
     .lean();
   const rows = new Map(
-    staff.map((u) => [String(u._id), { userId: String(u._id), name: u.name, role: u.role, newTasks: 0, inProgress: 0, waitingReview: 0, overdue: 0, doneThisMonth: 0 }]),
+    staff.map((u) => [String(u._id), { userId: String(u._id), name: u.name, role: u.role, newTasks: 0, inProgress: 0, waitingReview: 0, doneThisMonth: 0 }]),
   );
   for (const t of workloadTasks) {
     const r = rows.get(String(t.assignee));
@@ -106,7 +95,6 @@ async function leaderSection(user, now, monthStart) {
     if (t.status === STATUS.GIAO) r.newTasks++;
     else if (t.status === STATUS.NOP) r.waitingReview++;
     else r.inProgress++;
-    if (ACTIVE_STATUSES.includes(t.status) && t.deadline < now) r.overdue++;
   }
   for (const t of doneThisMonth) {
     const r = rows.get(String(t.assignee));
@@ -125,12 +113,9 @@ async function leaderSection(user, now, monthStart) {
   return {
     documents,
     toReview: toReview.map((t) => brief(t, now)),
-    declined: declined.map((t) => brief(t, now)),
-    overdue: overdue.map((t) => brief(t, now)),
     drafts: drafts.map((t) => brief(t, now)),
-    extensions: extensions.filter((e) => e.task && canManageTask(user, e.task)),
     messages,
-    workload: [...rows.values()].sort((a, b) => b.overdue - a.overdue || b.inProgress + b.newTasks - (a.inProgress + a.newTasks)),
+    workload: [...rows.values()].sort((a, b) => b.inProgress + b.newTasks - (a.inProgress + a.newTasks)),
   };
 }
 
@@ -164,7 +149,6 @@ router.get('/', async (req, res) => {
       total: sum('total'),
       onTime: sum('onTime'),
       late: sum('late'),
-      overdue: sum('overdue'),
       returns: sum('returns'),
       onTimeRate: evaluated > 0 ? Math.round((sum('onTimeWeight') / evaluated) * 10000) / 10000 : null,
     };

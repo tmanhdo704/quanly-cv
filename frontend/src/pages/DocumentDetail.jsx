@@ -391,7 +391,7 @@ export default function DocumentDetail() {
               </thead>
               <tbody>
                 {tasks.map((t, i) => (
-                  <tr key={t.id} className={t.isOverdue ? 'row-overdue' : ''}>
+                  <tr key={t.id}>
                     <td className="stt">{i + 1}</td>
                     <td className="col-title">
                       {permissions.canManage || t.mine ? (
@@ -402,12 +402,11 @@ export default function DocumentDetail() {
                         <span>{t.title}</span>
                       )}
                       {t.mine && <span className="badge status-giao tiny">Việc của tôi</span>}
-                      {t.status === 'tu_choi' && t.declineReason && <div className="danger small">Lý do từ chối: {t.declineReason}</div>}
                     </td>
                     <td data-label="Người thực hiện">{t.assignee?.name ?? '—'}</td>
                     <td data-label="Hạn xử lý">{formatDate(t.deadline)}</td>
                     <td data-label="Trạng thái">
-                      <StatusBadge status={t.status} overdue={t.isOverdue} />
+                      <StatusBadge status={t.status} />
                     </td>
                   </tr>
                 ))}
