@@ -131,6 +131,23 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     assert.equal((await an.post('/api/zalo/test')).status, 400);
   });
 
+  it('nhắc việc sắp đến hạn: gửi Zalo kèm link, chạy lại trong ngày không gửi trùng', async () => {
+    const { code } = (await an.post('/api/zalo/link-code')).body;
+    await hook(code);
+    const r = await assign('an', { title: 'Nộp báo cáo quý', deadline: day(1) });
+    const { runDailyJob } = await import('../src/jobs/index.js');
+    sent = [];
+    await runDailyJob();
+    const mine = sent.filter((m) => m.text.includes('Nộp báo cáo quý'));
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].chat_id, 'chat-an');
+    assert.match(mine[0].text, /Nhắc việc: "Nộp báo cáo quý" đến hạn ngày mai/);
+    assert.ok(mine[0].text.includes(`/viec/${r.body.task.id}`));
+    sent = [];
+    await runDailyJob();
+    assert.equal(sent.length, 0);
+  });
+
   it('tắt Zalo (không có token): không lấy được mã', async () => {
     delete process.env.ZALO_BOT_TOKEN;
     try {

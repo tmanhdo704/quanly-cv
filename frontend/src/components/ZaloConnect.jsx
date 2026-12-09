@@ -37,7 +37,7 @@ export default function ZaloConnect() {
     });
   const unlink = () =>
     run(async () => {
-      if (!window.confirm('Ngắt kết nối Zalo? Đồng chí sẽ không nhận tin Zalo khi được giao việc nữa.')) return;
+      if (!window.confirm('Ngắt kết nối Zalo? Đồng chí sẽ không nhận tin Zalo khi được giao việc, sắp đến hạn nữa.')) return;
       await api.del('/zalo');
       setNotice('');
       status.reload();
@@ -48,7 +48,7 @@ export default function ZaloConnect() {
   return (
     <section className="card narrow">
       <h2>Nhận tin Zalo</h2>
-      <p>Khi lãnh đạo giao việc cho đồng chí trên phần mềm, Zalo sẽ nhận một tin nhắn kèm link mở việc.</p>
+      <p>Zalo sẽ nhận tin nhắn kèm link mở việc khi lãnh đạo giao việc cho đồng chí trên phần mềm, và nhắc khi việc sắp đến hạn (7h sáng).</p>
       <ErrorBox error={error} />
       {notice && <div className="alert alert-ok">{notice}</div>}
 

@@ -121,7 +121,7 @@ export default function Guide() {
               là thông báo.
             </li>
             <li>
-              <strong>Nhận tin Zalo khi được giao việc</strong> (nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
+              <strong>Nhận tin Zalo khi được giao việc và khi việc sắp đến hạn</strong> (nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
               <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong.
             </li>
             <li>

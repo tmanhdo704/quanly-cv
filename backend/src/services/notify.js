@@ -4,7 +4,7 @@ import { sameId } from '../utils.js';
 import { sendZalo, taskLink } from './zalo.js';
 
 /** Loại thông báo được gửi thêm qua Zalo (người dùng đã kết nối ở trang Cá nhân). */
-export const ZALO_TYPES = new Set(['giao_viec']);
+export const ZALO_TYPES = new Set(['giao_viec', 'nhac_han']);
 
 /**
  * Tạo thông báo trong ứng dụng.
