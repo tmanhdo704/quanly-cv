@@ -21,6 +21,7 @@ import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
 import { submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
 import usersRouter, { unitsRouter } from './routes/users.js';
+import { zaloRouter, zaloWebhookRouter } from './routes/zalo.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,8 @@ export function createApp() {
   app.use('/api/cron', cronRouter);
   // Tiện ích Chrome DNIS: đăng nhập bằng mã kết nối riêng (không dùng cookie).
   app.use('/api/dnis-sync', dnisSyncRouter);
+  // Zalo Bot gọi vào khi có người nhắn cho bot (xác thực bằng header bí mật, không dùng cookie).
+  app.use('/api/zalo/webhook', zaloWebhookRouter);
 
   // Mọi API dưới đây đều cần đăng nhập và đã đổi mật khẩu tạm.
   const api = express.Router();
@@ -47,6 +50,7 @@ export function createApp() {
   api.use('/catalog', catalogRouter);
   api.use('/positions', positionsRouter);
   api.use('/notifications', notificationsRouter);
+  api.use('/zalo', zaloRouter);
   api.use('/sync', syncRouter);
   // Dữ liệu công việc: admin không được xem.
   api.use('/tasks', tasksRouter);

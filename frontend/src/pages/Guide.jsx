@@ -121,6 +121,10 @@ export default function Guide() {
               là thông báo.
             </li>
             <li>
+              <strong>Nhận tin Zalo khi được giao việc</strong> (nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
+              <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong.
+            </li>
+            <li>
               <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc; Thống kê (bên trong có Đánh giá,
               xếp loại), Danh mục. Của chuyên viên: Việc mới, Đang làm, Chờ phê duyệt, Đã hoàn thành; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
             </li>
@@ -241,7 +245,7 @@ export default function Guide() {
             </li>
             <li>Nhập tên, nội dung, người thực hiện, hạn xử lý. Có người phối hợp thì thêm và ghi tỷ trọng (người chủ trì được phần còn lại).</li>
             <li>
-              Bấm <B primary>Giao việc</B>. Người nhận được thông báo ngay. Việc này chuyên viên báo cáo kết quả trong phần mềm; lãnh đạo bấm <B primary>Phê duyệt</B> hoặc
+              Bấm <B primary>Giao việc</B>. Người nhận được thông báo ngay (cả qua Zalo nếu đã kết nối). Việc này chuyên viên báo cáo kết quả trong phần mềm; lãnh đạo bấm <B primary>Phê duyệt</B> hoặc
               ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B> (chọn sai sót lớn: trừ 25% chất lượng, hay chỉnh sửa nhỏ: không trừ).
             </li>
           </ol>

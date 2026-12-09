@@ -39,6 +39,18 @@ const userSchema = new Schema(
       default: undefined,
       select: false,
     },
+    // Nhận tin Zalo qua Zalo Bot: chatId do bot ghi lại khi người dùng gửi mã kết nối cho bot.
+    zalo: {
+      type: new Schema({ chatId: String, displayName: String, linkedAt: Date }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
+    // Mã 6 số đang chờ gửi cho bot (hết hạn sau 15 phút).
+    zaloLink: {
+      type: new Schema({ code: String, expiresAt: Date }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true },
 );
@@ -51,10 +63,14 @@ userSchema.set('toJSON', {
     delete ret.passwordHash;
     delete ret.tokenVersion;
     delete ret.dnisSync;
+    delete ret.zalo;
+    delete ret.zaloLink;
     return ret;
   },
 });
 
 userSchema.index({ 'dnisSync.hash': 1 }, { partialFilterExpression: { 'dnisSync.hash': { $type: 'string' } } });
 
-export const User = mongoose.model('User', userSchema);
+userSchema.index({ 'zaloLink.code': 1 }, { partialFilterExpression: { 'zaloLink.code': { $type: 'string' } } });
+
+export const User =mongoose.model('User', userSchema);

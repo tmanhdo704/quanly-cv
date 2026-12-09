@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, describe, it } from 'node:test';
+import request from 'supertest';
+import { createUser, login, setup } from './helpers.js';
+
+let ctx;
+let u;
+let tp;
+let an;
+let sent = [];
+let failSend = false;
+const realFetch = globalThis.fetch;
+const day = (n) => new Date(Date.now() + n * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
+
+before(async () => {
+  ctx = await setup();
+  Object.assign(process.env, { ZALO_BOT_TOKEN: '123:abc', ZALO_WEBHOOK_SECRET: 'bi-mat-webhook-123', APP_URL: 'https://ql.example.vn/' });
+  // Giả lập Zalo Bot API: ghi lại tin đã gửi.
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).startsWith('https://bot-api.zaloplatforms.com/')) return realFetch(url, opts);
+    assert.match(String(url), /\/bot123:abc\/sendMessage$/);
+    const body = JSON.parse(opts.body);
+    if (failSend) return new Response(JSON.stringify({ ok: false, error_code: 422, description: 'blocked' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    sent.push(body);
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 'm1' } }), { headers: { 'content-type': 'application/json' } });
+  };
+  u = {
+    tp: await createUser({ name: 'Trưởng phòng', username: 'tp', role: 'lanh_dao' }),
+    an: await createUser({ name: 'An', username: 'an', role: 'chuyen_vien' }),
+    binh: await createUser({ name: 'Bình', username: 'binh', role: 'chuyen_vien' }),
+  };
+  tp = await login(ctx.app, 'tp');
+  an = await login(ctx.app, 'an');
+});
+after(async () => {
+  globalThis.fetch = realFetch;
+  for (const k of ['ZALO_BOT_TOKEN', 'ZALO_WEBHOOK_SECRET', 'APP_URL']) delete process.env[k];
+  await ctx?.teardown();
+});
+beforeEach(() => {
+  sent = [];
+  failSend = false;
+});
+
+const hook = (text, chatId = 'chat-an', secret = 'bi-mat-webhook-123') =>
+  request(ctx.app)
+    .post('/api/zalo/webhook')
+    .set('X-Bot-Api-Secret-Token', secret)
+    .send({ event_name: 'message.text.received', message: { from: { id: chatId, display_name: 'An Zalo' }, chat: { id: chatId, chat_type: 'PRIVATE' }, text } });
+const assign = (who, extra = {}) => tp.post('/api/tasks').send({ title: 'Báo cáo tháng', assignee: u[who].id, deadline: day(5), assignNow: true, ...extra });
+
+describe('Nhận tin Zalo khi được giao việc', () => {
+  it('chưa kết nối: giao việc vẫn bình thường, không gửi Zalo', async () => {
+    assert.equal((await assign('an')).status, 201);
+    assert.equal(sent.length, 0);
+    const s = (await an.get('/api/zalo')).body;
+    assert.deepEqual([s.enabled, s.linked, s.code], [true, false, null]);
+  });
+
+  it('webhook sai mã bí mật thì từ chối, không gắn tài khoản', async () => {
+    const { code } = (await an.post('/api/zalo/link-code')).body;
+    assert.equal((await hook(code, 'chat-la', 'sai')).status, 401);
+    assert.equal((await hook(code, 'chat-la', '')).status, 401);
+    assert.equal((await an.get('/api/zalo')).body.linked, false);
+    assert.equal(sent.length, 0);
+  });
+
+  it('gửi mã sai hoặc tin không có mã: bot trả lời hướng dẫn', async () => {
+    assert.equal((await hook('xin chào')).status, 200);
+    assert.equal((await hook('000000')).status, 200);
+    assert.equal(sent.length, 2);
+    assert.match(sent[0].text, /Lấy mã kết nối/);
+    assert.match(sent[1].text, /không đúng hoặc đã hết hạn/);
+    assert.equal((await an.get('/api/zalo')).body.linked, false);
+  });
+
+  it('gửi đúng mã: kết nối, bot xác nhận; mã chỉ dùng một lần', async () => {
+    const r = await an.post('/api/zalo/link-code');
+    assert.equal(r.status, 201);
+    assert.match(r.body.code, /^\d{6}$/);
+    assert.equal((await an.get('/api/zalo')).body.code, r.body.code);
+    assert.equal((await hook(`Mã: ${r.body.code}`)).status, 200);
+    assert.equal(sent.at(-1).chat_id, 'chat-an');
+    assert.match(sent.at(-1).text, /Đã kết nối Zalo với tài khoản An/);
+    const s = (await an.get('/api/zalo')).body;
+    assert.deepEqual([s.linked, s.displayName, s.code], [true, 'An Zalo', null]);
+    // Mã đã dùng: người khác gửi lại cũng không chiếm được
+    await hook(r.body.code, 'chat-ke-khac');
+    assert.match(sent.at(-1).text, /không đúng/);
+    // Không lộ chatId qua API người dùng
+    const me = (await an.get('/api/auth/me')).body;
+    assert.equal(JSON.stringify(me).includes('chat-an'), false);
+  });
+
+  it('mã hết hạn thì không kết nối được', async () => {
+    const { code } = (await tp.post('/api/zalo/link-code')).body;
+    const { User } = await import('../src/models/User.js');
+    await User.updateOne({ _id: u.tp._id }, { 'zaloLink.expiresAt': new Date(Date.now() - 1000) });
+    await hook(code, 'chat-tp');
+    assert.equal((await tp.get('/api/zalo')).body.linked, false);
+  });
+
+  it('được giao việc: nhận tin Zalo kèm link; người khác chưa kết nối thì không', async () => {
+    const r = await assign('an');
+    assert.equal(r.status, 201);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].chat_id, 'chat-an');
+    assert.match(sent[0].text, /được giao công việc "Báo cáo tháng"/);
+    assert.ok(sent[0].text.includes(`https://ql.example.vn/viec/${r.body.task.id}`));
+    sent = [];
+    assert.equal((await assign('binh')).status, 201);
+    assert.equal(sent.length, 0);
+  });
+
+  it('Zalo lỗi (người dùng chặn bot...) thì việc vẫn được giao', async () => {
+    failSend = true;
+    const r = await assign('an');
+    assert.equal(r.status, 201);
+    assert.equal((await an.get(`/api/tasks/${r.body.task.id}`)).body.task.status, 'giao');
+    assert.equal((await an.post('/api/zalo/test')).status, 502);
+  });
+
+  it('gửi tin thử, ngắt kết nối thì thôi nhận', async () => {
+    assert.equal((await an.post('/api/zalo/test')).status, 200);
+    assert.match(sent.at(-1).text, /Tin thử/);
+    assert.equal((await an.delete('/api/zalo')).status, 200);
+    assert.equal((await an.get('/api/zalo')).body.linked, false);
+    sent = [];
+    await assign('an');
+    assert.equal(sent.length, 0);
+    assert.equal((await an.post('/api/zalo/test')).status, 400);
+  });
+
+  it('tắt Zalo (không có token): không lấy được mã', async () => {
+    delete process.env.ZALO_BOT_TOKEN;
+    try {
+      assert.equal((await an.get('/api/zalo')).body.enabled, false);
+      assert.equal((await an.post('/api/zalo/link-code')).status, 400);
+    } finally {
+      process.env.ZALO_BOT_TOKEN = '123:abc';
+    }
+  });
+});

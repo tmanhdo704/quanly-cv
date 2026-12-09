@@ -56,6 +56,29 @@ export const env = {
   get maxUploadMb() {
     return num(process.env.MAX_UPLOAD_MB, 20);
   },
+  // Địa chỉ web của phần mềm (vd https://quanly.xalocquang.site): để gắn link mở việc trong tin Zalo.
+  get appUrl() {
+    return (process.env.APP_URL || '').replace(/\/+$/, '');
+  },
+  // Zalo Bot (bot.zaloplatforms.com): gửi tin Zalo khi được giao việc. Bỏ trống ZALO_BOT_TOKEN thì tắt.
+  zalo: {
+    get botToken() {
+      return process.env.ZALO_BOT_TOKEN || '';
+    },
+    get webhookSecret() {
+      return process.env.ZALO_WEBHOOK_SECRET || '';
+    },
+    // Tên bot để người dùng tìm trong Zalo, và link mở bot (nếu có) hiện ở trang Cá nhân.
+    get botName() {
+      return process.env.ZALO_BOT_NAME || '';
+    },
+    get botLink() {
+      return process.env.ZALO_BOT_LINK || '';
+    },
+    get enabled() {
+      return Boolean(this.botToken);
+    },
+  },
   r2: {
     get accountId() {
       return process.env.R2_ACCOUNT_ID;
