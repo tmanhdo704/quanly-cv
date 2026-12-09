@@ -398,6 +398,60 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}`).sort(), ['An|phoi_hop', 'Cường|chu_tri']);
   });
 
+  it('lịch sử DNIS chỉ ghi người xử lý chính: người phối hợp đã tích lúc chuyển vẫn được giao (cả văn bản đã giao chủ trì trước đó)', async () => {
+    const { Document } = await import('../src/models/index.js');
+    const { User } = await import('../src/models/User.js');
+    await createUser({ name: 'Sơn Thử', username: 'sonthu', role: 'chuyen_vien' });
+    await createUser({ name: 'Duy Thử', username: 'duythu', role: 'chuyen_vien', dnisUsername: 'duy.dnis' });
+    await createUser({ name: 'Ly Thử', username: 'lythu', role: 'chuyen_vien' });
+    const SON = { name: 'Sơn Thử', u: 'son.dnis' };
+    const people = [...everyone, SON, { name: 'Duy Thử', u: 'duy.dnis' }, { name: 'Ly Thử', u: 'ly.dnis' }];
+    const docId = await newDoc('7020', '90/CV-THU');
+    await sync().post('/docs/7020/draft', { people, rows: [
+      { title: 'Rà soát, tổng hợp', u: 'son.dnis', role: 'chu_tri', deadline: dayPlus(7) },
+      { title: 'Phối hợp rà soát', u: 'duy.dnis', role: 'phoi_hop', deadline: dayPlus(7) },
+      { title: 'Phối hợp tổng hợp', u: 'ly.dnis', role: 'phoi_hop', deadline: dayPlus(7) },
+    ] });
+    // Như dữ liệu thật: bảng soạn bằng bản cũ (không ghi tên đăng nhập), Ly chưa có tên đăng nhập DNIS trong phần mềm.
+    await Document.updateOne({ _id: docId }, { $unset: { 'dnisDraft.rows.$[].u': 1 } });
+    await User.updateOne({ username: 'lythu' }, { $unset: { dnisUsername: 1 } });
+    // Bản cũ bỏ qua ô phối hợp: Sơn được giao 100%, Duy và Ly bị báo "không được chuyển".
+    await sync().post('/docs/7020/roles', { xlc: ['son.dnis'], ph: [], xem: [], deadline: dayPlus(7) });
+    const logs = [table([logRow({ actId: 60, by: TP, to: [SON], action: 'Chuyển xử lý', at: ago(0) })])];
+    await sync().post('/docs/7020/log', { logs });
+    assert.deepEqual((await tasksOf(docId)).map((t) => `${t.who}|${t.role}|${t.share}`), ['Sơn Thử|chu_tri|100']);
+    assert.match((await Document.findById(docId)).dnisNote, /Ly Thử có trong bảng chia việc nhưng không được chuyển/);
+    await Document.updateOne({ _id: docId }, { 'dnisRoles.ph': ['duy.dnis', 'ly.dnis'] });
+    // Lần đồng bộ sau: giao phối hợp cho Duy, Ly theo bảng; chủ trì nhường tỷ trọng; hết báo lỗi; đồng bộ lại không trùng.
+    const r = await sync().post('/docs/7020/log', { logs });
+    assert.deepEqual(r.body.created.map((c) => `${c.name}|${c.role}`).sort(), ['Duy Thử|phoi_hop', 'Ly Thử|phoi_hop']);
+    const ts = await tasksOf(docId);
+    const main = ts.find((t) => t.role === 'chu_tri');
+    assert.equal(main.share, 60);
+    assert.deepEqual(ts.filter((t) => t.role === 'phoi_hop').map((t) => `${t.who}|${t.title}|${t.share}|${t.co === main.id}`).sort(), ['Duy Thử|Phối hợp rà soát|20|true', 'Ly Thử|Phối hợp tổng hợp|20|true']);
+    assert.equal((await Document.findById(docId)).dnisNote, undefined);
+    assert.equal((await User.findOne({ username: 'lythu' })).dnisUsername, 'ly.dnis');
+    assert.deepEqual((await sync().post('/docs/7020/log', { logs })).body.created, []);
+
+    // Bản mới: giao đủ ngay lần đầu, kể cả người chưa có tên đăng nhập DNIS (bảng ghi kèm tên đăng nhập).
+    await createUser({ name: 'Mới Thử', username: 'moithu', role: 'chuyen_vien' });
+    const doc2 = await newDoc('7021', '91/CV-THU');
+    await sync().post('/docs/7021/draft', { people: [...people, { name: 'Mới Thử', u: 'moi.dnis' }], rows: [
+      { title: 'Chính', u: 'son.dnis', role: 'chu_tri', deadline: dayPlus(7) },
+      { title: 'Phụ', u: 'moi.dnis', role: 'phoi_hop', deadline: dayPlus(7) },
+    ] });
+    await sync().post('/docs/7021/roles', { xlc: ['son.dnis'], ph: ['moi.dnis'], xem: [], deadline: '' });
+    await sync().post('/docs/7021/log', { logs: [table([logRow({ actId: 61, by: TP, to: [SON], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.deepEqual((await tasksOf(doc2)).map((t) => `${t.who}|${t.role}|${t.share}`).sort(), ['Mới Thử|phoi_hop|20', 'Sơn Thử|chu_tri|80']);
+
+    // Không có bảng, tên đăng nhập lạ: không đoán, báo lãnh đạo.
+    const doc3 = await newDoc('7022', '92/CV-THU');
+    await sync().post('/docs/7022/roles', { xlc: ['son.dnis'], ph: ['la.dnis'], xem: [], deadline: '' });
+    await sync().post('/docs/7022/log', { logs: [table([logRow({ actId: 62, by: TP, to: [SON], action: 'Chuyển xử lý', at: ago(0) })])] });
+    assert.deepEqual((await tasksOf(doc3)).map((t) => t.who), ['Sơn Thử']);
+    assert.match((await Document.findById(doc3)).dnisNote, /Chưa ghép được người phối hợp la\.dnis/);
+  });
+
   it('người chỉ "Xem để biết" thì không giao việc; hạn gõ trên DNIS được dùng, ưu tiên hơn hạn trong văn bản', async () => {
     const { Document } = await import('../src/models/index.js');
     const { Task } = await import('../src/models/Task.js');

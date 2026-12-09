@@ -212,7 +212,14 @@ export async function saveDraft(user, doc, rows, dnisPeople, now = new Date()) {
     const deadline = parseDeadline(r.deadline);
     if (!deadline || deadline <= now) throw badRequest(`Dòng ${i + 1}: hạn phải sau thời điểm hiện tại.`);
     if (r.catalogItem && !(await CatalogItem.exists({ _id: r.catalogItem, ...unitFilter(doc.unit) }))) throw badRequest(`Dòng ${i + 1}: không tìm thấy mục danh mục.`);
-    out.push({ title: r.title, user: u._id, role: r.role, deadline, level: r.level, catalogItem: r.catalogItem ?? null });
+    out.push({ title: r.title, user: u._id, u: dnisKey(r.u), role: r.role, deadline, level: r.level, catalogItem: r.catalogItem ?? null });
+  }
+  // Ghép theo họ tên thì ghi nhớ tên đăng nhập DNIS (như khi đọc lịch sử), để ô đã tích trên DNIS ghép được đúng người.
+  for (const r of out) {
+    const u = people.find((x) => sameId(x._id, r.user));
+    if (u.dnisUsername || (await User.exists({ dnisUsername: r.u }))) continue;
+    u.dnisUsername = r.u;
+    await User.updateOne({ _id: u._id }, { dnisUsername: r.u });
   }
   // Một người chỉ có một vai trong một văn bản; việc thứ hai của cùng người là sản phẩm riêng.
   for (const r of out) {
@@ -269,6 +276,44 @@ async function makeRoom(main, want, count) {
 const fitsRoles = (x, actor, ev) => sameId(x.by, actor._id) && ev.at >= new Date(new Date(x.at).getTime() - SKEW_MS);
 
 /**
+ * Lịch sử DNIS chỉ ghi người xử lý chính ở "Chuyển tới", không ghi người phối hợp. Ô phối hợp tiện ích ghi lại lúc lãnh đạo bấm Chuyển
+ * thì có đủ: bước chuyển của chính lãnh đạo đó, tới người xử lý chính đã tích, thì thêm người phối hợp đã tích vào người nhận.
+ * Tên đăng nhập DNIS chưa ghép được thì ghép theo bảng chia việc của lãnh đạo đó (dòng có ghi tên đăng nhập; hoặc chỉ còn đúng
+ * một người phối hợp trong bảng chưa có tên đăng nhập). Không ghép được thì báo.
+ */
+function addTickedCoordinators(doc, events, people, mapper, notes) {
+  const roles = doc.dnisRoles;
+  if (!roles?.ph?.length || !roles.xlc?.length) return;
+  const actor = people.find((u) => sameId(u._id, roles.by));
+  if (!actor) return;
+  const rows = doc.dnisDraft && sameId(doc.dnisDraft.by, roles.by) ? doc.dnisDraft.rows : [];
+  const known = (k) => mapper({ u: k, name: '' });
+  const rowOf = (k) => rows.find((r) => r.u === k);
+  const userOf = (k) => {
+    const u = known(k);
+    if (u) return u;
+    const row = rowOf(k);
+    if (row) return people.find((x) => sameId(x._id, row.user));
+    const left = roles.ph.filter((x) => !roles.xlc.includes(x) && !known(x) && !rowOf(x));
+    // Người trong bảng đã có tên đăng nhập DNIS thì ô của họ đã ghép ở trên, không phải người còn thiếu.
+    const ids = [...new Set(rows.filter((r) => r.role === 'phoi_hop' && !r.u).map((r) => String(r.user)))];
+    const cands = ids.map((id) => people.find((x) => String(x._id) === id)).filter((x) => x && !x.dnisUsername);
+    return left.length === 1 && cands.length === 1 ? cands[0] : null;
+  };
+  for (const e of events) {
+    if (!sameId(mapper(e.by)?._id, actor._id) || !fitsRoles(roles, actor, e)) continue;
+    const keys = e.to.map((p) => p.u).filter(Boolean);
+    if (!roles.xlc.some((k) => keys.includes(k))) continue;
+    for (const k of roles.ph) {
+      if (keys.includes(k) || roles.xlc.includes(k)) continue;
+      const u = userOf(k);
+      if (u) e.to.push({ name: u.name, u: k });
+      else notes.push(`Chưa ghép được người phối hợp ${k} (tên đăng nhập DNIS) với tài khoản trong phần mềm nên chưa giao`);
+    }
+  }
+}
+
+/**
  * Lịch sử xử lý của một văn bản đến (các bảng log HTML) → tự giao việc.
  * Trả về { created: [{ name, role }], notes: [] }.
  */
@@ -290,6 +335,7 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
   const xlcNames = new Set((doc.handler || '').split(/[,;]/).map(norm).filter(Boolean));
   const notes = [];
   const created = [];
+  addTickedCoordinators(doc, events, people, mapper, notes);
 
   // Chính lãnh đạo này đã chuyển trước lúc kết nối (hoặc trong lúc mất kết nối) mà phần mềm chưa có việc: không tự giao, chỉ nhắc.
   const before = forwards.filter((e) => e.at < start && e.by.u === syncUser.dnisSync?.dnisUser && e.to.some((p) => p.u && mapper(p)));
