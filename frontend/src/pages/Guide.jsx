@@ -4,6 +4,7 @@ import { StatusBadge } from '../components/ui.jsx';
 import { ROLE_LABELS } from '../labels.js';
 
 // Hướng dẫn viết lại 12/2026 theo cách làm hiện nay: làm việc trên DNIS, tiện ích của lãnh đạo tự đồng bộ sang phần mềm.
+// Cập nhật 14/12/2026: chuyên viên đề nghị ghi nhận việc (lãnh đạo duyệt), việc phối hợp theo chủ trì, thông báo Zalo.
 
 const B = ({ children, primary }) => <span className={`ui-btn ${primary ? 'primary' : ''}`}>{children}</span>;
 
@@ -123,11 +124,12 @@ export default function Guide() {
             </li>
             <li>
               <strong>Nhận mọi thông báo qua Zalo</strong> (giao việc, nhắc hạn, duyệt, trả lại, trao đổi; nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
-              <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong.
+              <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong. Việc sắp đến hạn được nhắc lúc <strong>7 giờ sáng</strong>
+              hôm trước và đúng ngày hạn.
             </li>
             <li>
               <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc; Thống kê (bên trong có Đánh giá,
-              xếp loại), Danh mục. Của chuyên viên: Việc mới, Đang làm, Chờ phê duyệt, Đã hoàn thành; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
+              xếp loại), Danh mục. Của chuyên viên: nút <B primary>Ghi nhận việc</B> ở đầu menu; Việc mới, Đang làm, Chờ phê duyệt, Đã hoàn thành; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
             </li>
             <li>
               <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
@@ -216,6 +218,10 @@ export default function Guide() {
               trang việc.
             </li>
             <li>
+              Người <strong>phối hợp</strong> lấy theo các ô đã tích lúc chuyển. Người phối hợp không trình riêng: việc phối hợp <strong>tự hoàn thành</strong> khi việc
+              của người xử lý chính được duyệt (Chuyển văn thư), đúng hạn hay chậm theo người xử lý chính.
+            </li>
+            <li>
               Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": sang mục{' '}
               <strong>Để biết</strong>. Cả hai không tính KPI.
             </li>
@@ -291,8 +297,9 @@ export default function Guide() {
         <section className="card" id="chuyen-vien">
           <h2>4. Dành cho chuyên viên</h2>
           <p>
-            Việc có văn bản trên DNIS thì <strong>làm hết trên DNIS</strong>, không phải mở phần mềm. Chuyên viên chỉ dùng phần mềm khi có{' '}
-            <strong>việc đột xuất</strong>, khi lãnh đạo <strong>giao nhiệm vụ trong phần mềm</strong>, và để xem, tự chấm <strong>đánh giá</strong>.
+            Việc có văn bản trên DNIS thì <strong>làm hết trên DNIS</strong>, không phải mở phần mềm. Chuyên viên chỉ dùng phần mềm khi lãnh đạo{' '}
+            <strong>giao việc trực tiếp</strong> (giao miệng, giao riêng) hoặc có <strong>việc đột xuất</strong>, khi lãnh đạo <strong>giao nhiệm vụ trong phần mềm</strong>,
+            và để xem, tự chấm <strong>đánh giá</strong>.
           </p>
 
           <h3>4.1. Việc có văn bản trên DNIS</h3>
@@ -308,6 +315,10 @@ export default function Guide() {
               <strong>Trình</strong> lãnh đạo trên DNIS. Bị trả thì sửa rồi trình lại trên DNIS. Lãnh đạo chuyển văn thư là xong. Phần mềm tự ghi tất cả.
             </li>
           </ol>
+          <p>
+            Được giao <strong>phối hợp</strong>: làm phần của mình và gửi cho người chủ trì (người xử lý chính). Đồng chí không phải trình, không phải báo cáo: việc phối hợp
+            tự hoàn thành khi việc chủ trì được duyệt; chủ trì bị trả lại thì việc phối hợp mở lại.
+          </p>
 
           <h3>4.2. Việc lãnh đạo giao trực tiếp, việc đột xuất (không có trên DNIS)</h3>
           <ol className="steps">
@@ -412,7 +423,7 @@ export default function Guide() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS vào thẳng Đang thực hiện.</p>
+          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS vào thẳng Đang thực hiện. Việc chuyên viên đề nghị: Chờ duyệt đề nghị → Đang thực hiện (lãnh đạo duyệt) hoặc Đã huỷ (không duyệt).</p>
         </section>
 
         <section className="card" id="kpi">
@@ -462,6 +473,13 @@ export default function Guide() {
               Có thể dự thảo chưa gắn văn bản liên quan nên phần mềm chưa biết thuộc việc nào: lãnh đạo gắn ở thẻ Dự thảo chờ gắn trên Trang chủ. Lần sau nhớ thêm Văn
               bản liên quan khi soạn.
             </dd>
+            <dt>Lãnh đạo giao miệng, chưa nhập vào phần mềm thì làm sao để việc được tính?</dt>
+            <dd>
+              Chuyên viên bấm Ghi nhận việc, ghi rõ lãnh đạo nào giao, giao ngày nào, rồi bấm Gửi đề nghị. Lãnh đạo bấm Duyệt thì việc được lưu và tính vào đánh giá khi
+              kết quả được phê duyệt. Đề nghị chưa duyệt hoặc không được duyệt thì không tính.
+            </dd>
+            <dt>Việc phối hợp của tôi sao không có chỗ báo cáo kết quả?</dt>
+            <dd>Người phối hợp không báo cáo riêng: việc tự hoàn thành khi việc chủ trì được duyệt. Phần của mình thì gửi cho người chủ trì.</dd>
             <dt>Tôi lỡ bấm Tiếp nhận nhưng việc không phải của tôi?</dt>
             <dd>Bấm Gửi ý kiến hoặc ghi ở mục Ý kiến trao đổi; lãnh đạo chuyển giao hoặc huỷ.</dd>
             <dt>Vì sao tôi không thấy công việc của người khác?</dt>
