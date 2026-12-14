@@ -76,7 +76,7 @@ export default function Guide() {
           <h2>1. Cách làm việc với phần mềm</h2>
           <p>
             <strong>Làm việc trên DNIS như thường ngày, phần mềm tự ghi theo.</strong> Máy của lãnh đạo cài <strong>tiện ích DNIS</strong> (một lần). Khi lãnh đạo mở DNIS,
-            tiện ích đọc DNIS khoảng <strong>5 phút một lần</strong> và ghi vào phần mềm. Chuyên viên, văn thư chỉ làm trên DNIS, không phải cài gì.
+            tiện ích đọc DNIS khoảng <strong>3 phút một lần</strong> và ghi vào phần mềm. Chuyên viên, văn thư chỉ làm trên DNIS, không phải cài gì.
           </p>
           <div className="table-wrap">
             <table className="data-table">
@@ -189,7 +189,7 @@ export default function Guide() {
             </li>
           </ol>
           <p>
-            <strong>Hằng ngày:</strong> chỉ cần <strong>mở DNIS trên máy này</strong> (để tab DNIS mở). Tiện ích tự đồng bộ khoảng 5 phút một lần; muốn ghi ngay thì bấm
+            <strong>Hằng ngày:</strong> chỉ cần <strong>mở DNIS trên máy này</strong> (để tab DNIS mở). Tiện ích tự đồng bộ khoảng 3 phút một lần; muốn ghi ngay thì bấm
             biểu tượng tiện ích → <strong>Đồng bộ ngay</strong>.
           </p>
           <p>
@@ -463,7 +463,7 @@ export default function Guide() {
           <dl className="faq">
             <dt>Lãnh đạo đã chuyển trên DNIS mà phần mềm chưa có việc?</dt>
             <dd>
-              Tiện ích chỉ chạy khi DNIS đang mở trên máy lãnh đạo, khoảng 5 phút một lần. Mở DNIS, bấm biểu tượng tiện ích → Đồng bộ ngay. Biểu tượng có dấu "!" đỏ thì
+              Tiện ích chỉ chạy khi DNIS đang mở trên máy lãnh đạo, khoảng 3 phút một lần. Mở DNIS, bấm biểu tượng tiện ích → Đồng bộ ngay. Biểu tượng có dấu "!" đỏ thì
               đăng nhập lại DNIS, tải lại trang.
             </dd>
             <dt>Lãnh đạo tắt máy, nghỉ vài ngày thì sao?</dt>

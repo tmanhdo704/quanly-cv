@@ -10,7 +10,7 @@
   if (window.top !== window || window.__qlcvSync) return;
   window.__qlcvSync = true;
 
-  const EVERY = 5 * 60 * 1000; // mỗi 5 phút
+  const EVERY = 3 * 60 * 1000; // mỗi 3 phút
   const RELOAD_LIST = 10 * 60 * 1000; // nạp lại danh sách đã ghi nhớ mỗi 10 phút
   const SMALL_FILE = 3 * 1024 * 1024; // lớn hơn thì gửi từng mảnh
   const MAX_FILE = 25 * 1024 * 1024; // PDF lớn hơn thường là bản scan: chỉ ghi tên, không đọc chữ
@@ -18,7 +18,7 @@
   const TAB = Math.random().toString(36).slice(2);
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   // Hẹn giờ chạy trong một Worker nhỏ: tab DNIS bị che/thu nhỏ thì Chrome dồn hẹn giờ của trang (chuỗi hẹn giờ chỉ chạy mỗi phút một
-  // lần), làm lượt đồng bộ 5 phút chạy trễ và mỗi bước chờ bảng 1,5 giây kéo thành 1 phút. Hẹn giờ trong Worker không bị dồn như vậy.
+  // lần), làm lượt đồng bộ 3 phút chạy trễ và mỗi bước chờ bảng 1,5 giây kéo thành 1 phút. Hẹn giờ trong Worker không bị dồn như vậy.
   const ticker = (() => {
     try {
       const url = URL.createObjectURL(new Blob(['onmessage=(e)=>setTimeout(()=>postMessage(e.data.id),e.data.ms)'], { type: 'text/javascript' }));
@@ -1042,7 +1042,7 @@
     if (!res.ok && p.sig === sig) (p.sig = ''), (p.next = Date.now() + 15000); // văn bản chưa có trong phần mềm, mất mạng…: thử lại sau
   }
 
-  // Cửa sổ vừa đóng: có thể vừa chuyển → đọc lịch sử văn bản đó ngay, không chờ lượt 5 phút.
+  // Cửa sổ vừa đóng: có thể vừa chuyển → đọc lịch sử văn bản đó ngay, không chờ lượt 3 phút.
   async function afterClose(p) {
     await p.chain;
     for (const ms of [4000, 12000, 30000]) {
@@ -1109,7 +1109,7 @@
       else sessionUser().then((now) => answer(now === who ? { dnisUser: who, fullName: fullName() } : null));
     }
   });
-  // Tự chạy: lần đầu sau 8 giây (để trang DNIS nạp xong danh sách), rồi mỗi 5 phút (hẹn giờ trong Worker, xem sleep).
+  // Tự chạy: lần đầu sau 8 giây (để trang DNIS nạp xong danh sách), rồi mỗi 3 phút (hẹn giờ trong Worker, xem sleep).
   (async () => {
     await sleep(8000);
     for (;;) {
