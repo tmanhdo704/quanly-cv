@@ -79,7 +79,7 @@ export async function handleUpdate(body) {
   const code = String(msg.text ?? '').match(/\b(\d{6})\b/)?.[1];
 
   if (!code) {
-    await sendZalo(chatId, 'Chào đồng chí. Để nhận thông báo của phần mềm qua Zalo (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...), mở phần mềm Quản lý công việc → Trang cá nhân → Nhận tin Zalo, bấm "Lấy mã kết nối" rồi gửi mã 6 số cho bot này.');
+    await sendZalo(chatId, 'Chào đồng chí. Để nhận thông báo của phần mềm qua Zalo (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...), mở phần mềm Rõ Việc → Trang cá nhân → Nhận tin Zalo, bấm "Lấy mã kết nối" rồi gửi mã 6 số cho bot này.');
     return;
   }
 

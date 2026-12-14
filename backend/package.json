@@ -2,7 +2,7 @@
   "name": "quanly-cv-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "API quản lý công việc hành chính - Trung tâm Dịch vụ tổng hợp",
+  "description": "API của Rõ Việc – quản lý công việc, đánh giá cán bộ",
   "type": "module",
   "engines": {
     "node": ">=22"

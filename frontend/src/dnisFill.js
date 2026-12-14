@@ -123,7 +123,7 @@ function dnisFill(APP, PATH, M) {
     note.id = 'qlcv-fill-note';
     note.style.cssText = 'background:#fff7d6;border:1px solid #e0b100;border-radius:6px;padding:8px 12px;margin:6px 0;font-size:14px;color:#3d3000';
     note.textContent =
-      'Quản lý công việc đã điền: ' + (filled.join('; ') || 'không có gì') + '.' + (problems.length ? ' Lưu ý: ' + problems.join('; ') + '.' : '') + ' Kiểm tra lại rồi tự bấm Chuyển.';
+      'Rõ Việc đã điền: ' + (filled.join('; ') || 'không có gì') + '.' + (problems.length ? ' Lưu ý: ' + problems.join('; ') + '.' : '') + ' Kiểm tra lại rồi tự bấm Chuyển.';
     var body = d.querySelector('#modalNewVanBan .modal-body') || d.getElementById('s2VBDen');
     if (body) body.insertBefore(note, body.firstChild);
     return { filled: filled, problems: problems };

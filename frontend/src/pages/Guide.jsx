@@ -65,7 +65,7 @@ export default function Guide() {
 
       <div className="guide">
         <div className="card">
-          <h1>Hướng dẫn sử dụng</h1>
+          <h1>Hướng dẫn sử dụng Rõ Việc</h1>
           <p>
             Đồng chí đang đăng nhập với vai trò <strong>{ROLE_LABELS[user.role]}</strong>. Đọc mục <a href="#cach-lam">Cách làm việc với phần mềm</a> trước, rồi đến
             mục <a href={startAt}>{startLabel}</a>.
@@ -135,7 +135,7 @@ export default function Guide() {
               <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
               Văn bản đến, rồi Chờ duyệt, Ý kiến, Dự thảo chờ gắn, Theo người.
             </li>
-            <li>Trang tự cập nhật, không cần tải lại. Bấm logo Quản lý công việc để về Trang chủ. Dùng được trên điện thoại (thanh dưới đáy, "Thêm" để mở menu).</li>
+            <li>Trang tự cập nhật, không cần tải lại. Bấm logo Rõ Việc để về Trang chủ. Dùng được trên điện thoại (thanh dưới đáy, "Thêm" để mở menu).</li>
           </ul>
         </section>
 
@@ -165,7 +165,7 @@ export default function Guide() {
               Bấm <strong>Tải tiện ích đã giải nén</strong>, chọn thư mục <strong>tien-ich-dnis</strong> vừa chuyển.
             </li>
             <li>
-              Bấm biểu tượng <strong>mảnh ghép</strong> trên thanh công cụ Chrome, bấm ghim ở dòng <strong>Quản lý công việc – DNIS</strong> để biểu tượng luôn hiện.
+              Bấm biểu tượng <strong>mảnh ghép</strong> trên thanh công cụ Chrome, bấm ghim ở dòng <strong>Rõ Việc – DNIS</strong> (bản cũ tên Quản lý công việc – DNIS) để biểu tượng luôn hiện.
             </li>
           </ol>
           <p>
@@ -194,7 +194,7 @@ export default function Guide() {
           </p>
           <p>
             <strong>Cập nhật bản mới</strong> (khi được báo; số phiên bản xem ở cuối cửa sổ tiện ích): tải lại <strong>tien-ich-dnis.zip</strong>, giải nén, chép đè vào{' '}
-            <strong>đúng thư mục tien-ich-dnis cũ</strong>, rồi vào <code>chrome://extensions</code> bấm nút tải lại (↻) ở thẻ <strong>Quản lý công việc – DNIS</strong>.
+            <strong>đúng thư mục tien-ich-dnis cũ</strong>, rồi vào <code>chrome://extensions</code> bấm nút tải lại (↻) ở thẻ <strong>Rõ Việc – DNIS</strong> (bản cũ tên Quản lý công việc – DNIS).
             Giữ đúng thư mục cũ thì không phải kết nối lại.
           </p>
           <p className="muted small">

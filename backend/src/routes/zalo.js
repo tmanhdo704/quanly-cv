@@ -31,7 +31,7 @@ zaloRouter.post('/link-code', async (req, res) => {
 zaloRouter.post('/test', async (req, res) => {
   const u = await User.findById(req.user._id).select('+zalo');
   if (!u.zalo?.chatId) throw badRequest('Tài khoản chưa kết nối Zalo.');
-  const ok = await sendZalo(u.zalo.chatId, `Tin thử từ phần mềm Quản lý công việc: Zalo của đồng chí ${u.name} đã nhận được thông báo.`);
+  const ok = await sendZalo(u.zalo.chatId, `Tin thử từ phần mềm Rõ Việc: Zalo của đồng chí ${u.name} đã nhận được thông báo.`);
   if (!ok) throw new HttpError(502, 'Không gửi được tin Zalo. Đồng chí thử ngắt kết nối rồi kết nối lại.');
   res.json({ ok: true });
 });

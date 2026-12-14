@@ -29,7 +29,7 @@ function Splash() {
   const { waking } = useAuth();
   return (
     <div className="splash">
-      <img src="/favicon.svg" alt="" width="48" height="48" />
+      <img src="/logo.png" alt="" width="48" height="48" />
       <p>{waking ? 'Máy chủ đang khởi động, vui lòng đợi khoảng 1 phút…' : 'Đang tải…'}</p>
     </div>
   );

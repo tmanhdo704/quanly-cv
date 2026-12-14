@@ -1,12 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Quản lý công việc – DNIS",
-  "version": "1.5.3",
-  "description": "Tự đưa văn bản đến và việc lãnh đạo chuyển trên DNIS sang phần mềm Quản lý công việc. Gợi ý chia việc trong cửa sổ Chuyển xử lý; không bao giờ tự bấm Chuyển.",
+  "name": "Rõ Việc – DNIS",
+  "version": "1.5.4",
+  "description": "Tự đưa văn bản đến và việc lãnh đạo chuyển trên DNIS sang phần mềm Rõ Việc. Gợi ý chia việc trong cửa sổ Chuyển xử lý; không bao giờ tự bấm Chuyển.",
   "permissions": ["storage"],
   "host_permissions": ["https://dnis.dongnai.gov.vn/*", "https://quanly.xalocquang.site/*"],
   "background": { "service_worker": "bg.js" },
-  "action": { "default_title": "Quản lý công việc – DNIS", "default_popup": "popup.html" },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "Rõ Việc – DNIS",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" }
+  },
   "content_scripts": [
     { "matches": ["https://dnis.dongnai.gov.vn/qlvbdh_dnigov/*"], "js": ["bridge.js"], "run_at": "document_idle" },
     { "matches": ["https://dnis.dongnai.gov.vn/qlvbdh_dnigov/*"], "js": ["page.js"], "run_at": "document_idle", "world": "MAIN" }

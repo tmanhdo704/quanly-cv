@@ -193,9 +193,9 @@ code {
   color: var(--side-ink-strong);
 }
 .brand img {
-  border-radius: 6px;
-  background: #fff;
-  padding: 2px;
+  /* Biểu tượng Rõ Việc đã có nền xanh, góc bo sẵn: không thêm nền, viền. */
+  display: block;
+  flex: none;
 }
 .brand-text {
   display: flex;
@@ -1664,8 +1664,12 @@ a.stat:hover {
   background: var(--side-bg);
   color: var(--side-ink);
 }
+.auth-aside .brand {
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
 .auth-aside h2 {
-  color: #fff;
+  color: var(--side-ink-strong);
   font-size: 1.75rem;
   line-height: 1.25;
   margin: var(--sp-6) 0 var(--sp-3);

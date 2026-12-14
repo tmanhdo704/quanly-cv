@@ -1,4 +1,4 @@
-# Quản lý công việc hành chính
+# Rõ Việc – Quản lý công việc hành chính
 
 Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. Đánh giá, xếp loại chất lượng theo Nghị định 335/2025/NĐ-CP (quý, năm) được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
 
@@ -272,7 +272,7 @@ Sau khi chuyên viên đã nhận việc, lãnh đạo không sửa hạn trực
 
 ## Nhiều cơ quan, đơn vị
 
-App tên **Quản lý công việc**, dùng chung cho nhiều cơ quan, đơn vị. Mỗi tài khoản (trừ quản trị hệ thống) thuộc một đơn vị; công việc, văn bản, danh mục, đánh giá tách riêng theo đơn vị. Quản trị hệ thống thêm, sửa đơn vị ở trang **Quản lý tài khoản**, và chọn đơn vị đang hỗ trợ ở thanh đầu trang.
+App tên **Rõ Việc** (trước đây: Quản lý công việc), dùng chung cho nhiều cơ quan, đơn vị. Mỗi tài khoản (trừ quản trị hệ thống) thuộc một đơn vị; công việc, văn bản, danh mục, đánh giá tách riêng theo đơn vị. Quản trị hệ thống thêm, sửa đơn vị ở trang **Quản lý tài khoản**, và chọn đơn vị đang hỗ trợ ở thanh đầu trang.
 
 - **Công chức** (ví dụ Phòng Văn hóa - Xã hội): đánh giá theo NĐ 335, chấm theo quý bằng công thức (mục dưới).
 - **Viên chức** (ví dụ Trung tâm Dịch vụ tổng hợp): đánh giá theo Quy chế của đơn vị sự nghiệp (NĐ 233), phiếu năm Phụ lục II, III và phiếu tập thể Phụ lục I. Tiêu chí đo được từ dữ liệu công việc tự tính (viên chức 51/70, quản lý 40/70 điểm kết quả), còn lại tự chấm và cấp có thẩm quyền chấm lại. Người chưa có công việc nào trong năm trên ứng dụng thì không tự tính: mọi tiêu chí lấy điểm tự chấm như phiếu giấy. Mã nguồn: `backend/src/services/vienchuc.js`, `vcCriteria.js`.

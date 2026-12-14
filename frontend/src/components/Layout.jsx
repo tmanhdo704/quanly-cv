@@ -182,10 +182,10 @@ export default function Layout() {
       <aside className="sidebar" aria-label="Menu chính">
         <div className="sidebar-head">
           {/* Không có mục "Trang chủ" riêng: bấm logo, tên app để về trang chủ. */}
-          <NavLink to="/" end className="brand" title="Về trang chủ" aria-label="Quản lý công việc – về trang chủ">
-            <img src="/favicon.svg" alt="" width="28" height="28" />
+          <NavLink to="/" end className="brand" title="Về trang chủ" aria-label="Rõ Việc – về trang chủ">
+            <img src="/logo.png" alt="" width="28" height="28" />
             <span className="brand-text">
-              <span className="brand-title">Quản lý công việc</span>
+              <span className="brand-title">Rõ Việc</span>
               {/* Tên đơn vị đã hiện ở thanh trên nên không nhắc lại ở đây. */}
             </span>
             {/* Biểu tượng ngôi nhà luôn hiện (điện thoại không có rê chuột) để biết đây là nút về trang chủ. */}
@@ -287,8 +287,8 @@ export default function Layout() {
             <IconMenu />
           </button>
           <NavLink to="/" end className="topbar-brand" title="Về trang chủ" aria-label="Về trang chủ">
-            <img src="/favicon.svg" alt="" width="28" height="28" />
-            <span>Quản lý công việc</span>
+            <img src="/logo.png" alt="" width="28" height="28" />
+            <span>Rõ Việc</span>
             <span className="brand-home" aria-hidden="true">
               <IconHouse size={13} />
             </span>

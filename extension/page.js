@@ -735,7 +735,7 @@
     const p = panel;
     const body = p.body;
     body.replaceChildren();
-    const head = el('div', { className: 'top' }, el('b', { className: 't', textContent: 'Gợi ý giao việc (Quản lý công việc)' }), el('button', { className: 'g', type: 'button', textContent: p.open ? 'Thu gọn' : 'Mở ra', onclick: () => ((p.open = !p.open), drawPanel()) }));
+    const head = el('div', { className: 'top' }, el('b', { className: 't', textContent: 'Gợi ý giao việc (Rõ Việc)' }), el('button', { className: 'g', type: 'button', textContent: p.open ? 'Thu gọn' : 'Mở ra', onclick: () => ((p.open = !p.open), drawPanel()) }));
     body.append(head);
     if (!p.open) return;
     const say = (t, c) => body.append(el('div', { className: c || '', textContent: t }));

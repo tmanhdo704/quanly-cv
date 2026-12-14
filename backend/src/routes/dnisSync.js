@@ -15,7 +15,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, objectId, parse, 
 import { norm } from './documents.js';
 
 /**
- * Tiện ích Chrome "Quản lý công việc – DNIS": chạy trên máy lãnh đạo/văn thư khi đang mở DNIS, chỉ ĐỌC DNIS rồi gửi sang đây.
+ * Tiện ích Chrome "Rõ Việc – DNIS": chạy trên máy lãnh đạo/văn thư khi đang mở DNIS, chỉ ĐỌC DNIS rồi gửi sang đây.
  * Đăng nhập bằng mã kết nối riêng của từng người (tạo ở trang Cá nhân), không dùng mật khẩu.
  */
 const PREFIX = 'qlcvx_';

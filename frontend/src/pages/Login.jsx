@@ -26,9 +26,9 @@ export default function Login() {
     <div className="auth-page">
       <aside className="auth-aside">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width="36" height="36" />
+          <img src="/logo.png" alt="" width="36" height="36" />
           <span className="brand-text">
-            <span className="brand-title">Quản lý công việc</span>
+            <span className="brand-title">Rõ Việc</span>
             <span className="brand-unit">UBND xã Lộc Quang</span>
           </span>
         </div>
@@ -54,8 +54,8 @@ export default function Login() {
       <main className="auth-main">
         <form className="auth-card" onSubmit={submit}>
           <p className="auth-unit">UBND xã Lộc Quang</p>
-          <h1>Quản lý công việc</h1>
-          <p className="muted">Dùng tên đăng nhập và mật khẩu được cấp.</p>
+          <h1>Rõ Việc</h1>
+          <p className="muted">Quản lý công việc và đánh giá cán bộ. Dùng tên đăng nhập và mật khẩu được cấp.</p>
           <ErrorBox error={error} />
           <Field label="Tên đăng nhập">
             <input

@@ -39,7 +39,7 @@ async function badge(s) {
   const bad = (s.errors || []).length > 0 && !s.notConnected;
   await chrome.action.setBadgeText({ text: bad ? '!' : '' });
   if (bad) await chrome.action.setBadgeBackgroundColor({ color: '#c62828' });
-  await chrome.action.setTitle({ title: bad ? `Quản lý công việc – DNIS: lỗi đồng bộ. ${String(s.errors[0]).slice(0, 200)}` : 'Quản lý công việc – DNIS' });
+  await chrome.action.setTitle({ title: bad ? `Rõ Việc – DNIS: lỗi đồng bộ. ${String(s.errors[0]).slice(0, 200)}` : 'Rõ Việc – DNIS' });
 }
 
 async function handle(msg) {

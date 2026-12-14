@@ -98,7 +98,7 @@ export default function DnisExtension() {
             Bấm <strong>Tải tiện ích đã giải nén</strong>, chọn thư mục <strong>tien-ich-dnis</strong>.
           </li>
           <li>
-            Bấm biểu tượng mảnh ghép trên thanh công cụ Chrome, ghim <strong>Quản lý công việc – DNIS</strong>.
+            Bấm biểu tượng mảnh ghép trên thanh công cụ Chrome, ghim <strong>Rõ Việc – DNIS</strong>.
           </li>
           <li>
             Mở DNIS, đăng nhập <strong>đúng tài khoản của mình</strong>, tải lại trang (⌘R hoặc F5).

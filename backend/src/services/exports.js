@@ -36,7 +36,7 @@ export function fileSafe(s) {
 
 function newBook() {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Quản lý công việc – Phòng Văn hóa – Xã hội';
+  wb.creator = 'Rõ Việc';
   wb.created = new Date();
   return wb;
 }
