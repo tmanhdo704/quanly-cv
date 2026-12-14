@@ -5,7 +5,7 @@ import { ErrorBox, useAction, useApi } from './ui.jsx';
 
 /**
  * Trang cá nhân → Nhận tin Zalo: lấy mã 6 số, gửi cho bot Zalo của phần mềm.
- * Kết nối xong, mỗi lần được giao việc trên phần mềm, bot nhắn Zalo kèm link mở việc.
+ * Kết nối xong, mọi thông báo của phần mềm (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...) bot đều nhắn Zalo kèm link mở việc.
  */
 export default function ZaloConnect() {
   const status = useApi(() => api.get('/zalo'), []);
@@ -37,7 +37,7 @@ export default function ZaloConnect() {
     });
   const unlink = () =>
     run(async () => {
-      if (!window.confirm('Ngắt kết nối Zalo? Đồng chí sẽ không nhận tin Zalo khi được giao việc, sắp đến hạn nữa.')) return;
+      if (!window.confirm('Ngắt kết nối Zalo? Đồng chí sẽ không nhận thông báo qua Zalo nữa (vẫn xem được trong phần mềm).')) return;
       await api.del('/zalo');
       setNotice('');
       status.reload();
@@ -48,7 +48,7 @@ export default function ZaloConnect() {
   return (
     <section className="card narrow">
       <h2>Nhận tin Zalo</h2>
-      <p>Zalo sẽ nhận tin nhắn kèm link mở việc khi lãnh đạo giao việc cho đồng chí trên phần mềm, và nhắc khi việc sắp đến hạn (7h sáng).</p>
+      <p>Mọi thông báo của phần mềm (giao việc, nhắc việc sắp đến hạn lúc 7h sáng, duyệt, trả lại, trao đổi…) đều được gửi thêm qua Zalo, kèm link mở việc.</p>
       <ErrorBox error={error} />
       {notice && <div className="alert alert-ok">{notice}</div>}
 

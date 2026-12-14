@@ -152,9 +152,17 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 200);
   });
 
-  it('sau khi nhận, không đổi hạn được nữa (không có gia hạn)', async () => {
+  it('sau khi nhận vẫn gửi ý kiến được; lãnh đạo đổi hạn theo ý kiến (lưu lịch sử, báo người làm)', async () => {
+    const before = (await tp.get(`/api/tasks/${taskId}`)).body;
+    assert.equal((await cv1.get(`/api/tasks/${taskId}`)).body.permissions.canAsk, true);
     const res = await tp.patch(`/api/tasks/${taskId}`).send({ deadline: inDays(30) });
-    assert.equal(res.status, 409);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const t = (await tp.get(`/api/tasks/${taskId}`)).body.task;
+    assert.equal(t.deadlineHistory.at(-1).reason, 'Lãnh đạo điều chỉnh hạn sau khi người thực hiện đã nhận');
+    assert.equal(new Date(t.originalDeadline).getTime(), new Date(before.task.deadline).getTime());
+    assert.ok((await cv1.get('/api/notifications')).body.items.some((n) => n.type === 'doi_han'));
+    // Đổi người làm sau khi đã nhận vẫn phải qua Chuyển giao.
+    assert.equal((await tp.patch(`/api/tasks/${taskId}`).send({ assignee: users.cv2.id })).status, 409);
   });
 
   it('chuyên viên nộp bài kèm file tiếng Việt', async () => {

@@ -750,6 +750,7 @@ fieldset.scope legend {
   color: var(--info);
 }
 .status-nop,
+.status-de_nghi,
 .ext-cho_duyet,
 .outcome-tre_han {
   background: var(--warn-bg);
@@ -3126,7 +3127,8 @@ th.num {
 .task-dot.status-tra_lai {
   border-color: var(--info);
 }
-.task-dot.status-nop {
+.task-dot.status-nop,
+.task-dot.status-de_nghi {
   border-color: var(--status-warning);
   background: var(--status-warning);
 }

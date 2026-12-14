@@ -16,14 +16,14 @@ export async function navCounts(user) {
   const [moi, dangLam, choDuyetCuaToi] = await Promise.all([
     mine({ status: STATUS.GIAO }),
     mine({ status: { $in: [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI] } }),
-    mine({ status: STATUS.NOP }),
+    mine({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
   ]);
   const out = { moi, 'dang-lam': dangLam, 'cho-duyet-cua-toi': choDuyetCuaToi };
 
   if (isLeader(user) || can(user, 'xem_toan_phong')) {
     const seesAllDocs = can(user, 'nhap_van_ban') || can(user, 'xem_toan_phong');
     const [choDuyet, dangThucHien, vanBan] = await Promise.all([
-      count({ status: STATUS.NOP }),
+      count({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
       count({ status: { $in: [...ACTIVE_STATUSES, STATUS.TAO] } }),
       seesAllDocs ? countPendingDocuments(unitFilter(unitIdOf(user))) : 0,
     ]);

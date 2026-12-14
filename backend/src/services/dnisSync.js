@@ -8,6 +8,7 @@ import { CatalogItem, Document } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { commitTask, prepareTask } from '../routes/tasks.js';
+import { completeCoordinators } from './coordination.js';
 import { findExisting, norm } from '../routes/documents.js';
 import { canAssignTo, getPermissionMatrix, permsFor } from './permissions.js';
 import { suggestTasks, mainTitle } from './suggest.js';
@@ -466,6 +467,8 @@ export async function applyLog(syncUser, doc, logs, now = new Date()) {
       const t = await give(r, first, role, role === 'chu_tri' ? mainShare : phShare, refOf(r), role === 'chu_tri' ? together : '');
       if (role === 'chu_tri' && !main) main = t;
     }
+    // Giao thêm người phối hợp cho việc chủ trì đã duyệt xong: hoàn thành luôn theo chủ trì.
+    if (main?.status === 'hoan_thanh') await completeCoordinators(main, actor, at);
   }
   const note = [...new Set(notes)].join('; ').slice(0, 500);
   if (note !== (doc.dnisNote ?? '')) {

@@ -94,6 +94,7 @@ const taskSchema = new Schema(
     share: { type: Number, min: 1, max: 100, default: 100 }, // tỷ lệ tham gia (%)
     role: { type: String, enum: ['chu_tri', 'phoi_hop'], default: 'chu_tri' },
     coordinationOf: { ...ref('Task'), index: true }, // việc chủ trì mà việc phối hợp này thuộc về
+    followedMain: { type: Boolean }, // việc phối hợp tự hoàn thành theo việc chủ trì (mở lại nếu chủ trì bị trả)
     // Nhiệm vụ nhận thêm, đột xuất, phát sinh ngoài kế hoạch: không cộng vào khối lượng giao, được cộng vào khối lượng hoàn thành.
     unplanned: { type: Boolean, default: false },
     // Chuyển giao: việc cũ (đã huỷ) vẫn tính vào khối lượng giao của người cũ; việc mới là việc "nhận thêm" của người mới.

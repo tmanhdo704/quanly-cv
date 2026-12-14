@@ -79,7 +79,7 @@ export async function handleUpdate(body) {
   const code = String(msg.text ?? '').match(/\b(\d{6})\b/)?.[1];
 
   if (!code) {
-    await sendZalo(chatId, 'Chào đồng chí. Để nhận tin khi được giao việc và nhắc việc sắp đến hạn, mở phần mềm Quản lý công việc → Trang cá nhân → Nhận tin Zalo, bấm "Lấy mã kết nối" rồi gửi mã 6 số cho bot này.');
+    await sendZalo(chatId, 'Chào đồng chí. Để nhận thông báo của phần mềm qua Zalo (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...), mở phần mềm Quản lý công việc → Trang cá nhân → Nhận tin Zalo, bấm "Lấy mã kết nối" rồi gửi mã 6 số cho bot này.');
     return;
   }
 
@@ -92,7 +92,7 @@ export async function handleUpdate(body) {
     await sendZalo(chatId, 'Mã kết nối không đúng hoặc đã hết hạn (mã dùng được 15 phút). Đồng chí lấy mã mới ở Trang cá nhân của phần mềm rồi gửi lại.');
     return;
   }
-  await sendZalo(chatId, `Đã kết nối Zalo với tài khoản ${user.name} (${user.username}). Từ giờ đồng chí sẽ nhận tin ở đây khi được giao việc trên phần mềm và khi việc sắp đến hạn.`);
+  await sendZalo(chatId, `Đã kết nối Zalo với tài khoản ${user.name} (${user.username}). Từ giờ mọi thông báo của phần mềm (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...) sẽ được gửi cho đồng chí ở đây.`);
 }
 
 /** Link mở công việc trong phần mềm (nếu đã đặt APP_URL). */

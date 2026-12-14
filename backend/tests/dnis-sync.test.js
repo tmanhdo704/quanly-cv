@@ -506,12 +506,13 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const t = await task();
     assert.deepEqual([vn(t.deadline), t.deadlineTentative, t.deadlineHistory.at(-1).reason], [dayPlus(10), undefined, 'Lãnh đạo đặt hạn thay hạn tạm']);
-    // Đã là hạn thật thì phải qua gia hạn như mọi việc khác
-    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(12) })).status, 409);
+    // Đã là hạn thật: lãnh đạo vẫn đổi được (theo ý kiến người làm), có lưu lịch sử
+    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(12) })).status, 200);
+    assert.equal((await task()).deadlineHistory.at(-1).reason, 'Lãnh đạo điều chỉnh hạn sau khi người thực hiện đã nhận');
     await Task.updateOne({ _id: id }, { deadlineTentative: true });
     assert.equal((await tp.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 200);
     assert.equal((await task()).deadlineTentative, undefined);
-    assert.equal(vn((await task()).deadline), dayPlus(10));
+    assert.equal(vn((await task()).deadline), dayPlus(12));
   });
 
   it('bảng của người khác, hoặc lần chuyển trước khi soạn bảng, thì không dùng', async () => {

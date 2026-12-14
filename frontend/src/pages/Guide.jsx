@@ -21,6 +21,7 @@ const SECTIONS = [
 
 const STATUS_ROWS = [
   ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao.'],
+  ['de_nghi', 'Chuyên viên đề nghị ghi nhận việc lãnh đạo giao trực tiếp, chờ lãnh đạo duyệt. Chưa tính vào đánh giá.'],
   ['giao', 'Đã giao, chờ người thực hiện bấm Tiếp nhận.'],
   ['nhan', 'Người thực hiện đã nhận việc, chưa bắt đầu.'],
   ['dang_lam', 'Đang thực hiện.'],
@@ -97,7 +98,7 @@ export default function Guide() {
           <p>Trong phần mềm chỉ còn làm những việc DNIS không có:</p>
           <ul>
             <li>
-              Lãnh đạo <strong>giao nhiệm vụ</strong> không có văn bản trên DNIS; chuyên viên <strong>ghi nhận việc đột xuất</strong>.
+              Lãnh đạo <strong>giao nhiệm vụ</strong> không có văn bản trên DNIS; chuyên viên <strong>đề nghị ghi nhận việc</strong> lãnh đạo giao trực tiếp (lãnh đạo duyệt mới lưu).
             </li>
             <li>
               <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> các việc đó (không trình qua DNIS).
@@ -105,8 +106,8 @@ export default function Guide() {
             <li>Xem tiến độ, thống kê, đánh giá, xếp loại; chấm tiêu chí chung.</li>
           </ul>
           <p className="alert alert-info">
-            Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Cần hỏi thêm thì bấm{' '}
-            <B>Xin ý kiến</B>.
+            Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Thấy việc chưa hợp lý thì bấm{' '}
+            <B>Gửi ý kiến</B> (cả sau khi đã nhận); lãnh đạo sửa hạn, nội dung hoặc chuyển giao.
           </p>
         </section>
 
@@ -121,7 +122,7 @@ export default function Guide() {
               là thông báo.
             </li>
             <li>
-              <strong>Nhận tin Zalo khi được giao việc và khi việc sắp đến hạn</strong> (nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
+              <strong>Nhận mọi thông báo qua Zalo</strong> (giao việc, nhắc hạn, duyệt, trả lại, trao đổi; nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
               <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong.
             </li>
             <li>
@@ -130,7 +131,7 @@ export default function Guide() {
             </li>
             <li>
               <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
-              Văn bản đến, rồi Chờ duyệt, Xin ý kiến, Dự thảo chờ gắn, Theo người.
+              Văn bản đến, rồi Chờ duyệt, Ý kiến, Dự thảo chờ gắn, Theo người.
             </li>
             <li>Trang tự cập nhật, không cần tải lại. Bấm logo Quản lý công việc để về Trang chủ. Dùng được trên điện thoại (thanh dưới đáy, "Thêm" để mở menu).</li>
           </ul>
@@ -245,10 +246,19 @@ export default function Guide() {
             </li>
             <li>Nhập tên, nội dung, người thực hiện, hạn xử lý. Có người phối hợp thì thêm và ghi tỷ trọng (người chủ trì được phần còn lại).</li>
             <li>
+              Người chủ trì chịu trách nhiệm về kết quả. Người phối hợp không phải báo cáo: việc phối hợp tự hoàn thành khi việc chủ trì được duyệt (đúng hạn hay chậm theo
+              chủ trì), chủ trì bị trả lại thì mở lại, chủ trì bị huỷ thì huỷ theo.
+            </li>
+            <li>
               Bấm <B primary>Giao việc</B>. Người nhận được thông báo ngay (cả qua Zalo nếu đã kết nối). Việc này chuyên viên báo cáo kết quả trong phần mềm; lãnh đạo bấm <B primary>Phê duyệt</B> hoặc
               ghi ý kiến rồi bấm <B>Trả lại để chỉnh sửa</B> (chọn sai sót lớn: trừ 25% chất lượng, hay chỉnh sửa nhỏ: không trừ).
             </li>
           </ol>
+          <p>
+            <strong>Việc chuyên viên đề nghị:</strong> việc lãnh đạo giao trực tiếp, giao riêng mà chưa nhập vào phần mềm, chuyên viên tự gửi đề nghị. Đề nghị hiện ở mục{' '}
+            <strong>Chờ duyệt</strong> (có thông báo, cả qua Zalo). Mở việc, cần thì <B>Sửa thông tin</B> (hạn, nhóm, điểm), rồi bấm <B primary>Duyệt</B>: việc được lưu, vào
+            Đang thực hiện. Không đúng thì bấm <B>Không duyệt</B> và ghi lý do: việc không được lưu, không tính vào đánh giá.
+          </p>
 
           <h3>3.5. Khi phần mềm chưa ghi (đồng bộ lỗi)</h3>
           <p>
@@ -266,7 +276,7 @@ export default function Guide() {
           <h3>3.7. Theo dõi</h3>
           <ul>
             <li>
-              <strong>Đang thực hiện</strong>: mọi việc đã giao chưa xong. <strong>Chờ phê duyệt</strong>: việc đã trình, đã báo cáo. Mỗi danh sách tìm được theo tên việc,
+              <strong>Đang thực hiện</strong>: mọi việc đã giao chưa xong. <strong>Chờ phê duyệt</strong>: việc đã trình, đã báo cáo, và việc chuyên viên đề nghị chờ duyệt. Mỗi danh sách tìm được theo tên việc,
               lọc theo người.
             </li>
             <li>
@@ -299,11 +309,15 @@ export default function Guide() {
             </li>
           </ol>
 
-          <h3>4.2. Việc đột xuất (không có văn bản trên DNIS)</h3>
+          <h3>4.2. Việc lãnh đạo giao trực tiếp, việc đột xuất (không có trên DNIS)</h3>
           <ol className="steps">
             <li>
-              Bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái. Nhập tên việc, hạn xử lý; việc có trong <Link to="/danh-muc">Danh mục</Link> thì chọn từ danh mục để
-              có sẵn nhóm, điểm.
+              Lãnh đạo giao miệng, giao riêng mà chưa nhập vào phần mềm: bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái. Nhập tên việc, hạn xử lý; ở phần nội dung ghi
+              rõ lãnh đạo nào giao, giao ngày nào. Việc có trong <Link to="/danh-muc">Danh mục</Link> thì chọn từ danh mục để có sẵn nhóm, điểm. Bấm <B primary>Gửi đề nghị</B>.
+            </li>
+            <li>
+              Đề nghị nằm ở mục <strong>Chờ duyệt</strong> tới khi lãnh đạo duyệt. Được duyệt thì việc vào <strong>Đang thực hiện</strong>; không được duyệt thì có thông báo
+              kèm lý do.
             </li>
             <li>
               Làm xong: mở việc, ở mục <strong>Báo cáo kết quả thực hiện</strong> nhập tóm tắt, đính kèm văn bản, bấm <B primary>Gửi báo cáo kết quả</B>. Lãnh đạo phê
@@ -313,7 +327,7 @@ export default function Guide() {
 
           <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; cần hỏi thêm thì bấm <B>Xin ý kiến</B>. Làm xong thì báo cáo kết
+            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận, kể cả việc từ DNIS). Làm xong thì báo cáo kết
             quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
 
@@ -449,7 +463,7 @@ export default function Guide() {
               bản liên quan khi soạn.
             </dd>
             <dt>Tôi lỡ bấm Tiếp nhận nhưng việc không phải của tôi?</dt>
-            <dd>Bấm Xin ý kiến hoặc ghi ở mục Ý kiến trao đổi; lãnh đạo chuyển giao hoặc huỷ.</dd>
+            <dd>Bấm Gửi ý kiến hoặc ghi ở mục Ý kiến trao đổi; lãnh đạo chuyển giao hoặc huỷ.</dd>
             <dt>Vì sao tôi không thấy công việc của người khác?</dt>
             <dd>Chuyên viên chỉ thấy việc được giao cho mình. Lãnh đạo thấy toàn bộ công việc của phòng.</dd>
           </dl>

@@ -20,11 +20,11 @@ export const PERMISSIONS = [
   { key: 'giao_viec', label: 'Giao việc cho người khác', defaults: { lanh_dao: true, chuyen_vien: false } },
   {
     key: 'tu_ghi_nhan',
-    label: 'Tự ghi nhận việc của mình (khi được chuyển văn bản qua phần mềm khác); lãnh đạo phê duyệt kết quả mới tính KPI',
+    label: 'Đề nghị ghi nhận việc của mình (việc lãnh đạo giao riêng, giao trực tiếp, không có trên DNIS); lãnh đạo duyệt mới lưu, phê duyệt kết quả mới tính KPI',
     defaults: { lanh_dao: false, chuyen_vien: true },
   },
   { key: 'nhap_van_ban', label: 'Nhập văn bản đến và giao việc', defaults: { lanh_dao: true, chuyen_vien: false } },
-  { key: 'phe_duyet', label: 'Phê duyệt kết quả, cho ý kiến gia hạn, sửa/giao lại/huỷ việc', defaults: { lanh_dao: true, chuyen_vien: false } },
+  { key: 'phe_duyet', label: 'Phê duyệt kết quả, duyệt đề nghị ghi nhận việc, sửa/giao lại/huỷ việc', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_toan_phong', label: 'Xem công việc của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_kpi_phong', label: 'Xem KPI của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
   { key: 'xem_thong_ke', label: 'Xem thống kê, biểu đồ của cả phòng', defaults: { lanh_dao: true, chuyen_vien: false } },
@@ -76,8 +76,10 @@ export const TASK_ROLES = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 
 // Vòng đời: Tạo → Giao → Nhận → Đang làm → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).
 // Không có từ chối tiếp nhận, không có gia hạn (bỏ 12/2026): việc đã giao là phải làm, hạn giao đủ dài.
+// Chuyên viên tự đề nghị ghi nhận việc (lãnh đạo giao trực tiếp, không có trên DNIS): Chờ duyệt đề nghị → (Duyệt → Đang làm) hoặc (Không duyệt → Huỷ).
 export const STATUS = Object.freeze({
   TAO: 'tao',
+  DE_NGHI: 'de_nghi',
   GIAO: 'giao',
   NHAN: 'nhan',
   DANG_LAM: 'dang_lam',
@@ -89,6 +91,7 @@ export const STATUS = Object.freeze({
 export const STATUS_VALUES = Object.values(STATUS);
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
+  de_nghi: 'Chờ duyệt đề nghị',
   giao: 'Chờ tiếp nhận',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',
@@ -103,11 +106,12 @@ export const ACTIVE_STATUSES = [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATU
 export const TERMINAL_STATUSES = [STATUS.HOAN_THANH, STATUS.HUY];
 // Lãnh đạo còn được sửa hạn, đổi người nhận trực tiếp ở các trạng thái này (chưa ai nhận việc).
 export const UNASSIGNED_STATUSES = [STATUS.TAO, STATUS.GIAO];
-// Không tính vào KPI: chưa giao, đã huỷ.
-export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.HUY];
+// Không tính vào KPI: chưa giao, đề nghị chưa được duyệt, đã huỷ.
+export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.DE_NGHI, STATUS.HUY];
 
 export const TRANSITIONS = {
   tao: ['giao', 'huy'],
+  de_nghi: ['dang_lam', 'huy'],
   giao: ['nhan', 'huy'],
   nhan: ['dang_lam', 'huy'],
   dang_lam: ['nop', 'huy'],

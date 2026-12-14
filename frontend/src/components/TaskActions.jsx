@@ -4,9 +4,10 @@ import { ErrorBox, Field, Modal, useAction } from './ui.jsx';
 import { IconAccept, IconMessage } from './icons.jsx';
 
 // Đã bỏ "Từ chối tiếp nhận" và "Đề nghị gia hạn" (12/2026): việc đã giao là phải làm, hạn giao đủ dài.
-// Bỏ cả chức năng ở máy chủ; việc mới chỉ còn Tiếp nhận và Xin ý kiến (việc từ DNIS vào thẳng Đang thực hiện, không cần Tiếp nhận).
+// Bỏ cả chức năng ở máy chủ; việc mới chỉ còn Tiếp nhận và Gửi ý kiến (việc từ DNIS vào thẳng Đang thực hiện, không cần Tiếp nhận).
+// Gửi ý kiến được cả sau khi đã nhận: thấy việc chưa hợp lý thì báo để lãnh đạo sửa (hạn, nội dung, người làm).
 
-/** Hộp thoại "Xin ý kiến" tới người giao việc: ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo). */
+/** Hộp thoại "Gửi ý kiến" tới người giao việc: ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo). */
 export function RequestModal({ task, onClose, onDone }) {
   const [content, setContent] = useState('');
   const { busy, error, run } = useAction();
@@ -21,19 +22,19 @@ export function RequestModal({ task, onClose, onDone }) {
   };
 
   return (
-    <Modal title="Xin ý kiến người giao việc" onClose={onClose}>
+    <Modal title="Gửi ý kiến cho người giao việc" onClose={onClose}>
       <form onSubmit={submit}>
         <p>
           <strong>{task.title}</strong>
           <span className="muted small"> · người giao việc: {task.createdBy?.name ?? '—'}</span>
         </p>
         <ErrorBox error={error} />
-        <Field label="Nội dung xin ý kiến *">
+        <Field label="Nội dung ý kiến *" hint="Thấy việc chưa hợp lý (hạn xử lý, nội dung, người làm, thiếu tài liệu) thì ghi rõ để lãnh đạo điều chỉnh.">
           <textarea
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Ví dụ: Anh/chị cho em xin mẫu báo cáo năm trước…"
+            placeholder="Ví dụ: Cần số liệu của các thôn, đề nghị lùi hạn đến 20/12…"
             required
             autoFocus
           />
@@ -51,7 +52,7 @@ export function RequestModal({ task, onClose, onDone }) {
   );
 }
 
-/** Nút phản hồi việc vừa được giao: Tiếp nhận / Xin ý kiến. */
+/** Nút phản hồi việc vừa được giao: Tiếp nhận / Gửi ý kiến. */
 export function RespondButtons({ task, onChanged, compact = false }) {
   const [modal, setModal] = useState(null);
   const [sent, setSent] = useState(false);
@@ -72,7 +73,7 @@ export function RespondButtons({ task, onChanged, compact = false }) {
         </button>
         <button className={`btn ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('request')}>
           <IconMessage size={16} />
-          Xin ý kiến
+          Gửi ý kiến
         </button>
       </div>
       {modal === 'request' && (

@@ -6,6 +6,7 @@ export const ROLE_LABELS = {
 
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
+  de_nghi: 'Chờ duyệt đề nghị',
   giao: 'Chờ tiếp nhận',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',

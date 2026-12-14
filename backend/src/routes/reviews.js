@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { REVIEW_RESULT, STATUS } from '../constants.js';
 import { Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
+import { completeCoordinators } from '../services/coordination.js';
 import { notify } from '../services/notify.js';
 import { canManageTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
@@ -77,6 +78,7 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     if (data.majorError) task.majorReturns = (task.majorReturns ?? 0) + 1;
   }
   await task.save();
+  if (data.result === REVIEW_RESULT.DAT) await completeCoordinators(task, req.user, now);
 
   await notify({
     users: [task.assignee],

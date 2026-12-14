@@ -16,6 +16,7 @@ import { DnisDraft, Document, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { dnisKey, parseLog } from './dnisLog.js';
+import { completeCoordinators, reopenCoordinators } from './coordination.js';
 import { notify } from './notify.js';
 import { unitFilter } from './units.js';
 import { formatDateVN, sameId } from '../utils.js';
@@ -259,6 +260,7 @@ async function onReturn(task, s, by, actor, label, now, stale, map) {
     return 0;
   }
   const note = `${SOURCE_LABELS[source]} trên DNIS (${label}). Chưa phân loại mức độ.`;
+  const wasDone = !stale && task.status === STATUS.HOAN_THANH;
   task.dnisReturns.push({ at: s.at, source, note, major: false, auto: true, actId: s.actId, recordedAt: now });
   task.returnCount += 1;
   if (stale) {
@@ -272,6 +274,7 @@ async function onReturn(task, s, by, actor, label, now, stale, map) {
     for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
   }
   await task.save();
+  if (wasDone) await reopenCoordinators(task, actor, s.at);
   await notify({ users: [task.assignee], actor: actor._id, type: 'tra_lai', task, message: `Công việc "${task.title}": ${SOURCE_LABELS[source].toLowerCase()} trên DNIS lúc ${formatDateVN(s.at)}. Đồng chí chỉnh sửa rồi trình lại.` });
   return 1;
 }
@@ -287,6 +290,7 @@ async function onApprove(task, s, by, actor, now) {
   task.approvedAt = s.at;
   task.approvedBy = actor._id;
   await task.save();
+  await completeCoordinators(task, actor, s.at);
   await notify({ users: [task.assignee], actor: actor._id, type: 'duyet_dat', task, message: `Kết quả công việc "${task.title}" đã được lãnh đạo duyệt (chuyển văn thư trên DNIS).` });
   return 1;
 }

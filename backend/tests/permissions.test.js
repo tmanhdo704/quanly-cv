@@ -92,17 +92,47 @@ describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trư�
 describe('Chuyên viên tự ghi nhận việc', () => {
   let taskId;
 
-  it('tạo việc cho chính mình: vào thẳng "Đang thực hiện", lãnh đạo được báo', async () => {
-    const res = await an.post('/api/tasks').send({ title: 'Trả lời công văn 52 (chuyển từ phần mềm tỉnh)', assignee: u.an.id, deadline: inDays(5), level: 'N3' });
+  it('gửi đề nghị ghi nhận việc của mình: "Chờ duyệt đề nghị", lãnh đạo được báo, chưa làm, chưa báo cáo được', async () => {
+    const res = await an.post('/api/tasks').send({ title: 'Trả lời công văn 52 (lãnh đạo giao trực tiếp)', assignee: u.an.id, deadline: inDays(5), level: 'N3' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     taskId = res.body.task.id;
-    assert.equal(res.body.task.status, 'dang_lam');
+    assert.equal(res.body.task.status, 'de_nghi');
     assert.equal(res.body.task.selfReported, true);
     assert.equal(res.body.task.level, 'N3');
     const notes = await ld.get('/api/notifications');
     assert.ok(notes.body.items.some((n) => n.type === 'tu_ghi_nhan'));
     // Không giao được cho người khác khi không có quyền giao việc.
     assert.equal((await an.post('/api/tasks').send({ title: 'X', assignee: u.binh.id, deadline: inDays(5) })).status, 403);
+    // Chưa duyệt: không báo cáo kết quả được, người đề nghị không tự duyệt được.
+    assert.equal((await an.post(`/api/tasks/${taskId}/submissions`).field('content', 'Xong')).status, 409);
+    assert.equal((await an.post(`/api/tasks/${taskId}/request/approve`)).status, 403);
+    // Lãnh đạo thấy nút Duyệt; chuyên viên thấy ở mục Chờ duyệt của mình.
+    const detail = await ld.get(`/api/tasks/${taskId}`);
+    assert.equal(detail.body.permissions.canDecideRequest, true);
+    assert.equal(detail.body.permissions.canCancel, false);
+    const dash = await ld.get('/api/dashboard');
+    assert.ok(dash.body.leader.toReview.some((t) => t.id === taskId));
+    assert.ok((await an.get('/api/dashboard')).body.mine.waitingReview.some((t) => t.id === taskId));
+  });
+
+  it('lãnh đạo duyệt đề nghị → "Đang thực hiện", người đề nghị được báo; duyệt lần nữa thì báo đã xử lý', async () => {
+    const ok = await ld.post(`/api/tasks/${taskId}/request/approve`);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.task.status, 'dang_lam');
+    assert.ok((await an.get('/api/notifications')).body.items.some((n) => n.type === 'duyet_de_nghi'));
+    assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`)).status, 409);
+  });
+
+  it('lãnh đạo không duyệt (phải ghi lý do) → huỷ, không tính KPI, người đề nghị nhận lý do', async () => {
+    const res = await an.post('/api/tasks').send({ title: 'Việc đã giao người khác', assignee: u.an.id, deadline: inDays(4) });
+    const id = res.body.task.id;
+    assert.equal((await ld.post(`/api/tasks/${id}/request/reject`).send({ reason: '' })).status, 400);
+    const no = await ld.post(`/api/tasks/${id}/request/reject`).send({ reason: 'Việc này đã giao cho đồng chí Bình' });
+    assert.equal(no.status, 200, JSON.stringify(no.body));
+    assert.equal(no.body.task.status, 'huy');
+    assert.equal(no.body.task.cancelReason, 'Việc này đã giao cho đồng chí Bình');
+    const note = (await an.get('/api/notifications')).body.items.find((n) => n.type === 'khong_duyet_de_nghi');
+    assert.match(note.message, /đã giao cho đồng chí Bình/);
   });
 
   it('lãnh đạo chỉnh được hạn, mức độ; người làm không tự phê duyệt', async () => {

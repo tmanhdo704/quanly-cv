@@ -75,7 +75,7 @@ export default function TaskDetail() {
         )}
         <dl className="meta">
           <div>
-            <dt>Người giao việc</dt>
+            <dt>{task.selfReported ? 'Người đề nghị' : 'Người giao việc'}</dt>
             <dd>{task.createdBy?.name}</dd>
           </div>
           <div>
@@ -96,7 +96,7 @@ export default function TaskDetail() {
             <dt>Ưu tiên · Nhóm</dt>
             <dd>
               {PRIORITY_LABELS[task.priority]} · Nhóm {levelOf(task)}
-              {task.selfReported && <div className="muted small">Việc tự ghi nhận</div>}
+              {task.selfReported && <div className="muted small">{selfReportNote(task)}</div>}
             </dd>
           </div>
           <div>
@@ -114,7 +114,7 @@ export default function TaskDetail() {
           )}
           {task.status === 'huy' && (
             <div>
-              <dt>Lý do huỷ</dt>
+              <dt>{requestRejected(task) ? 'Lý do không duyệt' : 'Lý do huỷ'}</dt>
               <dd>{task.cancelReason}</dd>
             </div>
           )}
@@ -216,11 +216,28 @@ function NextStep({ task, p, viaDnis, dnis }) {
 
   let title;
   let body;
-  if (p.canAccept) {
+  if (p.canDecideRequest) {
+    title = `${assignee} đề nghị ghi nhận việc này`;
+    body = (
+      <>
+        Việc lãnh đạo giao trực tiếp, không có trên DNIS. Xem nội dung, hạn xử lý, nhóm; cần chỉnh thì bấm <B>Sửa thông tin</B> trước. Rồi bấm <B>Duyệt</B> (việc được lưu,
+        vào Đang thực hiện) hoặc <B>Không duyệt</B> (ghi lý do).
+      </>
+    );
+  } else if (isAssignee && task.status === 'de_nghi') {
+    title = 'Đã gửi đề nghị';
+    body = <>Đang chờ lãnh đạo duyệt. Đồng chí sẽ nhận được thông báo; được duyệt thì việc vào Đang thực hiện, làm xong thì báo cáo kết quả.</>;
+  } else if (task.status === 'de_nghi') {
+    title = 'Chờ lãnh đạo duyệt đề nghị';
+    body = <>{assignee} đề nghị ghi nhận việc này, đang chờ lãnh đạo duyệt.</>;
+  } else if (requestRejected(task)) {
+    title = 'Lãnh đạo không duyệt đề nghị';
+    body = <>Việc không được lưu, không tính vào đánh giá. Lý do: {task.cancelReason}</>;
+  } else if (p.canAccept) {
     title = 'Đồng chí được giao công việc này';
     body = (
       <>
-        Bấm <B>Tiếp nhận</B> để nhận việc. Cần hỏi thêm thì bấm <B>Xin ý kiến</B>.
+        Bấm <B>Tiếp nhận</B> để nhận việc. Thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận).
       </>
     );
   } else if (p.canStart) {
@@ -228,6 +245,14 @@ function NextStep({ task, p, viaDnis, dnis }) {
     body = (
       <>
         Khi bắt đầu xử lý, bấm <B>Bắt đầu thực hiện</B>.
+      </>
+    );
+  } else if (isAssignee && task.role === 'phoi_hop' && task.coordinationOf && ['dang_lam', 'tra_lai', 'nop'].includes(task.status)) {
+    title = 'Đồng chí phối hợp việc này';
+    body = (
+      <>
+        Làm phần được giao và gửi cho người chủ trì. Đồng chí không phải báo cáo: việc tự hoàn thành khi việc chủ trì được lãnh đạo duyệt. Người chủ trì chịu trách nhiệm về kết
+        quả.
       </>
     );
   } else if (p.canSubmit && task.status === 'tra_lai' && viaDnis) {
@@ -373,12 +398,23 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify || p.canTransfer;
+  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify || p.canTransfer;
   if (!any) return null;
   return (
     <div className="subsection">
       <ErrorBox error={error} />
       <div className="row">
+        {p.canDecideRequest && (
+          <>
+            <button className="btn btn-primary" disabled={busy} onClick={() => act('request/approve')}>
+              <IconCheck size={16} />
+              Duyệt
+            </button>
+            <button className="btn btn-danger-outline" disabled={busy} onClick={() => setModal('reject')}>
+              Không duyệt
+            </button>
+          </>
+        )}
         {p.canAccept && (
           <button className="btn btn-primary" disabled={busy} onClick={() => act('accept')}>
             <IconAccept size={16} />
@@ -387,7 +423,7 @@ function Actions({ task, p, onChange }) {
         )}
         {p.canAsk && (
           <button className="btn" disabled={busy} onClick={() => setModal('request')}>
-            Xin ý kiến
+            Gửi ý kiến
           </button>
         )}
         {p.canStart && (
@@ -426,6 +462,7 @@ function Actions({ task, p, onChange }) {
       {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'transfer' && <TransferModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
+      {modal === 'reject' && <RejectRequestModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'request' && <RequestModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
     </div>
   );
@@ -510,6 +547,7 @@ function EditModal({ task, onClose, onSaved }) {
           <textarea rows={4} value={form.description} onChange={set('description')} />
         </Field>
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
+        <QuantityField value={form.quantity} output={task.catalog?.output} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
         <UnplannedField checked={form.unplanned} onChange={(v) => setForm({ ...form, unplanned: v })} />
         <ContinuousField checked={form.continuous} onChange={(v) => setForm({ ...form, continuous: v })} />
         <div className="grid-2">
@@ -521,9 +559,6 @@ function EditModal({ task, onClose, onSaved }) {
                 </option>
               ))}
             </select>
-          </Field>
-          <Field label="Số lượng giao" hint="Số hồ sơ, văn bản, sản phẩm.">
-            <input type="number" min="0.1" max="1000" step="0.1" value={form.quantity} onChange={set('quantity')} required />
           </Field>
           <Field label="Tỷ lệ tham gia (%)" hint={task.coordinationOf || task.role === 'chu_tri' ? 'Chủ trì và người phối hợp cộng lại không quá 100%.' : undefined}>
             <input type="number" min="1" max="100" value={form.share} onChange={set('share')} required />
@@ -544,15 +579,19 @@ function EditModal({ task, onClose, onSaved }) {
                 </select>
               </Field>
             </>
-          ) : task.selfReported || task.deadlineTentative ? (
+          ) : (
             <Field
               label="Hạn xử lý"
-              hint={task.deadlineTentative ? 'Hạn tạm do phần mềm đặt: lãnh đạo được đặt lại (có lưu lịch sử).' : 'Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).'}
+              hint={
+                task.deadlineTentative
+                  ? 'Hạn tạm do phần mềm đặt: lãnh đạo được đặt lại (có lưu lịch sử).'
+                  : task.selfReported
+                    ? 'Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).'
+                    : 'Người thực hiện đã nhận: đổi hạn được lưu lịch sử và báo cho người thực hiện. Đổi người làm thì dùng Chuyển giao.'
+              }
             >
               <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
             </Field>
-          ) : (
-            <p className="muted small span-2">Người thực hiện đã tiếp nhận: không đổi hạn xử lý, người thực hiện được nữa.</p>
           )}
         </div>
         <div className="row">
@@ -645,7 +684,7 @@ function ClassifyModal({ task, onClose, onSaved }) {
       share: Number(form.share),
       unplanned: form.unplanned,
       continuous: form.continuous,
-      ...(done ? { quantityDone: Number(form.quantityDone) } : {}),
+      ...(done ? { quantityDone: Number(form.quantity) === 1 ? 1 : Number(form.quantityDone) } : {}),
     };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
     if (late && (form.objective !== Boolean(task.objectiveDelay) || (form.objective && form.objectiveNote !== (task.objectiveDelay?.note ?? '')))) {
@@ -663,12 +702,12 @@ function ClassifyModal({ task, onClose, onSaved }) {
         <ErrorBox error={error} />
         <p className="muted small">Kỳ đánh giá chứa hạn của việc này đã chốt thì không sửa được nữa.</p>
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
-        <QuantityField value={form.quantity} onChange={(v) => setValue('quantity', v)} />
+        <QuantityField value={form.quantity} output={task.catalog?.output} onChange={(v) => setValue('quantity', v)} />
         <div className="grid-2">
           <Field label="Tỷ lệ tham gia (%)" hint="Chủ trì 100%; người phối hợp theo phần được giao.">
             <input type="number" min="1" max="100" value={form.share} onChange={(e) => setValue('share', e.target.value)} />
           </Field>
-          {done && (
+          {done && Number(form.quantity) !== 1 && (
             <Field label="Số lượng hoàn thành">
               <input type="number" min="0" max={form.quantity} step="0.1" value={form.quantityDone} onChange={(e) => setValue('quantityDone', e.target.value)} />
             </Field>
@@ -755,6 +794,50 @@ function TransferModal({ task, onClose, onSaved }) {
         <div className="row">
           <button className="btn btn-primary" disabled={busy || !form.assignee}>
             Chuyển giao
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Việc do chuyên viên tự đề nghị: ghi người duyệt (việc cũ trước khi có bước duyệt chỉ ghi "tự ghi nhận"). */
+function selfReportNote(task) {
+  if (task.status === 'de_nghi') return 'Đề nghị ghi nhận việc, chờ lãnh đạo duyệt';
+  if (requestRejected(task)) return 'Đề nghị ghi nhận việc, không được duyệt';
+  const approved = task.statusHistory?.find((h) => h.from === 'de_nghi' && h.to === 'dang_lam');
+  if (approved) return `Việc tự đề nghị, ${approved.by?.name ?? 'lãnh đạo'} đã duyệt ngày ${formatDate(approved.at)}`;
+  return 'Việc tự ghi nhận';
+}
+
+const requestRejected = (task) => task.status === 'huy' && task.statusHistory?.at(-1)?.from === 'de_nghi';
+
+function RejectRequestModal({ task, onClose, onSaved }) {
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  return (
+    <Modal title="Không duyệt đề nghị" onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            await api.post(`/tasks/${task.id}/request/reject`, { reason });
+            onSaved();
+            onClose();
+          });
+        }}
+      >
+        <p className="muted">Việc không được lưu, không tính vào đánh giá. {task.assignee?.name ?? 'Người đề nghị'} nhận được thông báo kèm lý do.</p>
+        <ErrorBox error={error} />
+        <Field label="Lý do *">
+          <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: Việc này đã giao cho đồng chí Bình…" required autoFocus />
+        </Field>
+        <div className="row">
+          <button className="btn btn-danger" disabled={busy || !reason.trim()}>
+            Không duyệt
           </button>
           <button type="button" className="btn" onClick={onClose}>
             Đóng
@@ -1112,9 +1195,11 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
           <fieldset className="fieldset">
             <legend>Khi phê duyệt</legend>
             <div className="score-grid">
-              <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}. Chỉ tính sản phẩm đạt yêu cầu.`}>
-                <input type="number" min="0" max={qty} step="0.1" value={quantityDone} onChange={(e) => setQuantityDone(e.target.value)} />
-              </Field>
+              {qty !== 1 && (
+                <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}. Chỉ tính sản phẩm đạt yêu cầu.`}>
+                  <input type="number" min="0" max={qty} step="0.1" value={quantityDone} onChange={(e) => setQuantityDone(e.target.value)} />
+                </Field>
+              )}
               <div className="field">
                 <span className="field-label">Tự tính</span>
                 <span>
@@ -1230,7 +1315,9 @@ function History({ task }) {
           ? h.note
           : h.from
             ? `${STATUS_LABELS[h.from]} → ${STATUS_LABELS[h.to]}`
-            : `Tạo công việc (dự thảo)`,
+            : h.to === 'de_nghi'
+              ? 'Gửi đề nghị ghi nhận việc'
+              : `Tạo công việc (dự thảo)`,
       note: h.from === h.to ? null : h.note,
       by: h.byName ? `${h.byName} (trên DNIS)` : h.by?.name,
     })),

@@ -58,7 +58,7 @@ export default function TaskNew() {
   const { user, can } = useAuth();
   const assignable = useAssignableUsers();
   const [params, setParams] = useSearchParams();
-  // Chế độ tự ghi nhận: khi chỉ có quyền tự ghi nhận, hoặc mở từ nút "Ghi nhận việc".
+  // Chế độ đề nghị ghi nhận việc của mình: khi chỉ có quyền này, hoặc mở từ nút "Ghi nhận việc". Lãnh đạo duyệt mới lưu.
   const canAssign = can('giao_viec');
   const canSelf = can('tu_ghi_nhan');
   const [selfMode, setSelfMode] = useState(canSelf && (!canAssign || params.get('self') === '1'));
@@ -143,7 +143,7 @@ export default function TaskNew() {
 
   return (
     <form className="card narrow" onSubmit={submit}>
-      <h1>{selfMode ? 'Ghi nhận việc của tôi' : 'Giao nhiệm vụ'}</h1>
+      <h1>{selfMode ? 'Đề nghị ghi nhận việc' : 'Giao nhiệm vụ'}</h1>
       {!selfMode && (
         <p className="muted">
           Giao việc không có văn bản trên DNIS (chỉ đạo trực tiếp, việc thường xuyên…). Việc có văn bản đến thì chuyển xử lý trên DNIS, phần mềm tự giao. Chọn từ danh mục để việc
@@ -156,14 +156,14 @@ export default function TaskNew() {
             <input type="radio" checked={!selfMode} onChange={() => setSelfMode(false)} /> Giao cho người khác
           </label>
           <label className={selfMode ? 'active' : ''}>
-            <input type="radio" checked={selfMode} onChange={() => setSelfMode(true)} /> Tự ghi nhận việc của tôi
+            <input type="radio" checked={selfMode} onChange={() => setSelfMode(true)} /> Đề nghị ghi nhận việc của tôi
           </label>
         </div>
       )}
       {selfMode && (
         <p className="muted">
-          Dùng khi đồng chí được chuyển văn bản, giao việc qua phần mềm khác (ví dụ phần mềm văn bản của tỉnh). Việc được ghi vào hồ sơ của đồng chí; khi xong,
-          báo cáo kết quả để lãnh đạo phê duyệt thì mới tính KPI.
+          Dùng khi lãnh đạo giao việc trực tiếp, giao riêng (không có trên DNIS). Đề nghị được gửi tới lãnh đạo; <strong>lãnh đạo duyệt</strong> thì việc mới được lưu vào hồ
+          sơ của đồng chí. Làm xong, báo cáo kết quả để lãnh đạo phê duyệt thì mới tính KPI.
         </p>
       )}
       <ErrorBox error={error || assignable.error || catalog.error} />
@@ -177,7 +177,7 @@ export default function TaskNew() {
       <Field label="Tên công việc *">
         <input value={form.title} onChange={set('title')} maxLength={300} required autoFocus />
       </Field>
-      <Field label="Nội dung, yêu cầu cụ thể">
+      <Field label="Nội dung, yêu cầu cụ thể" hint={selfMode ? 'Ghi rõ lãnh đạo nào giao, giao ngày nào, yêu cầu gì để lãnh đạo dễ nhớ lại.' : undefined}>
         <textarea rows={5} value={form.description} onChange={set('description')} maxLength={20000} />
       </Field>
       <div className="grid-2">
@@ -218,7 +218,7 @@ export default function TaskNew() {
           setScore(v);
         }}
       />
-      <QuantityField value={form.quantity} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
+      <QuantityField value={form.quantity} output={item?.output} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
       <UnplannedField checked={form.unplanned} onChange={(v) => setForm((f) => ({ ...f, unplanned: v }))} />
       <ContinuousField checked={form.continuous} onChange={(v) => setForm((f) => ({ ...f, continuous: v }))} />
       {!selfMode && form.assignee && (
@@ -277,7 +277,7 @@ export default function TaskNew() {
       )}
       <div className="row">
         <button className="btn btn-primary" disabled={busy || mainShare < 1}>
-          {busy ? 'Đang lưu…' : selfMode ? 'Ghi nhận việc' : form.assignNow ? 'Giao việc' : 'Lưu dự thảo'}
+          {busy ? 'Đang lưu…' : selfMode ? 'Gửi đề nghị' : form.assignNow ? 'Giao việc' : 'Lưu dự thảo'}
         </button>
         <button type="button" className="btn" onClick={() => navigate(-1)}>
           Huỷ

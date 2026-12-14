@@ -3,9 +3,6 @@ import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
 import { sendZalo, taskLink } from './zalo.js';
 
-/** Loại thông báo được gửi thêm qua Zalo (người dùng đã kết nối ở trang Cá nhân). */
-export const ZALO_TYPES = new Set(['giao_viec', 'nhac_han']);
-
 /**
  * Tạo thông báo trong ứng dụng.
  * - Bỏ qua người thực hiện thao tác (không tự báo cho mình).
@@ -43,13 +40,13 @@ export async function notify({ users, type, task, message, actor, dedupeKey }) {
     fresh = docs.filter((d) => keys.has(d.dedupeKey));
   }
 
-  await deliverExternal(type, fresh);
+  await deliverExternal(fresh);
   return created;
 }
 
-/** Gửi thêm qua Zalo cho người đã kết nối. Lỗi gửi không ảnh hưởng thao tác chính. */
-async function deliverExternal(type, docs) {
-  if (!ZALO_TYPES.has(type) || !docs.length) return;
+/** Mọi thông báo đều gửi thêm qua Zalo cho người đã kết nối. Lỗi gửi không ảnh hưởng thao tác chính. */
+async function deliverExternal(docs) {
+  if (!docs.length) return;
   const users = await User.find({ _id: { $in: docs.map((d) => d.user) }, active: true, 'zalo.chatId': { $type: 'string' } }).select('+zalo');
   if (!users.length) return;
   const byId = new Map(docs.map((d) => [d.user, d]));

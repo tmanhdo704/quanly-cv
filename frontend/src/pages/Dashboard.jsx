@@ -55,7 +55,7 @@ function TaskLine({ t, who = 'assignee', extra }) {
       <span className="task-main">
         <span className="task-name">{t.title}</span>
         <span className="task-meta">
-          <span>{who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : `Người giao: ${t.createdBy?.name ?? '—'}`}</span>
+          <span>{who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : t.selfReported ? 'Tự đề nghị' : `Người giao: ${t.createdBy?.name ?? '—'}`}</span>
           <DueText task={t} />
           {doc && <span>{doc}</span>}
           {/* Khung trang chủ hẹp: trạng thái ghi bằng chữ trong dòng phụ thay cho nhãn bên phải. */}
@@ -90,7 +90,7 @@ function NewTaskCard({ t, onChanged }) {
   );
 }
 
-/** Ý kiến của người thực hiện gửi lãnh đạo (Xin ý kiến). Không còn từ chối tiếp nhận, đề nghị gia hạn (bỏ 12/2026). */
+/** Ý kiến của người thực hiện gửi lãnh đạo (Gửi ý kiến). Không còn từ chối tiếp nhận, đề nghị gia hạn (bỏ 12/2026). */
 function Requests({ leader }) {
   if (!leader.messages.length) return <Empty>Không có ý kiến nào.</Empty>;
   return (
@@ -99,7 +99,7 @@ function Requests({ leader }) {
         <div key={m.id} className="request-item">
           <div className="row-between">
             <span>
-              <span className="badge status-giao">Xin ý kiến</span> {m.message}
+              <span className="badge status-giao">Ý kiến</span> {m.message}
             </span>
             {m.task && (
               <Link to={`/viec/${m.task.id}`} className="btn btn-small">
@@ -183,7 +183,7 @@ function Summary({ leader, mine, kpi, onTab }) {
     title = pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
     parts = [
       { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
-      { n: requests, text: 'xin ý kiến', tab: 'de-nghi' },
+      { n: requests, text: 'ý kiến', tab: 'de-nghi' },
       { n: working, text: 'đang thực hiện', tab: 'theo-nguoi', always: true },
     ];
   } else {
@@ -332,11 +332,23 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
         count: leader.toReview.length,
         content: list(
           leader.toReview,
-          (t) => <TaskLine key={t.id} t={t} extra={<span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>} />,
-          'Không có kết quả nào chờ phê duyệt.',
+          (t) => (
+            <TaskLine
+              key={t.id}
+              t={t}
+              extra={
+                t.status === 'de_nghi' ? (
+                  <span className="warn small">Đề nghị ghi nhận việc, gửi lúc {formatDateTime(t.lastChangeAt)} – mở để Duyệt hoặc Không duyệt</span>
+                ) : (
+                  <span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>
+                )
+              }
+            />
+          ),
+          'Không có việc nào chờ duyệt.',
         ),
       },
-      { key: 'de-nghi', label: 'Xin ý kiến', count: leader.messages.length, content: <Requests leader={leader} /> },
+      { key: 'de-nghi', label: 'Ý kiến', count: leader.messages.length, content: <Requests leader={leader} /> },
       ...(drafts.length ? [{ key: 'du-thao-dnis', label: 'Dự thảo chờ gắn', count: drafts.length, content: <DraftInbox items={drafts} reload={reload} /> }] : []),
       { key: 'theo-nguoi', label: 'Theo người', content: <Workload rows={leader.workload} /> },
       ...(leader.drafts.length ? [{ key: 'du-thao', label: 'Dự thảo', count: leader.drafts.length, content: leader.drafts.map((t) => <TaskLine key={t.id} t={t} />) }] : []),
@@ -367,7 +379,18 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
     },
     { key: 'chu-y', label: 'Sắp đến hạn', count: attention.length, content: list(attention, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc sắp đến hạn.') },
     { key: 'dang-lam', label: 'Đang làm', count: mine.inProgress.length, content: list(mine.inProgress, myLine, 'Không có việc đang thực hiện.') },
-    { key: 'cho-duyet', label: 'Chờ duyệt', count: mine.waitingReview.length, content: list(mine.waitingReview, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc chờ phê duyệt.') },
+    {
+      key: 'cho-duyet',
+      label: 'Chờ duyệt',
+      count: mine.waitingReview.length,
+      content: list(
+        mine.waitingReview,
+        (t) => (
+          <TaskLine key={t.id} t={t} who="creator" extra={t.status === 'de_nghi' ? <span className="muted small">Đề nghị ghi nhận việc, chờ lãnh đạo duyệt</span> : null} />
+        ),
+        'Không có việc chờ duyệt.',
+      ),
+    },
   ];
 }
 
@@ -448,7 +471,7 @@ export default function Dashboard() {
           {can('tu_ghi_nhan') && !hasSideAction(can) && (
             <Link to="/viec/moi?self=1" className="btn btn-small">
               <IconPlus size={16} />
-              Ghi nhận việc của tôi
+              Đề nghị ghi nhận việc
             </Link>
           )}
           {can('giao_viec') && (

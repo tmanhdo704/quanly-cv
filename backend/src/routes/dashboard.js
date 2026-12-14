@@ -31,7 +31,7 @@ async function mineSection(user, now, monthStart) {
   const tasks = await Task.find({
     assignee: user._id,
     $or: [
-      { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP] } },
+      { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP, STATUS.DE_NGHI] } },
       { status: STATUS.HOAN_THANH, approvedAt: { $gte: monthStart } },
     ],
   })
@@ -46,7 +46,8 @@ async function mineSection(user, now, monthStart) {
   return {
     newTasks: tasks.filter((t) => t.status === STATUS.GIAO).map((t) => brief(t, now)),
     inProgress: tasks.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status)).map((t) => brief(t, now)),
-    waitingReview: tasks.filter((t) => t.status === STATUS.NOP).map((t) => brief(t, now)),
+    // Chờ lãnh đạo: kết quả chờ phê duyệt và đề nghị ghi nhận việc chờ duyệt.
+    waitingReview: tasks.filter((t) => [STATUS.NOP, STATUS.DE_NGHI].includes(t.status)).map((t) => brief(t, now)),
     dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now)),
     completedThisMonth: tasks.filter((t) => t.status === STATUS.HOAN_THANH).length,
   };
@@ -63,7 +64,7 @@ async function leaderSection(user, now, monthStart) {
       .populate('document', 'number summary');
 
   const [toReview, drafts, messages, workloadTasks, doneThisMonth] = await Promise.all([
-    find({ status: STATUS.NOP }).sort({ updatedAt: 1 }),
+    find({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }).sort({ updatedAt: 1 }),
     find({ status: STATUS.TAO, createdBy: user._id }).sort({ createdAt: -1 }),
     Notification.find({ user: user._id, read: false, type: 'trao_doi' })
       .sort({ createdAt: -1 })

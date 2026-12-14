@@ -21,6 +21,7 @@ import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
 import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { notify } from '../services/notify.js';
+import { cancelCoordinators, followsMain, reopenCoordinators } from '../services/coordination.js';
 import {
   canAssignTo,
   canManageTask,
@@ -310,7 +311,10 @@ router.post('/', async (req, res) => {
   res.status(201).json({ task: serializeTask(task, now), coordinationTasks: coordTasks.map((t) => serializeTask(t, now)) });
 });
 
-/** Việc tự ghi nhận: vào thẳng "Đang thực hiện"; báo lãnh đạo; tính KPI khi kết quả được phê duyệt. */
+/**
+ * Đề nghị ghi nhận việc của mình (lãnh đạo giao trực tiếp, giao riêng, không có trên DNIS): việc ở "Chờ duyệt đề nghị",
+ * chưa tính KPI; lãnh đạo duyệt thì vào "Đang thực hiện", không duyệt thì huỷ kèm lý do.
+ */
 async function createSelfReported(user, data, now) {
   if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
   const task = await prepareTask(user, { ...data, assignee: null, assignNow: false }, { now });
@@ -318,18 +322,58 @@ async function createSelfReported(user, data, now) {
   task.selfReported = true;
   task.assignedAt = now;
   task.originalDeadline = task.deadline;
-  task.status = STATUS.DANG_LAM;
-  task.statusHistory.push({ from: STATUS.TAO, to: STATUS.DANG_LAM, by: user._id, at: now, note: 'Tự ghi nhận việc' });
+  task.status = STATUS.DE_NGHI;
+  task.statusHistory = [{ from: null, to: STATUS.DE_NGHI, by: user._id, at: now }];
   await task.save();
   await notify({
     users: await usersWithPerm('phe_duyet', task.unit),
     actor: user._id,
     type: 'tu_ghi_nhan',
     task,
-    message: `${user.name} tự ghi nhận công việc "${task.title}", hạn ${formatDateVN(task.deadline)}.`,
+    message: `${user.name} đề nghị ghi nhận công việc "${task.title}", hạn ${formatDateVN(task.deadline)}. Chờ đồng chí duyệt.`,
   });
   return task;
 }
+
+// ───────────────────────── Duyệt đề nghị ghi nhận việc ─────────────────────────
+
+async function loadRequest(req) {
+  const task = await findVisibleTask(req.params.id, req.user);
+  if (!canManageTask(req.user, task)) throw forbidden('Chỉ lãnh đạo duyệt được đề nghị ghi nhận việc.');
+  if (task.status !== STATUS.DE_NGHI) throw conflict('Đề nghị đã được xử lý, vui lòng tải lại trang.');
+  return task;
+}
+
+router.post('/:id/request/approve', async (req, res) => {
+  const task = await loadRequest(req);
+  const now = new Date();
+  transition(task, STATUS.DANG_LAM, req.user, 'Duyệt đề nghị ghi nhận việc', now);
+  await task.save();
+  await notify({
+    users: [task.assignee],
+    actor: req.user._id,
+    type: 'duyet_de_nghi',
+    task,
+    message: `${req.user.name} đã duyệt công việc "${task.title}" đồng chí đề nghị, hạn xử lý ${formatDateVN(task.deadline)}. Làm xong thì báo cáo kết quả.`,
+  });
+  res.json({ task: serializeTask(task, now) });
+});
+
+router.post('/:id/request/reject', async (req, res) => {
+  const task = await loadRequest(req);
+  const { reason } = parse(z.object({ reason: z.string().trim().min(1, 'Nhập lý do không duyệt').max(2000) }), req.body ?? {});
+  transition(task, STATUS.HUY, req.user, `Không duyệt đề nghị: ${reason}`);
+  task.cancelReason = reason;
+  await task.save();
+  await notify({
+    users: [task.assignee],
+    actor: req.user._id,
+    type: 'khong_duyet_de_nghi',
+    task,
+    message: `${req.user.name} không duyệt công việc "${task.title}" đồng chí đề nghị: ${reason}`,
+  });
+  res.json({ task: serializeTask(task) });
+});
 
 // ───────────────────────── Chi tiết ─────────────────────────
 
@@ -439,13 +483,15 @@ router.patch('/:id', async (req, res) => {
     if (data[k] !== undefined) task[k] = data[k];
   }
 
+  let deadlineChanged = false;
   if (data.deadline && data.deadline.getTime() !== task.deadline.getTime()) {
-    // Việc tự ghi nhận: lãnh đạo được chỉnh hạn do người làm tự đặt (có lưu lịch sử).
-    if (!earlyStage && !task.selfReported && !task.deadlineTentative) {
-      throw conflict('Người thực hiện đã tiếp nhận: muốn đổi hạn xử lý phải qua đề nghị gia hạn để lưu lý do.');
-    }
     if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
-    if (!earlyStage) {
+    deadlineChanged = true;
+    if (!earlyStage && !task.selfReported && !task.deadlineTentative) {
+      // Người thực hiện đã nhận: lãnh đạo điều chỉnh hạn (thường theo ý kiến của người thực hiện). Giữ hạn ban đầu để báo cáo thấy đã đổi hạn.
+      task.deadlineHistory.push({ from: task.deadline, to: data.deadline, by: req.user._id, at: now, reason: 'Lãnh đạo điều chỉnh hạn sau khi người thực hiện đã nhận' });
+      if (!task.originalDeadline) task.originalDeadline = task.deadline;
+    } else if (!earlyStage) {
       task.deadlineHistory.push({
         from: task.deadline,
         to: data.deadline,
@@ -488,6 +534,9 @@ router.patch('/:id', async (req, res) => {
   }
 
   await task.save();
+  if (deadlineChanged && !reassignedFrom && task.assignee && task.status !== STATUS.TAO) {
+    await notify({ users: [task.assignee], actor: req.user._id, type: 'doi_han', task, message: `Hạn xử lý công việc "${task.title}" đổi thành ${formatDateVN(task.deadline)}.` });
+  }
   if (task.status === STATUS.GIAO && reassignedFrom) {
     await notify({ users: [task.assignee], actor: req.user._id, type: 'giao_viec', task, message: `Đồng chí được giao công việc "${task.title}", hạn xử lý ${formatDateVN(task.deadline)}.` });
     await notify({ users: [reassignedFrom], actor: req.user._id, type: 'chuyen_viec', task, message: `Công việc "${task.title}" đã được chuyển cho người khác.` });
@@ -530,6 +579,7 @@ router.post('/:id/returns', async (req, res) => {
   task.returnCount += 1;
   if (major) task.majorReturns = (task.majorReturns ?? 0) + 1;
   const reopened = data.redo && [STATUS.NOP, STATUS.HOAN_THANH].includes(task.status);
+  const wasDone = task.status === STATUS.HOAN_THANH;
   if (reopened) {
     task.statusHistory.push({ from: task.status, to: STATUS.TRA_LAI, by: req.user._id, at: now, note: `Bị trả trên DNIS: ${data.note}`.slice(0, 2000) });
     task.status = STATUS.TRA_LAI;
@@ -537,6 +587,7 @@ router.post('/:id/returns', async (req, res) => {
     for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
   }
   await task.save();
+  if (reopened && wasDone) await reopenCoordinators(task, req.user, now);
   await notify({
     users: [task.assignee],
     actor: req.user._id,
@@ -637,6 +688,8 @@ router.post('/:id/transfer', async (req, res) => {
   task.transferredTo = copy._id;
   await assignTask(copy, req.user, now);
   await task.save();
+  // Người phối hợp đi theo người chủ trì mới.
+  await Task.updateMany({ coordinationOf: task._id }, { coordinationOf: copy._id });
   await notify({
     users: [task.assignee],
     actor: req.user._id,
@@ -654,6 +707,7 @@ router.post('/:id/cancel', async (req, res) => {
   transition(task, STATUS.HUY, req.user, reason);
   task.cancelReason = reason;
   await task.save();
+  if (task.role !== 'phoi_hop') await cancelCoordinators(task, req.user, reason);
   await notify({ users: [task.assignee], actor: req.user._id, type: 'huy_viec', task, message: `Công việc "${task.title}" đã bị huỷ: ${reason}` });
   res.json({ task: serializeTask(task) });
 });
@@ -690,6 +744,7 @@ router.delete('/:id/source-files/:fileId', loadTask(requireManageOpen), async (r
 
 const requireCanSubmit = (user, task) => {
   if (!sameId(task.assignee, user._id)) throw forbidden('Chỉ người được giao việc mới báo cáo kết quả được.');
+  if (followsMain(task)) throw conflict('Việc phối hợp không báo cáo riêng: tự hoàn thành khi việc chủ trì được duyệt.');
   if (![STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
     throw conflict('Chỉ báo cáo kết quả được khi công việc đang thực hiện hoặc bị trả lại để chỉnh sửa.');
   }

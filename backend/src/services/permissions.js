@@ -82,16 +82,21 @@ export function taskPermissions(user, task) {
   const manage = canManageTask(user, task);
   const isAssignee = sameId(task.assignee, user._id);
   const open = !TERMINAL_STATUSES.includes(task.status);
+  const request = task.status === 'de_nghi'; // chuyên viên đề nghị ghi nhận việc, chờ lãnh đạo duyệt
   return {
     canEdit: manage && open,
     canAssign: manage && can(user, 'giao_viec') && task.status === 'tao',
     canAccept: isAssignee && task.status === 'giao',
-    canAsk: isAssignee && task.status === 'giao', // Xin ý kiến người giao khi vừa nhận việc
+    // Gửi ý kiến cho người giao (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…), kể cả sau khi đã nhận; lãnh đạo sửa việc theo ý kiến.
+    canAsk: isAssignee && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status),
     canStart: isAssignee && task.status === 'nhan',
-    canSubmit: isAssignee && ['dang_lam', 'tra_lai'].includes(task.status),
+    // Việc phối hợp gắn với việc chủ trì không báo cáo riêng: tự hoàn thành khi chủ trì được duyệt.
+    canSubmit: isAssignee && ['dang_lam', 'tra_lai'].includes(task.status) && !(task.role === 'phoi_hop' && task.coordinationOf),
     canReview: manage && task.status === 'nop',
-    canReturn: manage && !['tao', 'huy'].includes(task.status), // ghi lần bị trả trên DNIS
-    canCancel: manage && open,
+    // Duyệt / Không duyệt đề nghị ghi nhận việc (Không duyệt thay cho Huỷ).
+    canDecideRequest: manage && request,
+    canReturn: manage && !['tao', 'de_nghi', 'huy'].includes(task.status), // ghi lần bị trả trên DNIS
+    canCancel: manage && open && !request,
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
     // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
     canClassify: manage && task.status !== 'huy',
