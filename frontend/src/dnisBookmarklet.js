@@ -262,7 +262,7 @@ function dnisSend(APP, PATH, M) {
 }
 /* eslint-enable no-var */
 
-/** Địa chỉ javascript: để kéo lên thanh dấu trang. appOrigin = địa chỉ phần mềm đang mở (vd https://quanly.xalocquang.site). */
+/** Địa chỉ javascript: để kéo lên thanh dấu trang. appOrigin = địa chỉ phần mềm đang mở (vd https://roviec.xalocquang.site). */
 export function bookmarkletHref(appOrigin) {
   const code = `(${dnisSend.toString()})(${JSON.stringify(appOrigin)},${JSON.stringify(IMPORT_PATH)},${JSON.stringify(MSG)});void 0`;
   return `javascript:${encodeURIComponent(code.replace(/\n\s*/g, '\n'))}`;

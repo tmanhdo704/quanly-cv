@@ -1,11 +1,14 @@
 // Phần nền: giữ kết nối của từng tài khoản DNIS { <tên đăng nhập DNIS>: { token, name, unit } } và gọi API /api/dnis-sync.
 // Tài khoản DNIS nào chưa kết nối thì không gửi gì. Máy chủ cũng từ chối nếu mã và tài khoản DNIS không khớp.
-const DEFAULT_APP = 'https://quanly.xalocquang.site';
+const DEFAULT_APP = 'https://roviec.xalocquang.site';
+// Địa chỉ cũ (trước 14/12/2026): máy đã lưu địa chỉ này thì tự dùng địa chỉ mới.
+const OLD_APPS = ['https://quanly.xalocquang.site'];
+const appOf = (u) => { const v = (u || '').trim().replace(/\/+$/, ''); return !v || OLD_APPS.includes(v) ? DEFAULT_APP : v; };
 
 const store = (keys) => chrome.storage.local.get(keys);
 async function base() {
-  const { appUrl = DEFAULT_APP } = await store(['appUrl']);
-  return `${appUrl.replace(/\/+$/, '')}/api/dnis-sync`;
+  const { appUrl } = await store(['appUrl']);
+  return `${appOf(appUrl)}/api/dnis-sync`;
 }
 
 async function call(token, path, { dnisUser, ...init } = {}) {

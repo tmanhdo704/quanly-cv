@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id);
-const DEFAULT_APP = 'https://quanly.xalocquang.site';
+const DEFAULT_APP = 'https://roviec.xalocquang.site';
+// Địa chỉ cũ (trước 14/12/2026): máy đã lưu địa chỉ này thì tự dùng địa chỉ mới.
+const OLD_APPS = ['https://quanly.xalocquang.site'];
+const appOf = (u) => { const v = (u || '').trim().replace(/\/+$/, ''); return !v || OLD_APPS.includes(v) ? DEFAULT_APP : v; };
 const DNIS_TABS = 'https://dnis.dongnai.gov.vn/qlvbdh_dnigov/*';
 const STALE = 200000; // quá lâu không có bước mới: coi như tab DNIS đã đóng hoặc chuyển trang giữa chừng
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -68,8 +71,8 @@ const dnisTabs = async () => (await chrome.tabs.query({ url: DNIS_TABS })).sort(
 const ask = (tabId, msg) => new Promise((r) => chrome.tabs.sendMessage(tabId, msg, (x) => r(chrome.runtime.lastError ? null : x)));
 
 async function showConnection() {
-  const { appUrl = DEFAULT_APP, connections = {}, token = '' } = await chrome.storage.local.get(['appUrl', 'connections', 'token']);
-  $('app').value = appUrl;
+  const { appUrl, connections = {}, token = '' } = await chrome.storage.local.get(['appUrl', 'connections', 'token']);
+  $('app').value = appOf(appUrl);
   $('list').replaceChildren(
     ...Object.entries(connections).map(([u, c]) => {
       const el = document.createElement('div');
@@ -107,7 +110,7 @@ async function findWho() {
   await showConnection();
 }
 
-$('app').addEventListener('change', () => chrome.storage.local.set({ appUrl: ($('app').value.trim() || DEFAULT_APP).replace(/\/+$/, '') }));
+$('app').addEventListener('change', () => chrome.storage.local.set({ appUrl: appOf($('app').value) }));
 
 const say = (html) => {
   $('confirm').hidden = !html;
@@ -118,7 +121,7 @@ $('save').addEventListener('click', async () => {
   const { token: old = '' } = await chrome.storage.local.get(['token']);
   const token = $('token').value.trim() || old;
   if (!token) return say('<span class="err">Dán mã kết nối trước.</span>');
-  await chrome.storage.local.set({ appUrl: ($('app').value.trim() || DEFAULT_APP).replace(/\/+$/, '') });
+  await chrome.storage.local.set({ appUrl: appOf($('app').value) });
   await findWho();
   if (!who) return say('<span class="err">Chưa thấy DNIS đang đăng nhập.</span> Mở DNIS, đăng nhập đúng tài khoản cần kết nối, tải lại trang rồi bấm lại.');
   const target = who;

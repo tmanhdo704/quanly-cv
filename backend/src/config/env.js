@@ -56,7 +56,7 @@ export const env = {
   get maxUploadMb() {
     return num(process.env.MAX_UPLOAD_MB, 20);
   },
-  // Địa chỉ web của phần mềm (vd https://quanly.xalocquang.site): để gắn link mở việc trong tin Zalo.
+  // Địa chỉ web của phần mềm (vd https://roviec.xalocquang.site): để gắn link mở việc trong tin Zalo.
   get appUrl() {
     return (process.env.APP_URL || '').replace(/\/+$/, '');
   },
