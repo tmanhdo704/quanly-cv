@@ -4,7 +4,7 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
-import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
+import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, timingOf } from '../labels.js';
 import { defaultView, viewsFor } from '../taskViews.js';
 import { IconPlus } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
@@ -14,13 +14,27 @@ const PAGE = 100;
 function DeadlineCell({ task }) {
   const open = ACTIVE_STATUSES.includes(task.status);
   const d = daysUntil(task.deadline);
+  const t = timingOf(task);
   let note = null;
   if (open && d === 0) note = <span className="warn small">hôm nay</span>;
   else if (open && d > 0 && d <= 2) note = <span className="warn small">còn {d} ngày</span>;
+  else if (open && d < 0 && !task.deadlineTentative) note = <span className="timing timing-tre">quá hạn {-d} ngày</span>;
   return (
     <span className="deadline">
       Hạn {formatDate(task.deadline)} {task.deadlineTentative && open && <span className="muted small">(tạm)</span>} {note}
+      {t && <Done task={task} t={t} />}
     </span>
+  );
+}
+
+/** Ngày xong và kết quả: đúng hạn / trễ N ngày / trễ do khách quan / hạn tạm (chưa tính trễ). */
+function Done({ task, t }) {
+  const label = { dung_han: 'đúng hạn', tre_han: `trễ ${t.days} ngày`, khach_quan: `trễ ${t.days} ngày (khách quan)`, han_tam: 'hạn tạm' }[t.kind];
+  const cls = { dung_han: 'timing-dung', tre_han: 'timing-tre', khach_quan: 'timing-kq', han_tam: 'timing-kq' }[t.kind];
+  return (
+    <>
+      {' · '}Xong {formatDate(task.completedAt)} <span className={`timing ${cls}`}>{label}</span>
+    </>
   );
 }
 
@@ -41,6 +55,7 @@ export default function Tasks() {
   const view = views.find((v) => v.key === raw) ?? views.find((v) => v.key === (isLeader ? raw : LEGACY[raw])) ?? views.find((v) => v.key === defaultView(isLeader));
   const [q, setQ] = useState(params.get('q') || '');
   const assignee = params.get('assignee') || '';
+  const timing = view.timing && ['dung_han', 'tre_han'].includes(params.get('han')) ? params.get('han') : '';
   const origin = ORIGINS.some((o) => o.key && o.key === params.get('nguon')) ? params.get('nguon') : '';
   // Lãnh đạo xem việc của người khác thì cần cột "Người thực hiện"; xem việc của mình thì không.
   const showAssignee = isLeader && view.params.scope !== 'assigned';
@@ -49,7 +64,7 @@ export default function Tasks() {
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
+    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
     [view.key, params.toString(), limit],
   );
   useOnDataChange(list.reload);
@@ -90,6 +105,20 @@ export default function Tasks() {
           </button>
         ))}
       </div>
+
+      {view.timing && list.data?.summary && (
+        <div className="tabs origin-tabs" role="group" aria-label="Đúng hạn hay trễ hạn">
+          {[
+            { key: '', label: `Tất cả (${list.data.summary.done})` },
+            { key: 'dung_han', label: `Đúng hạn (${list.data.summary.onTime})` },
+            { key: 'tre_han', label: `Trễ hạn (${list.data.summary.late})` },
+          ].map((o) => (
+            <button key={o.key} type="button" className={`tab ${timing === o.key ? 'active' : ''}`} aria-pressed={timing === o.key} onClick={() => update({ han: o.key })}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form
         className="filters"

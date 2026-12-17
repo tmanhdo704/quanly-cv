@@ -6,7 +6,7 @@ export const STAFF_VIEWS = [
   { key: 'moi', label: 'Việc mới', count: 'moi', tone: 'warn', params: { status: 'giao', scope: 'assigned' } },
   { key: 'dang-lam', label: 'Đang làm', count: 'dang-lam', params: { status: 'nhan,dang_lam,tra_lai', scope: 'assigned' } },
   { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet-cua-toi', params: { status: 'nop,de_nghi', scope: 'assigned' } },
-  { key: 'hoan-thanh', label: 'Đã hoàn thành', params: { status: 'hoan_thanh', scope: 'assigned', sort: '-deadline' } },
+  { key: 'hoan-thanh', label: 'Đã hoàn thành', params: { status: 'hoan_thanh', scope: 'assigned', sort: '-completedAt' }, timing: true },
 ];
 
 export const LEADER_VIEWS = [
@@ -16,6 +16,8 @@ export const LEADER_VIEWS = [
   { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao'].join(',') } },
   // Lãnh đạo cũng có thể được giao việc (phó phòng): chỉ hiện khi có việc.
   { key: 'cua-toi', label: 'Việc của tôi', count: ['moi', 'dang-lam'], params: { status: 'giao,nhan,dang_lam,tra_lai,nop', scope: 'assigned' }, optional: true },
+  // Chọn người thực hiện để xem việc nào đã xong, đúng hạn hay trễ hạn.
+  { key: 'hoan-thanh', label: 'Đã hoàn thành', params: { status: 'hoan_thanh', sort: '-completedAt' }, timing: true },
   { key: 'tat-ca', label: 'Tất cả công việc', params: { sort: '-deadline' } },
 ];
 

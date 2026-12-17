@@ -115,3 +115,15 @@ export const decimal = (v) => (v == null ? '—' : String(v).replace('.', ','));
 /** Số có 1–2 chữ số thập phân, dấu phẩy kiểu Việt Nam. */
 export const num = (v, digits = 2) =>
   v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: digits });
+
+/**
+ * Việc đã hoàn thành đúng hạn hay trễ hạn (cùng cách tính với KPI): hạn tạm thì chưa tính trễ; trễ do nguyên nhân khách quan được xác nhận thì không trừ.
+ * Trả về { kind: 'dung_han' | 'tre_han' | 'khach_quan' | 'han_tam', days } hoặc null nếu việc chưa hoàn thành.
+ */
+export function timingOf(task) {
+  if (task?.status !== 'hoan_thanh' || !task.completedAt) return null;
+  if (task.deadlineTentative) return { kind: 'han_tam', days: 0 };
+  const days = Math.max(0, Math.ceil((new Date(task.completedAt) - new Date(task.deadline)) / 86400000));
+  if (!days) return { kind: 'dung_han', days: 0 };
+  return { kind: task.objectiveDelay ? 'khach_quan' : 'tre_han', days };
+}

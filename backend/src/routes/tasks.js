@@ -139,8 +139,14 @@ const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
   skip: z.coerce.number().int().min(0).optional(),
   // "deadline": hạn gần nhất trước (mặc định, hợp với việc đang làm); "-deadline": mới nhất trước (hợp với việc đã xong).
-  sort: z.enum(['deadline', '-deadline']).optional(),
+  sort: z.enum(['deadline', '-deadline', '-completedAt']).optional(),
+  // Việc đã hoàn thành: đúng hạn hay trễ hạn (cùng cách tính với KPI: hạn tạm thì chưa tính trễ).
+  timing: z.enum(['dung_han', 'tre_han']).optional(),
 });
+
+/** Việc đã hoàn thành trễ hạn: nộp sau hạn và hạn không phải hạn tạm (đúng như tính KPI). */
+const LATE_DONE = { status: STATUS.HOAN_THANH, deadlineTentative: { $ne: true }, $expr: { $gt: ['$completedAt', '$deadline'] } };
+const ON_TIME_DONE = { status: STATUS.HOAN_THANH, $nor: [LATE_DONE] };
 
 router.get('/', async (req, res) => {
   const q = parse(listSchema, req.query);
@@ -166,20 +172,31 @@ router.get('/', async (req, res) => {
     and.push({ deadline: { ...(from ? { $gte: new Date(from.getTime() - 86399999) } : {}), ...(to ? { $lte: to } : {}) } });
   }
 
+  const base = { $and: [...and] }; // chưa lọc đúng hạn/trễ hạn: để tính số tổng hợp
+  if (q.timing) and.push(q.timing === 'tre_han' ? LATE_DONE : ON_TIME_DONE);
   const filter = { $and: and };
-  const [items, total] = await Promise.all([
+  const onlyDone = q.status === STATUS.HOAN_THANH;
+  const [items, total, summary] = await Promise.all([
     Task.find(filter)
       .select('-statusHistory -deadlineHistory')
       .populate('assignee', USER_FIELDS)
       .populate('createdBy', USER_FIELDS)
       .populate('document', 'number summary source dnisLeftAt')
-      .sort({ deadline: q.sort === '-deadline' ? -1 : 1 })
+      .sort(q.sort === '-completedAt' ? { completedAt: -1, deadline: -1 } : { deadline: q.sort === '-deadline' ? -1 : 1 })
       .skip(q.skip ?? 0)
       .limit(q.limit ?? 200),
     Task.countDocuments(filter),
+    // Tổng hợp việc đã hoàn thành theo bộ lọc hiện tại: tổng, đúng hạn, trễ hạn (trong đó trễ do nguyên nhân khách quan).
+    onlyDone
+      ? Promise.all([
+          Task.countDocuments(base),
+          Task.countDocuments({ $and: [...base.$and, LATE_DONE] }),
+          Task.countDocuments({ $and: [...base.$and, LATE_DONE, { objectiveDelay: { $exists: true, $ne: null } }] }),
+        ]).then(([done, late, lateObjective]) => ({ done, onTime: done - late, late, lateObjective }))
+      : null,
   ]);
   const viaDraft = await draftTaskIds(items.map((t) => t._id));
-  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total });
+  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total, ...(summary ? { summary } : {}) });
 });
 
 // ───────────────────────── Tạo ─────────────────────────

@@ -3778,3 +3778,9 @@ details.card > summary { cursor: pointer; }
 .origin-rieng { background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .task-meta > .origin-badge::after { content: none; }
 .tabs.origin-tabs { margin-bottom: var(--sp-3); }
+
+/* Hoàn thành đúng hạn / trễ hạn */
+.timing { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0 8px; border-radius: 999px; line-height: 1.5; }
+.timing-dung { background: var(--lv1-bg); color: var(--lv1); }
+.timing-tre { background: var(--lv5-bg); color: var(--lv5); }
+.timing-kq { background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
