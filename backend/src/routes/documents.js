@@ -83,11 +83,12 @@ router.get('/', async (req, res) => {
   const q = parse(
     z.object({
       q: z.string().trim().max(200).optional(),
-      status: z.enum(['chua_giao', 'dang_xu_ly', 'hoan_thanh', 'de_biet', 'khong_giao']).optional(),
+      status: z.enum(['chua_giao', 'dang_xu_ly', 'hoan_thanh', 'khong_giao']).optional(),
     }),
     req.query,
   );
-  const filter = { ...unitFilter(unitIdOf(req.user)) };
+  // Văn bản "Chỉ để biết" không lưu vào Rõ Việc nên không hiện.
+  const filter = { ...unitFilter(unitIdOf(req.user)), forInfo: null };
   if (!can(req.user, 'nhap_van_ban') && !can(req.user, 'xem_toan_phong')) {
     filter._id = { $in: await Task.distinct('document', { assignee: req.user._id, document: { $ne: null } }) };
   }
@@ -99,7 +100,7 @@ router.get('/', async (req, res) => {
   const now = new Date();
   const all = await Document.find(filter).select('deadline receivedDate arrivalNumber createdAt forInfo dnisLeftAt').lean();
   const progress = await documentProgress(all.map((d) => d._id), now);
-  const counts = { chua_giao: 0, dang_xu_ly: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 };
+  const counts = { chua_giao: 0, dang_xu_ly: 0, hoan_thanh: 0, khong_giao: 0 };
   const matched = all.filter((d) => {
     const status = documentStatus(d, progress.get(String(d._id)), now);
     counts[status] += 1;
@@ -153,13 +154,13 @@ export const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+
 /** Văn bản đã có trong đơn vị: cùng số ký hiệu + ngày ban hành (không có số ký hiệu thì so trích yếu). */
 export async function findExisting(unit, row) {
   if (row.dnisId) {
-    const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisFiles dnisId');
+    const byId = await Document.findOne({ ...unitFilter(unit), dnisId: row.dnisId }).select('_id summary issuer files dnisFiles dnisId forInfo');
     if (byId) return byId;
   }
   const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
   if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
   else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
-  const found = await Document.find(filter).select('_id summary issuer files dnisFiles dnisId').limit(5);
+  const found = await Document.find(filter).select('_id summary issuer files dnisFiles dnisId forInfo').limit(5);
   return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
 }
 

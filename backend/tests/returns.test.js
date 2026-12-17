@@ -30,7 +30,7 @@ const get = async (id) => (await tp.get(`/api/tasks/${id}`)).body;
 async function submit(id) {
   const t = (await an.get(`/api/tasks/${id}`)).body.task;
   if (t.status === 'giao') await an.post(`/api/tasks/${id}/accept`);
-  if (['giao', 'nhan'].includes(t.status)) await an.post(`/api/tasks/${id}/start`);
+  // Tiếp nhận là vào thẳng Đang thực hiện: không còn bước bắt đầu.
   assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Đã xong')).status, 201);
   return (await get(id)).submissions[0].id;
 }
@@ -111,7 +111,7 @@ describe('Ghi nhận mọi lần bị trả, chỉ trừ sai sót lớn', () => 
     const id2 = await newTask({ title: 'Việc làm lại' });
     // Đang làm: chỉ ghi nhận, không đổi trạng thái dù chọn làm lại
     await an.post(`/api/tasks/${id2}/accept`);
-    assert.equal((await ret(id2, { redo: true })).body.task.status, 'nhan');
+    assert.equal((await ret(id2, { redo: true })).body.task.status, 'dang_lam');
     // Đã báo cáo, chờ duyệt
     await submit(id2);
     assert.equal((await ret(id2, { redo: true, note: 'Văn thư trả sửa thể thức' })).body.task.status, 'tra_lai');

@@ -24,7 +24,7 @@ const STATUS_ROWS = [
   ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao.'],
   ['de_nghi', 'Chuyên viên đề nghị ghi nhận việc lãnh đạo giao trực tiếp, chờ lãnh đạo duyệt. Chưa tính vào đánh giá.'],
   ['giao', 'Đã giao, chờ người thực hiện bấm Tiếp nhận.'],
-  ['nhan', 'Người thực hiện đã nhận việc, chưa bắt đầu.'],
+  ['nhan', 'Việc cũ đã nhận (từ trước khi bỏ bước Bắt đầu thực hiện), coi như đang thực hiện.'],
   ['dang_lam', 'Đang thực hiện.'],
   ['nop', 'Đã trình dự thảo trên DNIS hoặc đã báo cáo kết quả, chờ lãnh đạo duyệt.'],
   ['tra_lai', 'Bị trả lại (lãnh đạo hoặc văn thư), người thực hiện sửa rồi trình lại.'],
@@ -36,7 +36,7 @@ const STATUS_ROWS = [
 const AUTO_ROWS = [
   ['Văn bản đến vào hộp "Văn bản Cá nhân chờ xử lý" của lãnh đạo', 'Văn bản đến, mục Chờ xử lý'],
   ['Lãnh đạo Chuyển xử lý cho người trong phòng', 'Giao việc cho người đó (hạn theo DNIS hoặc theo văn bản)'],
-  ['Lãnh đạo chuyển, chọn "Chỉ để biết"', 'Văn bản ở mục Để biết, không thành việc'],
+  ['Lãnh đạo chuyển, chọn "Chỉ để biết"', 'Không thành việc, không lưu vào Rõ Việc'],
   ['Lãnh đạo xử lý xong mà không chuyển cho ai trong phòng (chuyển nơi khác, kết thúc)', 'Văn bản ở mục Không giao việc'],
   ['Chuyên viên Trình dự thảo văn bản đi', 'Việc sang Chờ phê duyệt'],
   ['Lãnh đạo Trả chuyên viên', 'Việc sang Trả lại, đếm một lần bị trả'],
@@ -222,8 +222,8 @@ export default function Guide() {
               của người xử lý chính được duyệt (Chuyển văn thư), đúng hạn hay chậm theo người xử lý chính.
             </li>
             <li>
-              Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": sang mục{' '}
-              <strong>Để biết</strong>. Cả hai không tính KPI.
+              Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": phần mềm không lưu văn bản đó.{' '}
+              Cả hai không tính KPI.
             </li>
           </ol>
 
@@ -338,7 +338,7 @@ export default function Guide() {
 
           <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận). Chỉ người chủ trì làm việc này; người phối hợp chỉ nhận thông báo và xem. Việc từ DNIS xử lý trên DNIS, Rõ Việc chỉ hiển thị. Làm xong thì báo cáo kết
+            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (chỉ gửi được trước khi tiếp nhận). Chỉ người chủ trì làm việc này; người phối hợp chỉ nhận thông báo và xem. Việc từ DNIS xử lý trên DNIS, Rõ Việc chỉ hiển thị. Làm xong thì báo cáo kết
             quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
 

@@ -271,7 +271,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify;
+  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canEdit || p.canCancel || p.canAsk || p.canClassify;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -297,11 +297,6 @@ function Actions({ task, p, onChange }) {
         {p.canAsk && (
           <button className="btn" disabled={busy} onClick={() => setModal('request')}>
             Gửi ý kiến
-          </button>
-        )}
-        {p.canStart && (
-          <button className="btn btn-primary" disabled={busy} onClick={() => act('start')}>
-            Bắt đầu thực hiện
           </button>
         )}
         {p.canAssign && (

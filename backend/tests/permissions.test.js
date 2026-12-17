@@ -40,7 +40,6 @@ describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trư�
     // Phê duyệt thay lãnh đạo.
     const t = created.body.task.id;
     await an.post(`/api/tasks/${t}/accept`);
-    await an.post(`/api/tasks/${t}/start`);
     const sub = await an.post(`/api/tasks/${t}/submissions`).field('content', 'Xong');
     const ok = await admin.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));

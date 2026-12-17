@@ -689,9 +689,8 @@ function assigneeAction(to, from, type, verb) {
   };
 }
 
-router.post('/:id/accept', assigneeAction(STATUS.NHAN, STATUS.GIAO, 'nhan_viec', 'đã tiếp nhận công việc'));
-
-router.post('/:id/start', assigneeAction(STATUS.DANG_LAM, STATUS.NHAN, 'bat_dau', 'đã bắt đầu thực hiện'));
+// Tiếp nhận xong là đang thực hiện, không còn bước Bắt đầu thực hiện.
+router.post('/:id/accept', assigneeAction(STATUS.DANG_LAM, STATUS.GIAO, 'nhan_viec', 'đã tiếp nhận công việc'));
 
 // Chuyển giao: người đang làm không hoàn thành được, lãnh đạo giao cho người khác. Việc cũ vẫn tính vào khối lượng giao
 // của người cũ (không tính hoàn thành); việc mới là nhiệm vụ nhận thêm của người mới.
@@ -802,7 +801,7 @@ router.delete('/:id/source-files/:fileId', loadTask(requireManageOpen), async (r
 const requireCanSubmit = (user, task) => {
   if (!sameId(task.assignee, user._id)) throw forbidden('Chỉ người được giao việc mới báo cáo kết quả được.');
   if (followsMain(task)) throw conflict('Việc phối hợp không báo cáo riêng: tự hoàn thành khi việc chủ trì được duyệt.');
-  if (![STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
+  if (![STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
     throw conflict('Chỉ báo cáo kết quả được khi công việc đang thực hiện hoặc bị trả lại để chỉnh sửa.');
   }
 };

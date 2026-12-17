@@ -12,7 +12,7 @@ import { IconPlus } from '../components/icons.jsx';
 export const ISSUERS = ['Thành uỷ', 'Huyện uỷ', 'Đảng uỷ xã', 'UBND tỉnh', 'UBND huyện', 'UBND xã', 'HĐND xã', 'Sở Văn hoá, Thể thao và Du lịch', 'Sở Lao động – Thương binh và Xã hội', 'Sở Giáo dục và Đào tạo'];
 
 export function DocStatus({ doc }) {
-  const cls = { chua_giao: 'status-tao', dang_xu_ly: 'status-giao', hoan_thanh: 'status-hoan_thanh', de_biet: 'status-huy', khong_giao: 'status-huy' }[doc.docStatus];
+  const cls = { chua_giao: 'status-tao', dang_xu_ly: 'status-giao', hoan_thanh: 'status-hoan_thanh', khong_giao: 'status-huy' }[doc.docStatus];
   return <span className={`badge ${cls}`}>{doc.docStatusLabel}</span>;
 }
 
@@ -36,7 +36,6 @@ const DOC_TABS = [
   ['chua_giao', 'Chờ xử lý'],
   ['dang_xu_ly', 'Đang xử lý'],
   ['hoan_thanh', 'Hoàn thành'],
-  ['de_biet', 'Để biết'],
   ['khong_giao', 'Không giao việc'],
   ['', 'Tất cả'],
 ];
@@ -45,7 +44,6 @@ const EMPTY_TEXT = {
   chua_giao: 'Không còn văn bản chờ xử lý.',
   dang_xu_ly: 'Không có văn bản đang xử lý.',
   hoan_thanh: 'Chưa có văn bản hoàn thành.',
-  de_biet: 'Chưa có văn bản nào lãnh đạo chọn "Chỉ để biết".',
   khong_giao: 'Chưa có văn bản nào lãnh đạo đã xử lý trên DNIS mà không giao việc trong phòng.',
   '': 'Chưa có văn bản nào.',
 };

@@ -112,8 +112,9 @@ export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.DE_NGHI, STATUS.HUY];
 export const TRANSITIONS = {
   tao: ['giao', 'huy'],
   de_nghi: ['dang_lam', 'huy'],
-  giao: ['nhan', 'huy'],
-  nhan: ['dang_lam', 'huy'],
+  // Tiếp nhận là vào thẳng Đang thực hiện (bỏ bước "Bắt đầu thực hiện" 12/2026). "nhan" chỉ còn ở việc cũ: coi như đang thực hiện.
+  giao: ['dang_lam', 'huy'],
+  nhan: ['dang_lam', 'nop', 'huy'],
   dang_lam: ['nop', 'huy'],
   nop: ['hoan_thanh', 'tra_lai', 'huy'],
   tra_lai: ['nop', 'huy'],

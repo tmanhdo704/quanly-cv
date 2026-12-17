@@ -95,7 +95,6 @@ describe('Văn bản đến → chia việc', () => {
     const t = (await binh.get(`/api/tasks?document=${docId}`)).body.items[0];
     assert.equal(t.document.number, '125-CV/TU');
     await binh.post(`/api/tasks/${t.id}/accept`);
-    await binh.post(`/api/tasks/${t.id}/start`);
     const sub = await binh.post(`/api/tasks/${t.id}/submissions`).field('content', 'Đã tổng hợp');
     let d = (await tp.get(`/api/documents/${docId}`)).body.document;
     assert.equal(d.progress.waitingReview, 1);
@@ -199,7 +198,7 @@ describe('Mục Chờ xử lý', () => {
     await tp.post('/api/documents/import').send({ rows: [row('99', '2026-11-25'), row('98', '2026-11-28'), row('100', '2026-11-25')] });
     const list = (await tp.get('/api/documents?status=chua_giao&q=Sắp xếp')).body;
     assert.deepEqual(list.items.map((d) => d.arrivalNumber), ['98', '100', '99']);
-    assert.deepEqual(list.counts, { chua_giao: 3, dang_xu_ly: 0, hoan_thanh: 0, de_biet: 0, khong_giao: 0 });
+    assert.deepEqual(list.counts, { chua_giao: 3, dang_xu_ly: 0, hoan_thanh: 0, khong_giao: 0 });
     assert.equal(list.items[0].docStatusLabel, 'Chờ xử lý');
 
     // Số trên menu trùng số của mục Chờ xử lý, không phụ thuộc tìm kiếm.

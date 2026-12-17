@@ -6,7 +6,7 @@ import { Document, UploadPart } from '../models/index.js';
 import { User } from '../models/User.js';
 import { can } from '../services/permissions.js';
 import { LEVELS } from '../constants.js';
-import { applyLog, markPendingBox, planFor, probeRow, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
+import { applyLog, markPendingBox, planFor, probeRow, purgeForInfo, saveDraft, saveRoles, upsertRows, watchList, withPerms } from '../services/dnisSync.js';
 import { applyDraftLog, upsertDrafts } from '../services/dnisDrafts.js';
 import { dnisKey } from '../services/dnisLog.js';
 import { looksLikePdf, pdfToText } from '../services/pdfText.js';
@@ -162,6 +162,7 @@ const haveFile = async (doc, name, size) => (await Document.findById(doc._id)).d
 
 /** Đọc chữ trong PDF để tìm hạn và gợi ý chia việc, ghi tên file. KHÔNG lưu file: file gốc xem trên DNIS. */
 async function attach(req, doc, incoming) {
+  if (doc.forInfo) return { saved: 0, skipped: incoming.length, hasText: false }; // chỉ để biết: không lưu
   const seen = [];
   const texts = [];
   for (const f of incoming) {
@@ -303,7 +304,9 @@ syncRouter.post('/docs/:dnisId/mode', async (req, res) => {
   const doc = await docByDnisId(req);
   const { forInfo } = parse(z.object({ forInfo: z.boolean() }), req.body);
   await Document.updateOne({ _id: doc._id }, forInfo ? { forInfo: { by: req.user._id, at: new Date() } } : { $unset: { forInfo: 1 } });
-  res.json({ forInfo });
+  // Chỉ để biết: không lưu văn bản vào Rõ Việc (xoá nội dung, giữ mã DNIS).
+  const purged = forInfo ? await purgeForInfo(doc) : false;
+  res.json({ forInfo, purged });
 });
 
 // ───────────── Dự thảo văn bản đi (trình, trả, chuyển văn thư, ban hành) ─────────────

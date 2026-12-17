@@ -37,7 +37,6 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     assert.equal(d.permissions.dnis, false);
     assert.equal((await tp.post(`/api/tasks/${id}/comments`).send({ content: 'Ổn' })).status, 201);
     assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 200);
-    assert.equal((await an.post(`/api/tasks/${id}/start`)).status, 200);
   });
 
   it('tiếp nhận, bắt đầu, báo cáo, duyệt, huỷ, chuyển giao, sửa, ghi lần bị trả, trao đổi: đều 403', async () => {
@@ -45,11 +44,10 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     await markDnis(id);
     const d = await perms(id);
     assert.equal(d.permissions.dnis, true);
-    for (const k of ['canEdit', 'canAccept', 'canAsk', 'canStart', 'canReturn', 'canCancel', 'canTransfer', 'canAttachSource', 'canComment']) {
+    for (const k of ['canEdit', 'canAccept', 'canAsk', 'canReturn', 'canCancel', 'canTransfer', 'canAttachSource', 'canComment']) {
       assert.equal(d.permissions[k], false, k);
     }
     assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 403);
-    assert.equal((await an.post(`/api/tasks/${id}/start`)).status, 403);
     assert.equal((await an.post(`/api/tasks/${id}/comments`).send({ content: 'Ý kiến' })).status, 403);
     assert.equal((await tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Thử' })).status, 403);
     assert.equal((await tp.post(`/api/tasks/${id}/transfer`).send({ assignee: await anId(), reason: 'Chuyển thử nghiệm' })).status, 403);

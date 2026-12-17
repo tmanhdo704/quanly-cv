@@ -34,7 +34,6 @@ async function newGroup() {
 const get = async (id) => (await tp.get(`/api/tasks/${id}`)).body;
 async function work(agent, id) {
   await agent.post(`/api/tasks/${id}/accept`);
-  await agent.post(`/api/tasks/${id}/start`);
 }
 async function submitAndApprove(id) {
   assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Đã xong')).status, 201);
@@ -49,9 +48,8 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     // Người phối hợp không tiếp nhận, không gửi ý kiến: việc vào thẳng Đang thực hiện, chỉ xem và nhận thông báo
     const b = (await binh.get(`/api/tasks/${ph}`)).body;
     assert.equal(b.task.status, 'dang_lam');
-    assert.deepEqual([b.permissions.canAccept, b.permissions.canAsk, b.permissions.canStart, b.permissions.canComment], [false, false, false, false]);
+    assert.deepEqual([b.permissions.canAccept, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [false, false, false, false]);
     assert.equal((await binh.post(`/api/tasks/${ph}/accept`)).status, 403);
-    assert.equal((await binh.post(`/api/tasks/${ph}/start`)).status, 403);
     assert.equal((await binh.post(`/api/tasks/${ph}/comments`).send({ content: 'Ý kiến' })).status, 403);
     assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
     assert.equal((await binh.get('/api/sync')).body.counts.moi, 0);

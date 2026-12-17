@@ -47,7 +47,6 @@ describe('Trang tổng quan', () => {
     const t = (await give(tp, u.cv1, 'Cần duyệt', 4)).body.task.id;
     await cv1.post(`/api/tasks/${t}/comments`).send({ content: 'Anh xem giúp em' });
     await cv1.post(`/api/tasks/${t}/accept`);
-    await cv1.post(`/api/tasks/${t}/start`);
     await cv1.post(`/api/tasks/${t}/submissions`).field('content', 'Xong');
 
     const d = await tp.get('/api/dashboard');

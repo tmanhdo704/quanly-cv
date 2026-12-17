@@ -111,6 +111,8 @@ const documentSchema = new Schema(
     dnisReplies: { type: [String], default: undefined },
     // Lãnh đạo chọn "Chỉ để biết" ở cửa sổ Chuyển xử lý: chuyển trên DNIS không tạo việc, không tính KPI.
     forInfo: { type: new Schema({ by: ref('User'), at: Date }, { _id: false }), default: undefined },
+    // Văn bản "Chỉ để biết" không lưu nội dung: chỉ còn mã DNIS để tiện ích không nhập lại. Lúc xoá nội dung.
+    purgedAt: Date,
     dnisLeftAt: Date, // lúc thấy văn bản đã rời hộp "chờ xử lý" của lãnh đạo trên DNIS (lãnh đạo đã xử lý)
     // Chữ đọc được từ file PDF của văn bản (đọc ngay trên trình duyệt), dùng để đề xuất chia việc và tìm hạn.
     content: { type: String, maxlength: 100000, default: '' },

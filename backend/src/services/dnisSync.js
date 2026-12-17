@@ -41,6 +41,21 @@ const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, m
  * Văn bản chờ xử lý thì tạo mới. Văn bản đã xử lý mà phần mềm chưa có thì KHÔNG tạo (thường là việc cũ trước khi kết nối): trả về `probe`
  * để tiện ích đọc lịch sử; chỉ khi lãnh đạo chuyển sau lúc kết nối mới nhập (probeRow). Văn bản đã có thì cập nhật mã DNIS, XLC.
  */
+/** Văn bản "Chỉ để biết" không lưu vào Rõ Việc: xoá nội dung, chỉ giữ mã DNIS (để đồng bộ không nhập lại). Có việc gắn rồi thì không xoá. */
+export const PURGED_SUMMARY = '(Chỉ để biết, không lưu nội dung)';
+export async function purgeForInfo(doc) {
+  if (await Task.exists({ document: doc._id, status: { $ne: 'huy' } })) return false;
+  await Document.updateOne(
+    { _id: doc._id },
+    {
+      $set: { summary: PURGED_SUMMARY, number: '', issuer: '', arrivalNumber: '', direction: '', content: '', handler: '', files: [], dnisFiles: [], purgedAt: new Date() },
+      $unset: { issuedDate: 1, deadline: 1, dnisDraft: 1, dnisRoles: 1, dnisNote: 1, dnisReplies: 1, dnisFileTries: 1 },
+    },
+    { timestamps: false },
+  );
+  return true;
+}
+
 export async function upsertRows(user, unit, rows, now = new Date(), { confirmed = false } = {}) {
   const start = syncStart(user);
   let created = 0;
@@ -75,7 +90,14 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
       continue;
     }
     const full = await Document.findById(doc._id);
+    // "Chỉ để biết": không nhập lại, không cập nhật nội dung.
+    if (full.forInfo) continue;
     let changed = false;
+    // Đã chọn lại "Giao việc" sau khi xoá nội dung: lấy lại nội dung từ DNIS.
+    if (full.purgedAt) {
+      Object.assign(full, { summary: row.summary, number: row.number, issuer: row.issuer, arrivalNumber: row.arrivalNumber, issuedDate: row.issuedDate, receivedDate: row.receivedDate ?? full.receivedDate, purgedAt: undefined });
+      changed = true;
+    }
     if (!full.dnisId) (full.dnisId = row.dnisId), (changed = true);
     if (xlc && xlc !== full.handler) (full.handler = xlc), (changed = true);
     if (deadline && !full.deadline) (full.deadline = deadline), (changed = true);

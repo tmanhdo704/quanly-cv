@@ -147,9 +147,9 @@ describe('Vòng đời công việc và phân quyền', () => {
 
   it('chỉ người được giao mới nhận việc; không nhảy cóc trạng thái', async () => {
     assert.equal((await cv2.post(`/api/tasks/${taskId}/accept`)).status, 404);
-    assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 409);
     assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 200);
-    assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 200);
+    assert.equal((await cv1.get(`/api/tasks/${taskId}`)).body.task.status, 'dang_lam'); // nhận là làm luôn
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 409); // không nhận hai lần
   });
 
   it('sau khi nhận không còn gửi ý kiến; lãnh đạo vẫn đổi hạn (lưu lịch sử, báo người làm)', async () => {
@@ -218,7 +218,7 @@ describe('Vòng đời công việc và phân quyền', () => {
 
     const detail = await cv1.get(`/api/tasks/${taskId}`);
     const steps = detail.body.task.statusHistory.map((h) => h.to);
-    assert.deepEqual(steps, ['tao', 'giao', 'nhan', 'dang_lam', 'nop', 'tra_lai', 'nop', 'hoan_thanh']);
+    assert.deepEqual(steps, ['tao', 'giao', 'dang_lam', 'nop', 'tra_lai', 'nop', 'hoan_thanh']);
     assert.ok(detail.body.task.statusHistory.every((h) => h.at && h.by?.name));
     assert.equal(detail.body.permissions.canSubmit, false);
   });

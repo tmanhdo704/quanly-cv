@@ -74,7 +74,6 @@ describe('Tải file lớn theo từng mảnh', () => {
   it('nộp bài trộn file nhỏ gửi thẳng và file lớn gửi theo mảnh (JSON hoặc form)', async () => {
     const id = await newTask('Nộp bài file lớn');
     assert.equal((await cv1.post(`/api/tasks/${id}/accept`)).status, 200);
-    assert.equal((await cv1.post(`/api/tasks/${id}/start`)).status, 200);
     const big = bytes(10 * MB, 3); // đúng 10MB vẫn được
     const uploadId = await chunkUpload(cv1, 'Kết quả.docx', big, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     const res = await cv1
@@ -89,7 +88,6 @@ describe('Tải file lớn theo từng mảnh', () => {
     // Gửi bằng JSON (không multipart) cũng nhận.
     const id2 = await newTask('Nộp bài JSON');
     assert.equal((await cv1.post(`/api/tasks/${id2}/accept`)).status, 200);
-    assert.equal((await cv1.post(`/api/tasks/${id2}/start`)).status, 200);
     const up2 = await chunkUpload(cv1, 'a.pdf', bytes(CHUNK + 1));
     const r2 = await cv1.post(`/api/tasks/${id2}/submissions`).send({ content: 'x', uploadIds: [up2] });
     assert.equal(r2.status, 201, JSON.stringify(r2.body));

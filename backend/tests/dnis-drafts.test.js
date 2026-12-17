@@ -151,17 +151,24 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     assert.ok((await M.DnisDraft.findOne({ dnisId: '9004' })).goneAt);
   });
 
-  it('"Chỉ để biết": chuyển trên DNIS không tạo việc, văn bản ở mục Để biết', async () => {
+  it('"Chỉ để biết": chuyển trên DNIS không tạo việc, văn bản không lưu vào phần mềm', async () => {
     await sync().post('/scan', { rows: [{ dnisId: '8104', kind: 'pending', summary: 'Thông báo để biết', number: '14/TB-THU', issuedDate: today(), receivedDate: today() }] });
     assert.equal((await sync().post('/docs/8104/mode', { forInfo: true })).status, 200);
     assert.equal((await sync().post('/docs/8104/plan', { people: [TP, AN] })).body.forInfo, true);
     const r = await sync().post('/docs/8104/log', { logs: [table([row({ actId: '81041', by: TP, to: [AN, BINH], action: 'Chuyển xử lý', at: ago(0) })])] });
     assert.deepEqual(r.body.created, []);
-    const list = (await tp.get('/api/documents?status=de_biet')).body;
-    assert.deepEqual(list.items.map((d) => d.number), ['14/TB-THU']);
-    assert.equal(list.items[0].docStatusLabel, 'Để biết');
-    // Đổi lại "Giao việc": chuyển lần sau mới tạo việc
+    // Không hiện ở danh sách; nội dung đã xoá, chỉ còn mã DNIS
+    assert.equal((await tp.get('/api/documents')).body.items.some((d) => d.number === '14/TB-THU'), false);
+    const stub = await M.Document.findOne({ dnisId: '8104' });
+    assert.deepEqual([stub.number, stub.summary === 'Thông báo để biết', Boolean(stub.purgedAt)], ['', false, true]);
+    // Đồng bộ lại cùng văn bản: không nhập lại, không điền lại nội dung
+    await sync().post('/scan', { rows: [{ dnisId: '8104', kind: 'pending', summary: 'Thông báo để biết', number: '14/TB-THU', issuedDate: today(), receivedDate: today() }] });
+    assert.equal(await M.Document.countDocuments({ dnisId: '8104' }), 1);
+    assert.equal((await M.Document.findOne({ dnisId: '8104' })).number, '');
+    // Đổi lại "Giao việc": lấy lại nội dung ở lần đồng bộ sau; chuyển lần sau mới tạo việc
     await sync().post('/docs/8104/mode', { forInfo: false });
+    await sync().post('/scan', { rows: [{ dnisId: '8104', kind: 'pending', summary: 'Thông báo để biết', number: '14/TB-THU', issuedDate: today(), receivedDate: today() }] });
+    assert.equal((await M.Document.findOne({ dnisId: '8104' })).number, '14/TB-THU');
     const r2 = await sync().post('/docs/8104/log', { logs: [table([row({ actId: '81042', by: TP, to: [BINH], action: 'Chuyển xử lý', at: ago(0) })])] });
     assert.deepEqual(r2.body.created, [{ name: 'Bình', role: 'chu_tri' }]);
   });

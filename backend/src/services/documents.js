@@ -8,7 +8,6 @@ export const DOC_STATUS_LABELS = {
   chua_giao: 'Chờ xử lý',
   dang_xu_ly: 'Đang xử lý',
   hoan_thanh: 'Hoàn thành',
-  de_biet: 'Để biết',
   khong_giao: 'Không giao việc',
 };
 
@@ -34,7 +33,7 @@ export async function documentProgress(docIds, now = new Date()) {
 
 export function documentStatus(doc, p, now = new Date()) {
   // Lãnh đạo đã xử lý trên DNIS (văn bản rời hộp chờ) mà không chuyển cho ai trong phòng: không còn là văn bản chờ xử lý.
-  if (!p || !p.total) return doc.forInfo ? 'de_biet' : doc.dnisLeftAt ? 'khong_giao' : 'chua_giao';
+  if (!p || !p.total) return doc.dnisLeftAt ? 'khong_giao' : 'chua_giao';
   if (p.done === p.total) return 'hoan_thanh';
   return 'dang_xu_ly';
 }

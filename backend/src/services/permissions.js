@@ -94,8 +94,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     canAccept: isAssignee && !coordinator && task.status === 'giao',
     // Gửi ý kiến cho người giao chỉ trước khi tiếp nhận (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…); nhận việc rồi thì hết trao đổi.
     canAsk: isAssignee && !coordinator && COMMENT_STATUSES.includes(task.status),
-    canStart: isAssignee && !coordinator && task.status === 'nhan',
-    canSubmit: isAssignee && !coordinator && ['dang_lam', 'tra_lai'].includes(task.status),
+    canSubmit: isAssignee && !coordinator && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
     canReview: manage && task.status === 'nop',
     // Duyệt / Không duyệt đề nghị ghi nhận việc (Không duyệt thay cho Huỷ).
     canDecideRequest: manage && request,
