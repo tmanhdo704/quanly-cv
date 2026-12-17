@@ -113,7 +113,7 @@ export default function TaskNew() {
     e.preventDefault();
     if (!selfMode && form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
-      const kpi = pointsPayload(score, item);
+      const kpi = selfMode ? {} : pointsPayload(score, item); // đề nghị ghi nhận: lãnh đạo chấm điểm khi duyệt
       const coords = coordinators.filter((c) => c.user).map((c) => ({ user: c.user, share: Number(c.share) }));
       const body = selfMode
         ? { ...form, ...kpi, assignee: user.id, assignNow: false, catalogItem: item?.id ?? null }
@@ -191,14 +191,18 @@ export default function TaskNew() {
           </select>
         </Field>
       </div>
-      <PointsFields
-        value={score}
-        catalog={item}
-        onChange={(v) => {
-          setScoreTouched(true);
-          setScore(v);
-        }}
-      />
+      {selfMode ? (
+        <p className="small muted">Nhóm và điểm chấm do lãnh đạo chấm khi duyệt đề nghị.</p>
+      ) : (
+        <PointsFields
+          value={score}
+          catalog={item}
+          onChange={(v) => {
+            setScoreTouched(true);
+            setScore(v);
+          }}
+        />
+      )}
       <UnplannedField checked={form.unplanned} onChange={(v) => setForm((f) => ({ ...f, unplanned: v }))} />
       <ContinuousField checked={form.continuous} onChange={(v) => setForm((f) => ({ ...f, continuous: v }))} />
       {!selfMode && form.assignee && (

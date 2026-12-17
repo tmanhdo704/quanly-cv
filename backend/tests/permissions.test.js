@@ -93,12 +93,14 @@ describe('Chuyên viên tự ghi nhận việc', () => {
   let taskId;
 
   it('gửi đề nghị ghi nhận việc của mình: "Chờ duyệt đề nghị", lãnh đạo được báo, chưa làm, chưa báo cáo được', async () => {
-    const res = await an.post('/api/tasks').send({ title: 'Trả lời công văn 52 (lãnh đạo giao trực tiếp)', assignee: u.an.id, deadline: inDays(5), level: 'N3' });
+    const res = await an.post('/api/tasks').send({ title: 'Trả lời công văn 52 (lãnh đạo giao trực tiếp)', assignee: u.an.id, deadline: inDays(5), level: 'N5', points: 500 });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     taskId = res.body.task.id;
     assert.equal(res.body.task.status, 'de_nghi');
     assert.equal(res.body.task.selfReported, true);
-    assert.equal(res.body.task.level, 'N3');
+    // Người đề nghị không tự chấm điểm: nhóm/điểm gửi lên bị bỏ, lấy điểm gợi ý mặc định.
+    assert.equal(res.body.task.level, 'N2');
+    assert.notEqual(res.body.task.points, 500);
     const notes = await ld.get('/api/notifications');
     assert.ok(notes.body.items.some((n) => n.type === 'tu_ghi_nhan'));
     // Không giao được cho người khác khi không có quyền giao việc.
@@ -116,9 +118,13 @@ describe('Chuyên viên tự ghi nhận việc', () => {
   });
 
   it('lãnh đạo duyệt đề nghị → "Đang thực hiện", người đề nghị được báo; duyệt lần nữa thì báo đã xử lý', async () => {
-    const ok = await ld.post(`/api/tasks/${taskId}/request/approve`);
+    // Lãnh đạo chấm nhóm/điểm khi duyệt; điểm vượt mức của nhóm thì bị từ chối.
+    assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`).send({ level: 'N3', points: 400 })).status, 400);
+    const ok = await ld.post(`/api/tasks/${taskId}/request/approve`).send({ level: 'N3', points: 250 });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.task.status, 'dang_lam');
+    assert.equal(ok.body.task.level, 'N3');
+    assert.equal(ok.body.task.points, 250);
     assert.ok((await an.get('/api/notifications')).body.items.some((n) => n.type === 'duyet_de_nghi'));
     assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`)).status, 409);
   });

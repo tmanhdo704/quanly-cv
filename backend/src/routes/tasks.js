@@ -325,7 +325,8 @@ router.post('/', async (req, res) => {
  */
 async function createSelfReported(user, data, now) {
   if (data.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
-  const task = await prepareTask(user, { ...data, assignee: null, assignNow: false }, { now });
+  // Người đề nghị không tự chấm điểm: bỏ nhóm/điểm gửi lên, lấy theo danh mục hoặc điểm gợi ý; lãnh đạo chấm khi duyệt.
+  const task = await prepareTask(user, { ...data, level: undefined, points: undefined, assignee: null, assignNow: false }, { now });
   task.assignee = user._id;
   task.selfReported = true;
   task.assignedAt = now;
@@ -352,8 +353,18 @@ async function loadRequest(req) {
   return task;
 }
 
+// Lãnh đạo chấm nhóm/điểm khi duyệt (có thể giữ nguyên điểm đã điền sẵn).
+const approveSchema = z.object({ level: z.enum(LEVELS).optional(), points: z.number().positive().max(500).optional() });
+
 router.post('/:id/request/approve', async (req, res) => {
   const task = await loadRequest(req);
+  const data = parse(approveSchema, req.body ?? {});
+  if (data.level !== undefined || data.points !== undefined) {
+    const level = data.level ?? task.level;
+    const catalogPoints = task.catalog?.points != null && level === task.catalog.complexity ? task.catalog.points : null;
+    task.level = level;
+    task.points = await resolvePoints({ level, points: data.points, catalogPoints });
+  }
   const now = new Date();
   transition(task, STATUS.DANG_LAM, req.user, 'Duyệt đề nghị ghi nhận việc', now);
   await task.save();
