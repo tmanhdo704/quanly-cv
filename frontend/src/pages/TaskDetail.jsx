@@ -212,7 +212,7 @@ export default function TaskDetail() {
 
 /** Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị trạng thái do tiện ích đồng bộ. */
 function DnisNote() {
-  return <div className="alert alert-info small">Việc này xử lý trên DNIS, Rõ Việc chỉ hiển thị.</div>;
+  return <div className="alert alert-info small">Việc từ DNIS: xử lý trên DNIS. Chỉ gửi báo cáo ở đây khi DNIS không báo cáo được.</div>;
 }
 
 /** Ghi chú ngắn về vai trò của người xem (chỉ giữ những gì không có ở huy hiệu trạng thái). */

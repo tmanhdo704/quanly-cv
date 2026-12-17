@@ -45,12 +45,11 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     await markDnis(id);
     const d = await perms(id);
     assert.equal(d.permissions.dnis, true);
-    for (const k of ['canEdit', 'canAccept', 'canAsk', 'canStart', 'canSubmit', 'canReview', 'canReturn', 'canCancel', 'canTransfer', 'canAttachSource', 'canComment']) {
+    for (const k of ['canEdit', 'canAccept', 'canAsk', 'canStart', 'canReturn', 'canCancel', 'canTransfer', 'canAttachSource', 'canComment']) {
       assert.equal(d.permissions[k], false, k);
     }
     assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 403);
     assert.equal((await an.post(`/api/tasks/${id}/start`)).status, 403);
-    assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Xong')).status, 403);
     assert.equal((await an.post(`/api/tasks/${id}/comments`).send({ content: 'Ý kiến' })).status, 403);
     assert.equal((await tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Thử' })).status, 403);
     assert.equal((await tp.post(`/api/tasks/${id}/transfer`).send({ assignee: await anId(), reason: 'Chuyển thử nghiệm' })).status, 403);
@@ -61,12 +60,26 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     assert.equal((await M.Task.findById(id)).status, 'giao');
   });
 
-  it('chấm điểm KPI vẫn sửa được; duyệt báo cáo tay cũ cũng bị chặn', async () => {
+  it('việc DNIS vẫn gửi và duyệt được báo cáo kết quả ở Rõ Việc (việc không báo cáo được trên DNIS)', async () => {
+    const id = await create();
+    await markDnis(id);
+    await M.Task.updateOne({ _id: id }, { status: 'dang_lam' });
+    assert.equal((await perms(id)).permissions.dnis, true);
+    assert.equal((await an.get(`/api/tasks/${id}`)).body.permissions.canSubmit, true);
+    const sent = await an.post(`/api/tasks/${id}/submissions`).field('content', 'Đã họp xong, biên bản đính kèm');
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    assert.equal((await tp.get(`/api/tasks/${id}`)).body.permissions.canReview, true);
+    const ok = await tp.post(`/api/submissions/${sent.body.submission.id}/review`).send({ result: 'dat' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal((await M.Task.findById(id)).status, 'hoan_thanh');
+  });
+
+  it('chấm điểm KPI vẫn sửa được; báo cáo do tiện ích tự ghi từ DNIS thì duyệt trên DNIS', async () => {
     const id = await create();
     await markDnis(id);
     assert.equal((await tp.patch(`/api/tasks/${id}`).send({ share: 80, quantity: 2 })).status, 200);
     assert.equal((await perms(id)).permissions.canClassify, true);
-    const sub = await M.Submission.create({ task: id, submittedBy: await anId(), content: 'Cũ', submittedAt: new Date() });
+    const sub = await M.Submission.create({ task: id, submittedBy: await anId(), content: 'Tự ghi', submittedAt: new Date(), dnisActId: 'act-1' });
     await M.Task.updateOne({ _id: id }, { status: 'nop' });
     assert.equal((await tp.post(`/api/submissions/${sub._id}/review`).send({ result: 'dat' })).status, 403);
   });

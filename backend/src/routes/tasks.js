@@ -68,9 +68,9 @@ async function findVisibleTask(id, user) {
 }
 
 // Middleware dùng cho các route /:id có upload: kiểm tra quyền TRƯỚC khi nhận file.
-const loadTask = (check) => async (req, _res, next) => {
+const loadTask = (check, { allowDnis = false } = {}) => async (req, _res, next) => {
   req.task = await findVisibleTask(req.params.id, req.user);
-  await assertNotDnis(req.task); // việc có nguồn DNIS: đính kèm, báo cáo làm trên DNIS
+  if (!allowDnis) await assertNotDnis(req.task); // việc có nguồn DNIS: đính kèm văn bản gốc làm trên DNIS
   if (check) check(req.user, req.task);
   next();
 };
@@ -807,7 +807,8 @@ const requireCanSubmit = (user, task) => {
   }
 };
 
-router.post('/:id/submissions', loadTask(requireCanSubmit), uploadFilesChunked('files'), async (req, res) => {
+// Việc từ DNIS vẫn gửi được báo cáo kết quả ở đây: có việc không báo cáo được trên DNIS (không có dự thảo văn bản đi).
+router.post('/:id/submissions', loadTask(requireCanSubmit, { allowDnis: true }), uploadFilesChunked('files'), async (req, res) => {
   const { content } = parse(z.object({ content: z.string().trim().max(20000).optional() }), req.body ?? {});
   if (!content && !req.files?.length) throw badRequest('Nhập nội dung hoặc đính kèm ít nhất một file.');
   const task = req.task;

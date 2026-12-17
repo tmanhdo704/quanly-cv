@@ -119,9 +119,6 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     const pending = (await tp.get('/api/dnis-drafts')).body.items;
     const p = pending.find((x) => x.dnisId === '9002');
     assert.deepEqual(p.candidates.map((c) => c.id).sort(), [String(t1._id), String(t2._id)].sort());
-    // Việc có nguồn DNIS: báo cáo, duyệt, trả trong phần mềm bị chặn (làm trên DNIS)
-    const binh = await login(ctx.app, 'binh');
-    assert.equal((await binh.post(`/api/tasks/${t1._id}/submissions`).field('content', 'Đã trình')).status, 403);
     // Dữ liệu cũ: Bình đã báo cáo tay, lãnh đạo đã trả tay (dựng bằng model)
     const tpId = (await M.User.findOne({ username: 'tp' }))._id;
     const old = await M.Submission.create({ task: t1._id, submittedBy: t1.assignee, content: 'Đã trình', submittedAt: ago(30), review: { result: 'tra_lai', comment: 'Sửa lại', majorError: false, by: tpId, at: ago(15) } });
@@ -129,7 +126,6 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
       { _id: t1._id },
       { status: 'tra_lai', returnCount: 1, $push: { statusHistory: { $each: [{ from: 'dang_lam', to: 'nop', by: t1.assignee, at: ago(30) }, { from: 'nop', to: 'tra_lai', by: tpId, at: ago(15), note: 'Sửa lại' }] } } },
     );
-    assert.equal((await tp.post(`/api/submissions/${old._id}/review`).send({ result: 'dat' })).status, 403);
     // Lãnh đạo gắn: lần trình gắn vào báo cáo đã có; lần trả trùng lần trả tay
     assert.equal((await tp.post(`/api/dnis-drafts/${p.id}/link`).send({ task: String(t1._id) })).status, 200);
     await draftLog('9002', [...steps, { actId: '602', by: TP, to: [BINH], action: 'Trả Chuyên viên', at: ago(10) }]);

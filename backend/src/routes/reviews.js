@@ -38,7 +38,8 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   const task = await Task.findById(submission.task);
   if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy báo cáo kết quả.');
   if (!canManageTask(req.user, task)) throw forbidden('Bạn không có quyền duyệt công việc này.');
-  await assertNotDnis(task); // việc có nguồn DNIS: duyệt, trả làm trên DNIS
+  // Báo cáo do tiện ích tự ghi theo dự thảo DNIS thì duyệt, trả trên DNIS; báo cáo gửi tay ở Rõ Việc thì duyệt ở đây.
+  if (submission.dnisActId) await assertNotDnis(task);
   // Việc cập nhật liên tục: trả lại vẫn được ghi nhận nhưng không trừ điểm, nên không phải chọn loại.
   if (data.result === REVIEW_RESULT.TRA_LAI && data.majorError === undefined) {
     if (!task.continuous) throw badRequest('Chọn loại trả lại: sai sót lớn về nội dung (trừ điểm chất lượng) hay chỉ chỉnh sửa nhỏ (không trừ điểm).');

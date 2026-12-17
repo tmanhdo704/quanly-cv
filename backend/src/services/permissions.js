@@ -113,7 +113,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
   };
   if (dnis) {
     // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
-    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline'].includes(k)) perms[k] = false;
+    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canReview'].includes(k)) perms[k] = false;
   }
   return { ...perms, dnis };
 }
