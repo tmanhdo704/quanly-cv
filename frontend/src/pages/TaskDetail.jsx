@@ -187,6 +187,8 @@ export default function TaskDetail() {
         )}
       </section>
 
+      {p.canTransfer && <TransferSection task={task} onSaved={reload} />}
+
       <DraftsSection drafts={drafts} canManage={p.canReturn} onChange={reload} />
 
       <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} />
@@ -269,7 +271,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify || p.canTransfer;
+  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canStart || p.canEdit || p.canCancel || p.canAsk || p.canClassify;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -318,11 +320,6 @@ function Actions({ task, p, onChange }) {
             Sửa thông tin chấm điểm
           </button>
         )}
-        {p.canTransfer && (
-          <button className="btn" onClick={() => setModal('transfer')}>
-            Chuyển giao…
-          </button>
-        )}
         {p.canCancel && (
           <button className="btn btn-danger-outline" onClick={() => setModal('cancel')}>
             Huỷ công việc
@@ -331,7 +328,6 @@ function Actions({ task, p, onChange }) {
       </div>
       {modal === 'edit' && <EditModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
-      {modal === 'transfer' && <TransferModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'approve' && <ApproveRequestModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'reject' && <RejectRequestModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
@@ -610,14 +606,15 @@ function ClassifyModal({ task, onClose, onSaved }) {
 }
 
 /** Chuyển giao việc đang làm cho người khác (người cũ vẫn bị tính khối lượng giao, không tính hoàn thành). */
-function TransferModal({ task, onClose, onSaved }) {
+function TransferSection({ task, onSaved }) {
   const navigate = useNavigate();
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({ assignee: '', deadline: toDateInput(task.deadline), reason: '' });
   const { busy, error, run } = useAction();
   const minDate = todayInput();
   return (
-    <Modal title="Chuyển giao cho người khác" onClose={onClose}>
+    <section className="card">
+      <h2>Chuyển giao cho người khác</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -628,7 +625,6 @@ function TransferModal({ task, onClose, onSaved }) {
               ...(form.deadline && form.deadline !== toDateInput(task.deadline) ? { deadline: form.deadline } : {}),
             });
             onSaved();
-            onClose();
             navigate(`/viec/${created.id}`);
           });
         }}
@@ -658,12 +654,9 @@ function TransferModal({ task, onClose, onSaved }) {
           <button className="btn btn-primary" disabled={busy || !form.assignee}>
             Chuyển giao
           </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Đóng
-          </button>
         </div>
       </form>
-    </Modal>
+    </section>
   );
 }
 
@@ -678,10 +671,11 @@ function selfReportNote(task) {
 
 const requestRejected = (task) => task.status === 'huy' && task.statusHistory?.at(-1)?.from === 'de_nghi';
 
-/** Duyệt đề nghị ghi nhận việc: lãnh đạo chấm nhóm và điểm (điền sẵn điểm gợi ý hoặc điểm danh mục). */
+/** Duyệt đề nghị ghi nhận việc: lãnh đạo tự chọn nhóm và điểm (chỉ điền sẵn khi việc lấy từ danh mục). */
 function ApproveRequestModal({ task, onClose, onSaved }) {
   const { user } = useAuth();
-  const [score, setScore] = useState({ level: levelOf(task), points: task.points ?? task.catalog?.points ?? '' });
+  const cat = task.catalog?.points != null ? task.catalog : null;
+  const [score, setScore] = useState({ level: cat?.complexity ?? '', points: cat?.points ?? '' });
   const { busy, error, run } = useAction();
   const scored = user?.unit?.kind !== 'vien_chuc';
   return (

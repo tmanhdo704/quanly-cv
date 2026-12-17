@@ -119,6 +119,8 @@ describe('Chuyên viên tự ghi nhận việc', () => {
 
   it('lãnh đạo duyệt đề nghị → "Đang thực hiện", người đề nghị được báo; duyệt lần nữa thì báo đã xử lý', async () => {
     // Lãnh đạo chấm nhóm/điểm khi duyệt; điểm vượt mức của nhóm thì bị từ chối.
+    assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`)).status, 400, 'phải chọn nhóm và điểm');
+    assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`).send({ level: 'N3' })).status, 400, 'thiếu điểm');
     assert.equal((await ld.post(`/api/tasks/${taskId}/request/approve`).send({ level: 'N3', points: 400 })).status, 400);
     const ok = await ld.post(`/api/tasks/${taskId}/request/approve`).send({ level: 'N3', points: 250 });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));

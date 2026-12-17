@@ -71,17 +71,17 @@ export default function TaskNew() {
     description: '',
     assignee: '',
     deadline: '',
-    priority: 'trung_binh',
+    priority: '',
     assignNow: true,
     unplanned: false,
     continuous: false,
   });
   const groupPoints = useGroupPoints();
-  const [score, setScore] = useState({ level: 'N2', points: groupPoints.N2 });
+  const [score, setScore] = useState({ level: '', points: '' }); // bắt người dùng tự chọn nhóm; điểm gợi ý theo nhóm đã chọn
   const [scoreTouched, setScoreTouched] = useState(false);
   // Điểm gợi ý tải xong sau khi mở trang: cập nhật nếu người dùng chưa sửa.
   useEffect(() => {
-    if (!scoreTouched && !item) setScore((sc) => ({ ...sc, points: groupPoints[sc.level] }));
+    if (!scoreTouched && !item && score.level) setScore((sc) => ({ ...sc, points: groupPoints[sc.level] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupPoints]);
   // Người phối hợp: mỗi người một tỷ trọng; phần còn lại là của người chủ trì.
@@ -181,8 +181,9 @@ export default function TaskNew() {
         <Field label="Hạn xử lý *">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
         </Field>
-        <Field label="Mức độ ưu tiên">
-          <select value={form.priority} onChange={set('priority')}>
+        <Field label="Mức độ ưu tiên *">
+          <select value={form.priority} onChange={set('priority')} required>
+            <option value="">— Chọn mức độ —</option>
             {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}

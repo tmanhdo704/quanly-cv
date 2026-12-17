@@ -152,9 +152,11 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.equal((await cv1.post(`/api/tasks/${taskId}/start`)).status, 200);
   });
 
-  it('sau khi nhận vẫn gửi ý kiến được; lãnh đạo đổi hạn theo ý kiến (lưu lịch sử, báo người làm)', async () => {
+  it('sau khi nhận không còn gửi ý kiến; lãnh đạo vẫn đổi hạn (lưu lịch sử, báo người làm)', async () => {
     const before = (await tp.get(`/api/tasks/${taskId}`)).body;
-    assert.equal((await cv1.get(`/api/tasks/${taskId}`)).body.permissions.canAsk, true);
+    const p = (await cv1.get(`/api/tasks/${taskId}`)).body.permissions;
+    assert.deepEqual([p.canAsk, p.canComment], [false, false]);
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/comments`).send({ content: 'Em hỏi thêm' })).status, 409);
     const res = await tp.patch(`/api/tasks/${taskId}`).send({ deadline: inDays(30) });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const t = (await tp.get(`/api/tasks/${taskId}`)).body.task;
@@ -222,11 +224,10 @@ describe('Vòng đời công việc và phân quyền', () => {
   });
 
   it('trao đổi trong công việc', async () => {
-    assert.equal((await cv1.post(`/api/tasks/${taskId}/comments`).send({ content: 'Em cảm ơn anh' })).status, 201);
+    // Việc đã tiếp nhận thì hết trao đổi; người không liên quan không thấy việc.
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/comments`).send({ content: 'Em cảm ơn anh' })).status, 409);
     assert.equal((await cv2.post(`/api/tasks/${taskId}/comments`).send({ content: 'Chen ngang' })).status, 404);
-    const list = await tp.get(`/api/tasks/${taskId}/comments`);
-    assert.equal(list.body.items.length, 1);
-    assert.equal(list.body.items[0].author.name, 'Chuyên viên Một');
+    assert.equal((await tp.get(`/api/tasks/${taskId}/comments`)).body.items.length, 0);
   });
 
   it('huỷ việc cần lý do', async () => {

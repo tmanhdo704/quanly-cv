@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, attachFiles, fileUrl } from '../api/client.js';
-import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
+import { emptyRow, rowsError, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, formatDateTime } from '../labels.js';
 import { useOnDataChange } from '../live.js';
@@ -78,7 +78,7 @@ function AddTasks({ doc, onDone }) {
           title: r.title,
           assignee: r.assignee?.id ?? '',
           deadline: r.deadline ?? '',
-          level: r.level ?? 'N2',
+          level: r.catalogItem ? (r.level ?? '') : '', // không có danh mục: người giao tự chọn
           catalogItem: r.catalogItem,
           reasons: r.reasons,
         })),
@@ -127,6 +127,7 @@ function AddTasks({ doc, onDone }) {
         e.preventDefault();
         const tasks = rowsToPayload(rows);
         if (!tasks.length) return setError(new Error('Nhập ít nhất một dòng công việc.'));
+        if (rowsError(rows)) return setError(rowsError(rows));
         // Văn bản từ DNIS còn trong hộp chờ của lãnh đạo: thường chuyển trên DNIS để tiện ích tự giao; giao tay thì hỏi lại.
         if (
           viaDnis &&

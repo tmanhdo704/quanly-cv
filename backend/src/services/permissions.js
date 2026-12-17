@@ -77,6 +77,9 @@ export function taskVisibilityFilter(user) {
   return { ...unit, $or: [{ assignee: user._id }, { createdBy: user._id }] };
 }
 
+/** Trạng thái còn trao đổi ý kiến: chờ lãnh đạo duyệt đề nghị, hoặc chờ tiếp nhận. Đã nhận việc thì không trao đổi nữa. */
+export const COMMENT_STATUSES = ['de_nghi', 'giao'];
+
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
 export function taskPermissions(user, task, { dnis = false } = {}) {
   const manage = canManageTask(user, task);
@@ -89,8 +92,8 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     canEdit: manage && open,
     canAssign: manage && can(user, 'giao_viec') && task.status === 'tao',
     canAccept: isAssignee && !coordinator && task.status === 'giao',
-    // Gửi ý kiến cho người giao (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…), kể cả sau khi đã nhận; lãnh đạo sửa việc theo ý kiến.
-    canAsk: isAssignee && !coordinator && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status),
+    // Gửi ý kiến cho người giao chỉ trước khi tiếp nhận (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…); nhận việc rồi thì hết trao đổi.
+    canAsk: isAssignee && !coordinator && COMMENT_STATUSES.includes(task.status),
     canStart: isAssignee && !coordinator && task.status === 'nhan',
     canSubmit: isAssignee && !coordinator && ['dang_lam', 'tra_lai'].includes(task.status),
     canReview: manage && task.status === 'nop',
@@ -106,7 +109,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     // Chuyển giao cho người khác khi người đang làm không hoàn thành được (việc cũ vẫn tính vào khối lượng giao của họ).
     canTransfer: manage && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
     // Người phối hợp không gửi ý kiến trao đổi.
-    canComment: !(isAssignee && coordinator && !manage),
+    canComment: COMMENT_STATUSES.includes(task.status) && !(isAssignee && coordinator && !manage),
   };
   if (dnis) {
     // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).

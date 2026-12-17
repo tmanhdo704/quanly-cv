@@ -35,9 +35,9 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     const id = await create();
     const d = await perms(id);
     assert.equal(d.permissions.dnis, false);
+    assert.equal((await tp.post(`/api/tasks/${id}/comments`).send({ content: 'Ổn' })).status, 201);
     assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 200);
     assert.equal((await an.post(`/api/tasks/${id}/start`)).status, 200);
-    assert.equal((await tp.post(`/api/tasks/${id}/comments`).send({ content: 'Ổn' })).status, 201);
   });
 
   it('tiếp nhận, bắt đầu, báo cáo, duyệt, huỷ, chuyển giao, sửa, ghi lần bị trả, trao đổi: đều 403', async () => {

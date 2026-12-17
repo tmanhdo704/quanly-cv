@@ -33,15 +33,16 @@ export function PointsFields({ value, onChange, catalog }) {
   if (user?.unit?.kind === 'vien_chuc') return null;
   const fromCatalog = catalog?.points != null && value.level === catalog.complexity && Number(value.points) === catalog.points;
   const setLevel = (level) => {
-    const points = catalog?.points != null && level === catalog.complexity ? catalog.points : groupPoints[level];
+    const points = !level ? '' : catalog?.points != null && level === catalog.complexity ? catalog.points : groupPoints[level];
     onChange({ level, points });
   };
   const max = LEVEL_MAX_POINTS[value.level];
-  const over = Number(value.points) > max && !fromCatalog;
+  const over = value.level && Number(value.points) > max && !fromCatalog;
   return (
     <div className="grid-2">
       <Field label="Nhóm sản phẩm/công việc">
-        <select value={value.level} onChange={(e) => setLevel(e.target.value)}>
+        <select value={value.level} onChange={(e) => setLevel(e.target.value)} required>
+          <option value="">— Chọn nhóm —</option>
           {LEVELS.map((lv) => (
             <option key={lv} value={lv}>
               {LEVEL_LABELS[lv]}
@@ -51,7 +52,7 @@ export function PointsFields({ value, onChange, catalog }) {
       </Field>
       <Field
         label="Điểm chấm"
-        hint={fromCatalog ? 'Theo danh mục' : `Tối đa ${max} điểm`}
+        hint={fromCatalog ? 'Theo danh mục' : value.level ? `Tối đa ${max} điểm` : 'Chọn nhóm trước'}
       >
         <input
           className="input-narrow"
@@ -61,6 +62,7 @@ export function PointsFields({ value, onChange, catalog }) {
           step="1"
           value={value.points}
           onChange={(e) => onChange({ ...value, points: e.target.value })}
+          disabled={!value.level}
           required
         />
         {over && <span className="field-hint danger">Vượt điểm tối đa của nhóm {value.level}.</span>}
@@ -88,6 +90,7 @@ export function ContinuousField({ checked, onChange }) {
 
 /** Giá trị gửi lên máy chủ: việc giữ đúng điểm của danh mục thì không gửi điểm (máy chủ lấy theo danh mục). */
 export function pointsPayload(value, catalog) {
+  if (!value.level) return {};
   const fromCatalog = catalog?.points != null && value.level === catalog.complexity && Number(value.points) === catalog.points;
   return fromCatalog ? { level: value.level } : { level: value.level, points: Number(value.points) };
 }

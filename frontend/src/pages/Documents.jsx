@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, attachFiles, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
+import { emptyRow, rowsError, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, todayInput } from '../labels.js';
 import { useOnDataChange } from '../live.js';
@@ -194,6 +194,7 @@ export function DocumentNew() {
     e.preventDefault();
     const tasks = rowsToPayload(rows);
     if (!tasks.length) return setError(new Error('Thêm ít nhất một dòng công việc để giao việc.'));
+    if (rowsError(rows)) return setError(rowsError(rows));
     run(async () => {
       const { document } = await api.post('/documents', { ...form, tasks });
       if (files.length) {

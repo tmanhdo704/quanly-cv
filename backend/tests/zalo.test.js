@@ -153,14 +153,14 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     await hook(code, 'chat-tp');
     const id = (await assign('an', { title: 'Kiểm tra di tích' })).body.task.id;
     sent = [];
-    assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 200);
-    assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']); // người thao tác (An) không tự nhận
-    assert.match(sent[0].text, /An đã tiếp nhận công việc "Kiểm tra di tích"/);
-    sent = [];
     assert.equal((await tp.post(`/api/tasks/${id}/comments`).send({ content: 'Nhớ chụp ảnh hiện trạng' })).status, 201);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);
     assert.match(sent[0].text, /Nhớ chụp ảnh hiện trạng/);
     assert.ok(sent[0].text.includes(`/viec/${id}`));
+    sent = [];
+    assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 200);
+    assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']); // người thao tác (An) không tự nhận
+    assert.match(sent[0].text, /An đã tiếp nhận công việc "Kiểm tra di tích"/);
     sent = [];
     assert.equal((await tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Không làm nữa' })).status, 200);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);

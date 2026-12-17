@@ -56,8 +56,8 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
     assert.equal((await binh.get('/api/sync')).body.counts.moi, 0);
     assert.equal((await binh.get('/api/tasks?scope=assigned&status=giao')).body.items.length, 0);
-    // Người chủ trì vẫn gửi ý kiến được
-    assert.equal((await an.post(`/api/tasks/${main}/comments`).send({ content: 'Cần thêm số liệu' })).status, 201);
+    // Chủ trì đã nhận việc thì cũng hết trao đổi ý kiến
+    assert.equal((await an.post(`/api/tasks/${main}/comments`).send({ content: 'Cần thêm số liệu' })).status, 409);
     assert.equal(b.permissions.canSubmit, false);
     assert.equal((await binh.post(`/api/tasks/${ph}/submissions`).field('content', 'Phần của tôi')).status, 409);
 

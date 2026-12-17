@@ -1,7 +1,7 @@
 import { LEVELS, todayInput } from '../labels.js';
 import { IconPlus } from './icons.jsx';
 
-export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', level: 'N2' });
+export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', level: '' }); // mức độ để trống, người giao tự chọn
 
 /**
  * Bảng nhập nhiều công việc một lúc (giao việc từ văn bản đến, không dùng ở màn giao việc trực tiếp).
@@ -19,7 +19,7 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
               <th>Nội dung công việc *</th>
               <th>Người thực hiện *</th>
               <th>Hạn xử lý</th>
-              <th>Mức độ</th>
+              <th>Mức độ *</th>
               <th />
             </tr>
           </thead>
@@ -72,7 +72,8 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
                   />
                 </td>
                 <td data-label="Mức độ">
-                  <select value={r.level} onChange={(e) => update(r.key, 'level', e.target.value)} aria-label={`Mức độ dòng ${i + 1}`}>
+                  <select value={r.level} onChange={(e) => update(r.key, 'level', e.target.value)} required aria-label={`Mức độ dòng ${i + 1}`}>
+                    <option value="">— Chọn —</option>
                     {LEVELS.map((v) => (
                       <option key={v} value={v}>
                         {v}
@@ -105,3 +106,9 @@ export const rowsToPayload = (rows) =>
   rows
     .filter((r) => r.title.trim() || r.assignee)
     .map((r) => ({ title: r.title.trim(), assignee: r.assignee, deadline: r.deadline || undefined, level: r.level, catalogItem: r.catalogItem?.id }));
+
+/** Báo dòng nào chưa chọn mức độ (chỉ xét dòng có nhập), không có lỗi thì trả null. */
+export const rowsError = (rows) => {
+  const bad = rows.map((r, i) => (r.title.trim() || r.assignee) && !r.level ? i + 1 : 0).filter(Boolean);
+  return bad.length ? new Error(`Chọn mức độ cho dòng ${bad.join(', ')}.`) : null;
+};

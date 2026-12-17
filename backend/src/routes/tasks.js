@@ -20,11 +20,12 @@ import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
-import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
+import { inUnit, unitFilter, unitIdOf, unitOfUser } from '../services/units.js';
 import { notify } from '../services/notify.js';
 import { cancelCoordinators, followsMain, NOT_COORDINATOR, reopenCoordinators, startCoordinator } from '../services/coordination.js';
 import { assertNotDnis, isDnisTask } from '../services/dnisGuard.js';
 import {
+  COMMENT_STATUSES,
   canAssignTo,
   canManageTask,
   canViewTask,
@@ -359,6 +360,13 @@ const approveSchema = z.object({ level: z.enum(LEVELS).optional(), points: z.num
 router.post('/:id/request/approve', async (req, res) => {
   const task = await loadRequest(req);
   const data = parse(approveSchema, req.body ?? {});
+  // Lãnh đạo bắt buộc tự chọn nhóm (và điểm, trừ khi lấy theo danh mục); đơn vị viên chức không chấm điểm.
+  const scored = unitOfUser(req.user)?.kind !== 'vien_chuc';
+  if (scored) {
+    if (!data.level) throw badRequest('Chọn nhóm sản phẩm/công việc trước khi duyệt.');
+    const fromCatalog = task.catalog?.points != null && data.level === task.catalog.complexity;
+    if (data.points === undefined && !fromCatalog) throw badRequest('Nhập điểm chấm trước khi duyệt.');
+  }
   if (data.level !== undefined || data.points !== undefined) {
     const level = data.level ?? task.level;
     const catalogPoints = task.catalog?.points != null && level === task.catalog.complexity ? task.catalog.points : null;
@@ -824,6 +832,7 @@ router.post('/:id/comments', async (req, res) => {
     throw forbidden('Người phối hợp chỉ xem và nhận thông báo, không gửi ý kiến. Người chủ trì gửi ý kiến.');
   }
   await assertNotDnis(task);
+  if (!COMMENT_STATUSES.includes(task.status)) throw conflict('Việc đã tiếp nhận thì không còn trao đổi ý kiến.');
   const { content } = parse(z.object({ content: z.string().trim().min(1, 'Nhập nội dung').max(5000) }), req.body);
   const comment = await Comment.create({ task: task._id, author: req.user._id, content });
   await comment.populate('author', 'name role');

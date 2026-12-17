@@ -45,10 +45,10 @@ describe('Trang tổng quan', () => {
 
   it('trưởng phòng: thấy cần duyệt, ý kiến, khối lượng theo người; không còn từ chối, gia hạn, quá hạn', async () => {
     const t = (await give(tp, u.cv1, 'Cần duyệt', 4)).body.task.id;
+    await cv1.post(`/api/tasks/${t}/comments`).send({ content: 'Anh xem giúp em' });
     await cv1.post(`/api/tasks/${t}/accept`);
     await cv1.post(`/api/tasks/${t}/start`);
     await cv1.post(`/api/tasks/${t}/submissions`).field('content', 'Xong');
-    await cv1.post(`/api/tasks/${t}/comments`).send({ content: 'Anh xem giúp em' });
 
     const d = await tp.get('/api/dashboard');
     assert.equal(d.status, 200);
