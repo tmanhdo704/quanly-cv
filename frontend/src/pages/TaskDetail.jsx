@@ -15,7 +15,7 @@ import {
   catalogName,
 } from '../labels.js';
 import { RequestModal } from '../components/TaskActions.jsx';
-import { ContinuousField, PointsFields, pointsPayload, QuantityField, UnplannedField } from '../components/KpiFields.jsx';
+import { ContinuousField, PointsFields, pointsPayload, UnplannedField } from '../components/KpiFields.jsx';
 import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
@@ -277,7 +277,7 @@ function Actions({ task, p, onChange }) {
       <div className="row">
         {p.canDecideRequest && (
           <>
-            <button className="btn btn-primary" disabled={busy} onClick={() => act('request/approve')}>
+            <button className="btn btn-primary" disabled={busy} onClick={() => setModal('approve')}>
               <IconCheck size={16} />
               Duyệt
             </button>
@@ -333,6 +333,7 @@ function Actions({ task, p, onChange }) {
       {modal === 'classify' && <ClassifyModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'transfer' && <TransferModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'cancel' && <CancelModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
+      {modal === 'approve' && <ApproveRequestModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'reject' && <RejectRequestModal task={task} onClose={() => setModal(null)} onSaved={onChange} />}
       {modal === 'request' && <RequestModal task={task} onClose={() => setModal(null)} onDone={onChange} />}
     </div>
@@ -397,7 +398,6 @@ function EditModal({ task, onClose, onSaved }) {
     priority: task.priority,
     deadline: toDateInput(task.deadline),
     assignee: task.assignee?.id ?? '',
-    quantity: task.quantity ?? 1,
     share: task.share ?? 100,
     unplanned: Boolean(task.unplanned),
     continuous: Boolean(task.continuous),
@@ -410,7 +410,6 @@ function EditModal({ task, onClose, onSaved }) {
     e.preventDefault();
     const body = { title: form.title, description: form.description, priority: form.priority, unplanned: form.unplanned, continuous: form.continuous };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
-    if (Number(form.quantity) !== (task.quantity ?? 1)) body.quantity = Number(form.quantity);
     if (Number(form.share) !== (task.share ?? 100)) body.share = Number(form.share);
     if (canEditDeadline && form.deadline !== toDateInput(task.deadline)) body.deadline = form.deadline;
     if (early && form.assignee !== (task.assignee?.id ?? '')) body.assignee = form.assignee || null;
@@ -436,7 +435,6 @@ function EditModal({ task, onClose, onSaved }) {
           <textarea rows={4} value={form.description} onChange={set('description')} />
         </Field>
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
-        <QuantityField value={form.quantity} output={task.catalog?.output} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
         <UnplannedField checked={form.unplanned} onChange={(v) => setForm({ ...form, unplanned: v })} />
         <ContinuousField checked={form.continuous} onChange={(v) => setForm({ ...form, continuous: v })} />
         <div className="grid-2">
@@ -516,7 +514,7 @@ function KpiMeta({ task }) {
       <div>
         <dt>Khối lượng</dt>
         <dd>
-          {num(qty)} sản phẩm · {TASK_ROLE_LABELS[task.role ?? 'chu_tri']} {share}%
+          {qty !== 1 && `${num(qty)} sản phẩm · `}{TASK_ROLE_LABELS[task.role ?? 'chu_tri']} {share}%
           {points != null && <div className="muted small">Quy đổi: {num(qty * coefOf(points) * (share / 100))}</div>}
           {task.status === 'hoan_thanh' && task.quantityDone != null && <div className="muted small">Hoàn thành: {num(task.quantityDone)}</div>}
         </dd>
@@ -546,8 +544,6 @@ function ClassifyModal({ task, onClose, onSaved }) {
   const done = task.status === 'hoan_thanh';
   const late = done && !task.deadlineTentative && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   const [form, setForm] = useState({
-    quantity: task.quantity ?? 1,
-    quantityDone: task.quantityDone ?? task.quantity ?? 1,
     share: task.share ?? 100,
     unplanned: Boolean(task.unplanned),
     continuous: Boolean(task.continuous),
@@ -560,11 +556,9 @@ function ClassifyModal({ task, onClose, onSaved }) {
   const submit = (e) => {
     e.preventDefault();
     const body = {
-      quantity: Number(form.quantity),
       share: Number(form.share),
       unplanned: form.unplanned,
       continuous: form.continuous,
-      ...(done ? { quantityDone: Number(form.quantity) === 1 ? 1 : Number(form.quantityDone) } : {}),
     };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
     if (late && (form.objective !== Boolean(task.objectiveDelay) || (form.objective && form.objectiveNote !== (task.objectiveDelay?.note ?? '')))) {
@@ -581,16 +575,10 @@ function ClassifyModal({ task, onClose, onSaved }) {
       <form onSubmit={submit}>
         <ErrorBox error={error} />
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
-        <QuantityField value={form.quantity} output={task.catalog?.output} onChange={(v) => setValue('quantity', v)} />
         <div className="grid-2">
           <Field label="Tỷ lệ tham gia (%)">
             <input type="number" min="1" max="100" value={form.share} onChange={(e) => setValue('share', e.target.value)} />
           </Field>
-          {done && Number(form.quantity) !== 1 && (
-            <Field label="Số lượng hoàn thành">
-              <input type="number" min="0" max={form.quantity} step="0.1" value={form.quantityDone} onChange={(e) => setValue('quantityDone', e.target.value)} />
-            </Field>
-          )}
         </div>
         <UnplannedField checked={form.unplanned} onChange={(v) => setValue('unplanned', v)} />
         <ContinuousField checked={form.continuous} onChange={(v) => setValue('continuous', v)} />
@@ -689,6 +677,40 @@ function selfReportNote(task) {
 }
 
 const requestRejected = (task) => task.status === 'huy' && task.statusHistory?.at(-1)?.from === 'de_nghi';
+
+/** Duyệt đề nghị ghi nhận việc: lãnh đạo chấm nhóm và điểm (điền sẵn điểm gợi ý hoặc điểm danh mục). */
+function ApproveRequestModal({ task, onClose, onSaved }) {
+  const { user } = useAuth();
+  const [score, setScore] = useState({ level: levelOf(task), points: task.points ?? task.catalog?.points ?? '' });
+  const { busy, error, run } = useAction();
+  const scored = user?.unit?.kind !== 'vien_chuc';
+  return (
+    <Modal title="Duyệt đề nghị ghi nhận việc" onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            await api.post(`/tasks/${task.id}/request/approve`, scored ? pointsPayload(score, task.catalog) : {});
+            onSaved();
+            onClose();
+          });
+        }}
+      >
+        <ErrorBox error={error} />
+        <p className="small muted">{task.title}</p>
+        {scored && <PointsFields value={score} onChange={setScore} catalog={task.catalog} />}
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy}>
+            Duyệt
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Đóng
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function RejectRequestModal({ task, onClose, onSaved }) {
   const [reason, setReason] = useState('');
@@ -992,8 +1014,6 @@ function SubmitForm({ task, onDone }) {
 
 function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [comment, setComment] = useState('');
-  const qty = task.quantity ?? 1;
-  const [quantityDone, setQuantityDone] = useState(qty);
   const [objective, setObjective] = useState({ on: false, note: '' });
   // Trả lại: bắt buộc chọn sai sót lớn (trừ 25% chất lượng) hay chỉnh sửa nhỏ (không trừ).
   const [majorError, setMajorError] = useState(null);
@@ -1002,7 +1022,6 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
     run(async () => {
       const body = { result, comment: comment.trim() || undefined };
       if (result === 'dat') {
-        body.quantityDone = Number(quantityDone);
         if (scoring?.late && objective.on) body.objectiveDelay = objective.note.trim();
       } else if (!task.continuous) body.majorError = majorError;
       await api.post(`/submissions/${s.id}/review`, body);
@@ -1040,11 +1059,6 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
           <fieldset className="fieldset">
             <legend>Khi phê duyệt</legend>
             <div className="score-grid">
-              {qty !== 1 && (
-                <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}`}>
-                  <input type="number" min="0" max={qty} step="0.1" value={quantityDone} onChange={(e) => setQuantityDone(e.target.value)} />
-                </Field>
-              )}
               <div className="field">
                 <span className="field-label">Tự tính</span>
                 <span>

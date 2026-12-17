@@ -1,56 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { DEFAULT_LEVEL_POINTS, foldVietnamese, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS } from '../labels.js';
+import { DEFAULT_LEVEL_POINTS, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS } from '../labels.js';
 import { Field } from './ui.jsx';
-
-// Sản phẩm đầu ra đếm được theo từng cái (đã bỏ dấu) → đơn vị hiển thị. Giấy mời là một văn bản nên không tính.
-const COUNTABLE = [
-  [/\bho so\b/, 'hồ sơ'],
-  [/\bluot\b/, 'lượt'],
-  [/\btin,? bai\b/, 'tin, bài'],
-  [/\bgiay (?!moi\b)\p{L}/u, 'giấy'],
-];
-
-/** Đơn vị đếm của sản phẩm đầu ra (ví dụ "hồ sơ"), hoặc null nếu việc chỉ ra một sản phẩm (báo cáo, kế hoạch…). */
-export function countUnit(output) {
-  const s = foldVietnamese(output ?? '');
-  return COUNTABLE.find(([re]) => re.test(s))?.[1] ?? null;
-}
-
-/**
- * Số lượng sản phẩm giao: khối lượng = số lượng × hệ số × tỷ lệ tham gia.
- * Chỉ hiện ô nhập khi sản phẩm đầu ra đếm được (hồ sơ, giấy, tin bài…) hoặc đã có số lượng khác 1;
- * việc khác (báo cáo, kế hoạch…) để 1, có ô tích để mở khi cần.
- */
-export function QuantityField({ value, onChange, output }) {
-  const unit = countUnit(output);
-  const [open, setOpen] = useState(false);
-  if (!unit && !open && Number(value) === 1) {
-    return (
-      <label className="check">
-        <input type="checkbox" checked={false} onChange={() => setOpen(true)} /> Việc gồm nhiều sản phẩm
-      </label>
-    );
-  }
-  return (
-    <Field label={unit ? `Số ${unit} giao` : 'Số lượng sản phẩm giao'}>
-      <input className="input-narrow" type="number" min="0.1" max="1000" step="0.1" value={value} onChange={(e) => onChange(e.target.value)} required />
-      {!unit && (
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => {
-            onChange(1);
-            setOpen(false);
-          }}
-        >
-          Chỉ một sản phẩm
-        </button>
-      )}
-    </Field>
-  );
-}
 
 /** Điểm gợi ý theo nhóm do lãnh đạo đặt ở trang Đánh giá (mặc định 50/110/220/320/420). */
 let cached = null;
