@@ -154,7 +154,7 @@ export default function DocumentImport() {
           : files.ok
             ? `Đã đọc ${files.ok} file của ${existing.length} văn bản đã có`
             : `Chưa lấy được file cho ${existing.length} văn bản đã có`;
-      setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote} Mở từng văn bản ở mục "Chờ xử lý" để giao việc.`);
+      setNote(`${head}${res.duplicates ? `, bỏ qua ${res.duplicates} văn bản đã có` : ''}.${failNote}`);
     });
 
   return (
@@ -173,7 +173,6 @@ export default function DocumentImport() {
         <li>Bôi đen các dòng cần lấy (kéo chuột từ cột Trích yếu dòng đầu đến cột cuối của dòng cuối), hoặc bấm <strong>Ctrl+A</strong> (⌘A trên Mac) để chọn cả trang.</li>
         <li>Bấm <strong>Ctrl+C</strong> (⌘C), rồi bấm vào ô dưới đây và <strong>Ctrl+V</strong> (⌘V).</li>
       </ol>
-      <p className="muted small">Văn bản đã nhập trước đó (cùng số ký hiệu và ngày) sẽ tự bỏ qua, nên dán lại cả trang cũng không bị trùng. File PDF tải từ DNIS rồi đính kèm trong từng văn bản.</p>
 
       <textarea className="paste-box" rows={4} placeholder="Bấm vào đây rồi dán (Ctrl+V / ⌘V)…" onPaste={onPaste} value="" onChange={() => {}} aria-label="Ô dán bảng văn bản từ DNIS" />
       <ErrorBox error={error} />

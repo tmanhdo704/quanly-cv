@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api, attachFiles } from '../api/client.js';
 import { isPdf, matchPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
 import { ErrorBox, useAction, useApi } from './ui.jsx';
 
@@ -43,7 +43,7 @@ export default function PdfAttach({ refreshKey }) {
       for (const r of ready) byDoc.set(r.docId, [...(byDoc.get(r.docId) ?? []), r]);
       for (const [docId, items] of byDoc) {
         const fd = new FormData();
-        items.forEach((r) => fd.append('files', r.file));
+        await attachFiles(fd, items.map((r) => r.file));
         await api.post(`/documents/${docId}/files`, fd);
         // File khớp theo số ký hiệu trong nội dung là bản chính → đặt lên đầu nội dung.
         const texts = [...items].sort((a, b) => (b.how.includes('nội dung') ? 1 : 0) - (a.how.includes('nội dung') ? 1 : 0)).map((r) => r.text).filter(Boolean);
@@ -56,10 +56,6 @@ export default function PdfAttach({ refreshKey }) {
   return (
     <section className="subsection">
       <h2>2. Gắn file PDF vào văn bản</h2>
-      <p className="muted small">
-        Tải file PDF của văn bản từ DNIS (biểu tượng ở cột Files), rồi kéo thả tất cả vào đây. Phần mềm đọc chữ trong file ngay trên máy này, tìm số ký hiệu để gắn
-        vào đúng văn bản. Nội dung đọc được dùng để đề xuất giao việc và tìm hạn xử lý.
-      </p>
       <label
         className={`drop-zone ${over ? 'over' : ''}`}
         onDragOver={(e) => {

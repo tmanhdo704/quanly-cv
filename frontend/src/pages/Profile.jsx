@@ -28,7 +28,6 @@ export default function Profile() {
             </div>
           ))}
         </dl>
-        <p className="muted small">Cần sửa họ tên, chức vụ hoặc đơn vị, đồng chí báo cho quản trị hệ thống.</p>
       </section>
       <ZaloConnect />
       <DnisExtension />

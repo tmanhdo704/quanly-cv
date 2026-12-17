@@ -1,5 +1,6 @@
 import { ACTIVE_STATUSES, STATUS } from '../constants.js';
 import { Task } from '../models/Task.js';
+import { NOT_COORDINATOR } from './coordination.js';
 import { countPendingDocuments } from './documents.js';
 import { can, isLeader, taskVisibilityFilter } from './permissions.js';
 import { unitFilter, unitIdOf } from './units.js';
@@ -14,7 +15,7 @@ export async function navCounts(user) {
   const mine = (filter) => count({ assignee: user._id, ...filter });
 
   const [moi, dangLam, choDuyetCuaToi] = await Promise.all([
-    mine({ status: STATUS.GIAO }),
+    mine({ status: STATUS.GIAO, ...NOT_COORDINATOR }), // người phối hợp không phải tiếp nhận
     mine({ status: { $in: [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI] } }),
     mine({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
   ]);

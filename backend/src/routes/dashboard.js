@@ -3,12 +3,14 @@ import { ACTIVE_STATUSES, ROLES, STATUS } from '../constants.js';
 import { Document, Notification } from '../models/index.js';
 import { documentProgress, withProgress } from '../services/documents.js';
 import { Task } from '../models/Task.js';
+import { followsMain } from '../services/coordination.js';
 import { User } from '../models/User.js';
 import { currentPeriodValue, periodRange } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
 import { can, taskVisibilityFilter } from '../services/permissions.js';
 import { sameId } from '../utils.js';
 import { unitFilter, unitIdOf } from '../services/units.js';
+import { draftTaskIds, taskOrigin } from '../services/origin.js';
 import { serializeTask } from './tasks.js';
 
 /**
@@ -19,12 +21,13 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document role coordinationOf';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
-const brief = (t, now) => {
+// `viaDraft`: tập id việc có dự thảo DNIS đang theo dõi (xem services/origin.js), để ghi nguồn DNIS / việc riêng.
+const brief = (t, now, viaDraft) => {
   const s = serializeTask(t, now);
   delete s.statusHistory;
-  return { ...s, lastChangeAt: lastChangeAt(t) };
+  return { ...s, lastChangeAt: lastChangeAt(t), origin: taskOrigin(t, viaDraft.has(String(t._id))) };
 };
 
 async function mineSection(user, now, monthStart) {
@@ -37,18 +40,19 @@ async function mineSection(user, now, monthStart) {
   })
     .select(LIST_FIELDS)
     .populate('createdBy', 'name role')
-    .populate('document', 'number summary')
+    .populate('document', 'number summary source dnisLeftAt')
     .sort({ deadline: 1 });
 
+  const viaDraft = await draftTaskIds(tasks.map((t) => t._id));
   const soon = now.getTime() + 3 * DAY;
   const active = tasks.filter((t) => ACTIVE_STATUSES.includes(t.status));
 
   return {
-    newTasks: tasks.filter((t) => t.status === STATUS.GIAO).map((t) => brief(t, now)),
-    inProgress: tasks.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status)).map((t) => brief(t, now)),
+    newTasks: tasks.filter((t) => t.status === STATUS.GIAO && !followsMain(t)).map((t) => brief(t, now, viaDraft)),
+    inProgress: tasks.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status) || (t.status === STATUS.GIAO && followsMain(t))).map((t) => brief(t, now, viaDraft)),
     // Chờ lãnh đạo: kết quả chờ phê duyệt và đề nghị ghi nhận việc chờ duyệt.
-    waitingReview: tasks.filter((t) => [STATUS.NOP, STATUS.DE_NGHI].includes(t.status)).map((t) => brief(t, now)),
-    dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now)),
+    waitingReview: tasks.filter((t) => [STATUS.NOP, STATUS.DE_NGHI].includes(t.status)).map((t) => brief(t, now, viaDraft)),
+    dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now, viaDraft)),
     completedThisMonth: tasks.filter((t) => t.status === STATUS.HOAN_THANH).length,
   };
 }
@@ -61,7 +65,7 @@ async function leaderSection(user, now, monthStart) {
       .select(LIST_FIELDS)
       .populate('assignee', 'name')
       .populate('createdBy', 'name')
-      .populate('document', 'number summary');
+      .populate('document', 'number summary source dnisLeftAt');
 
   const [toReview, drafts, messages, workloadTasks, doneThisMonth] = await Promise.all([
     find({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }).sort({ updatedAt: 1 }),
@@ -71,12 +75,14 @@ async function leaderSection(user, now, monthStart) {
       .limit(10)
       .populate('task', 'title'),
     Task.find({ $and: [visible, { assignee: { $ne: null } }, { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP] } }] })
-      .select('assignee status deadline')
+      .select('assignee status deadline role coordinationOf')
       .lean(),
     Task.find({ $and: [visible, { status: STATUS.HOAN_THANH, approvedAt: { $gte: monthStart } }] })
       .select('assignee')
       .lean(),
   ]);
+
+  const viaDraft = await draftTaskIds([...toReview, ...drafts].map((t) => t._id));
 
   // Khối lượng theo người: mọi cán bộ (trừ trưởng phòng), kể cả người chưa có việc.
   const staff = await User.find({
@@ -93,7 +99,7 @@ async function leaderSection(user, now, monthStart) {
   for (const t of workloadTasks) {
     const r = rows.get(String(t.assignee));
     if (!r) continue;
-    if (t.status === STATUS.GIAO) r.newTasks++;
+    if (t.status === STATUS.GIAO && !followsMain(t)) r.newTasks++;
     else if (t.status === STATUS.NOP) r.waitingReview++;
     else r.inProgress++;
   }
@@ -113,8 +119,8 @@ async function leaderSection(user, now, monthStart) {
 
   return {
     documents,
-    toReview: toReview.map((t) => brief(t, now)),
-    drafts: drafts.map((t) => brief(t, now)),
+    toReview: toReview.map((t) => brief(t, now, viaDraft)),
+    drafts: drafts.map((t) => brief(t, now, viaDraft)),
     messages,
     workload: [...rows.values()].sort((a, b) => b.inProgress + b.newTasks - (a.inProgress + a.newTasks)),
   };

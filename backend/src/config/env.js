@@ -54,7 +54,7 @@ export const env = {
     return process.env.LOCAL_UPLOAD_DIR || './uploads';
   },
   get maxUploadMb() {
-    return num(process.env.MAX_UPLOAD_MB, 20);
+    return num(process.env.MAX_UPLOAD_MB, 10);
   },
   // Địa chỉ web của phần mềm (vd https://roviec.xalocquang.site): để gắn link mở việc trong tin Zalo.
   get appUrl() {

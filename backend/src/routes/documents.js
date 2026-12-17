@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { dnisKey } from '../services/dnisLog.js';
 import { z } from 'zod';
 import { LEVELS, PRIORITY_VALUES, STATUS } from '../constants.js';
-import { uploadFiles } from '../middleware/upload.js';
+import { uploadFilesChunked } from '../middleware/upload.js';
 import { Comment, DnisDraft, Document, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
@@ -347,7 +347,7 @@ const loadForUpload = async (req, _res, next) => {
   next();
 };
 
-router.post('/:id/files', loadForUpload, uploadFiles('files'), async (req, res) => {
+router.post('/:id/files', loadForUpload, uploadFilesChunked('files'), async (req, res) => {
   if (!req.files?.length) throw badRequest('Chọn ít nhất một file.');
   const files = await saveUploadedFiles(req.files, { user: req.user, document: req.doc, kind: 'van_ban_den' });
   req.doc.files.push(...files.map((f) => f._id));

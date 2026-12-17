@@ -90,7 +90,6 @@ function PreviewModal({ href, label, onClose }) {
                 </button>
               </div>
             </div>
-            <p className="muted small xp-note">Bản xem trước dựng từ đúng file sẽ xuất. Định dạng khi in (lề, cỡ giấy) xem trong Excel.</p>
             {sheet && <SheetView key={tab} sheet={sheet} />}
           </>
         )}

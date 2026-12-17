@@ -55,12 +55,14 @@ describe('Giao việc, chấm điểm khi duyệt và bảng KPI', () => {
     });
     assert.equal(over.status, 400);
     const res = await ld.post('/api/tasks').send({
-      title: 'Kế hoạch năm học', assignee: u.an.id, deadline: inDays(5), level: 'N3', quantity: 2,
+      title: 'Kế hoạch năm học', assignee: u.an.id, deadline: inDays(5), level: 'N3',
       coordinators: [{ user: u.binh.id, share: 30 }], assignNow: true,
     });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     mainId = res.body.task.id;
-    assert.deepEqual([res.body.task.share, res.body.task.role, res.body.task.quantity], [70, 'chu_tri', 2]);
+    assert.deepEqual([res.body.task.share, res.body.task.role, res.body.task.quantity], [70, 'chu_tri', 1]);
+    // Số lượng giao không nhập khi giao việc; lãnh đạo chỉnh sau ở chi tiết việc.
+    assert.equal((await ld.patch(`/api/tasks/${mainId}`).send({ quantity: 2 })).status, 200);
     const coord = res.body.coordinationTasks[0];
     assert.deepEqual([coord.share, coord.role, coord.coordinationOf], [30, 'phoi_hop', mainId]);
     const detail = await ld.get(`/api/tasks/${mainId}`);

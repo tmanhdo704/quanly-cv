@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { Empty, Loading } from '../components/ui.jsx';
 import { usePositions } from '../framework.js';
-import { LEVEL_LABELS } from '../labels.js';
+import { LevelBadge } from '../components/LevelBadge.jsx';
 import { CatalogTabs } from './Catalog.jsx';
 
 /** Khung vị trí việc làm (tham khảo): 6 trục và danh mục công việc mẫu (Mẫu số 01). */
@@ -17,10 +17,6 @@ export function Positions() {
       <div className="page-head">
         <div>
           <h1>Khung vị trí việc làm</h1>
-          <p className="muted small">
-            Tài liệu tham khảo từ Bộ tiêu chí đánh giá theo vị trí việc làm: các nhóm công việc và sản phẩm của từng vị trí. Ứng dụng không dùng mã này
-            khi chấm điểm.
-          </p>
         </div>
         <select value={p?.code} onChange={(e) => setParams({ code: e.target.value }, { replace: true })} aria-label="Vị trí việc làm">
           {positions.items.map((x) => (
@@ -38,7 +34,7 @@ export function Positions() {
             <p className="muted small">
               Mã {p.code} · {p.group === 'lanh_dao' ? 'Lãnh đạo phòng' : 'Chuyên viên'} · {p.jobs.length} mã công việc
             </p>
-            {p.templated && <div className="alert alert-info">{p.note} Khi có file gốc của vị trí này, chạy lại bước trích xuất để thay bằng bản chuẩn.</div>}
+            {p.templated && <div className="alert alert-info">{p.note}</div>}
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
@@ -101,7 +97,7 @@ export function Positions() {
                               <div className="muted small">{j.frequency}</div>
                             </td>
                             <td>{j.unit}</td>
-                            <td title={LEVEL_LABELS[j.level]}>{j.level}</td>
+                            <td><LevelBadge level={j.level} /></td>
                           </tr>
                         ))}
                     </tbody>

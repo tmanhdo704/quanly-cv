@@ -34,10 +34,6 @@ export default function VienChuc() {
       <div className="page-head">
         <div>
           <h1>Đánh giá, xếp loại chất lượng</h1>
-          <p className="muted small">
-            Theo Quy chế đánh giá viên chức của đơn vị (Nghị định 233/2026/NĐ-CP): tiêu chí chung 30 điểm + kết quả thực hiện nhiệm vụ 70 điểm. Theo dõi, đánh giá hằng quý;
-            điểm năm là trung bình các quý.
-          </p>
         </div>
       </div>
       <nav className="tabs" aria-label="Đánh giá">
@@ -213,7 +209,6 @@ function VcScoreTable({ rows, selected, onSelect, me, value }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">Bấm Xem phiếu để xem, tải phiếu đánh giá của từng người; bấm vào tên để xem chi tiết điểm.</p>
     </div>
   );
 }
@@ -228,7 +223,7 @@ function VcQuarterSheet({ value, userId, onSaved }) {
 }
 
 function VcSheetForm({ data, value, onSaved }) {
-  const { user, criteria, sheet, row, canSelfAssess, canReview, closed, period } = data;
+  const { user, criteria, sheet, canSelfAssess, canReview, closed, period } = data;
   const by = useMemo(() => Object.fromEntries(sheet.items.map((x) => [x.code, x])), [sheet]);
   const [items, setItems] = useState(() => Object.fromEntries(sheet.items.map((x) => [x.code, { self: x.auto && x.autoScore != null ? '' : (x.self ?? ''), note: x.note ?? '', official: x.official ?? '' }])));
   const { busy, error, run } = useAction();
@@ -357,11 +352,7 @@ function VcSheetForm({ data, value, onSaved }) {
           {live.missing ? <span className="muted small">Còn {live.missing} tiêu chí chưa chấm</span> : <RatingBadge rating={ratingOf(live.total)} />}
         </div>
       </div>
-      <p className="muted small">
-        Tiêu chí "tự tính" lấy theo các công việc có hạn trong quý ({row?.tasks ?? 0} việc). Điểm dùng để xếp loại = điểm cấp có thẩm quyền chấm (cột cuối); chưa chấm thì lấy
-        điểm tự tính/tự chấm.
-        {data.updatedAt && ` Cập nhật ${formatDateTime(data.updatedAt)}${data.updatedBy ? ` · ${data.updatedBy}` : ''}.`}
-      </p>
+      {data.updatedAt && <p className="muted small">{`Cập nhật ${formatDateTime(data.updatedAt)}${data.updatedBy ? ` · ${data.updatedBy}` : ''}`}</p>}
       <ErrorBox error={error} />
       <div className="table-wrap">
         <table className="kpi-table criteria-table">
@@ -419,11 +410,6 @@ function VcYearView() {
         <Loading />
       ) : d.data ? (
         <div className="card">
-          <p className="muted small">
-            Điểm năm = trung bình cộng điểm các quý đã chấm đủ. Số người Hoàn thành xuất sắc tối đa {d.data.percent}% số người đạt từ Hoàn thành tốt trong cùng nhóm, chỉ lấy
-            phần nguyên; Giám đốc do Chủ tịch UBND xã xếp loại, không cao hơn mức của tập thể ({d.data.org.rating ? RATING_LABELS[d.data.org.rating] : 'chưa xếp loại'},{' '}
-            {num(d.data.org.total)} điểm). Làm việc chưa đủ 06 tháng thì không xếp loại.
-          </p>
           {GROUP_ORDER.map((g) => {
             const list = d.data.rows.filter((r) => r.group === g);
             if (!list.length) return null;
@@ -595,7 +581,7 @@ function VcYearRow({ r, year, cols, isTP, isMe, onSaved }) {
             <ErrorBox error={error} />
             <div className="grid-2">
               <Field label="Mức xếp loại chính thức">{ratingSelect(form.finalRating, (v) => setForm({ ...form, finalRating: v }), '— Chưa quyết định —', r.suggested)}</Field>
-              <Field label="Lý do" hint="Bắt buộc khi khác mức đề xuất.">
+              <Field label="Lý do">
                 <input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} maxLength={2000} />
               </Field>
               {form.finalRating === 'kht' && (
@@ -603,7 +589,7 @@ function VcYearRow({ r, year, cols, isTP, isMe, onSaved }) {
                   <input value={form.proposal} onChange={(e) => setForm({ ...form, proposal: e.target.value })} maxLength={2000} />
                 </Field>
               )}
-              <Field label="Số tháng công tác trong năm" hint="Dưới 06 tháng: không xếp loại.">
+              <Field label="Số tháng công tác trong năm">
                 <input className="input-narrow" type="number" min="0" max="12" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })} />
               </Field>
             </div>
@@ -738,11 +724,7 @@ function VcOrgForm({ data, year, onSaved }) {
           {num(sheet.total)} điểm · đề xuất {RATING_LABELS[sheet.suggestion.rating]}
         </span>
       </div>
-      <p className="muted small">
-        Phụ lục I Quy chế. Gợi ý từ phần mềm: {hints.tasks} việc đã đến hạn trong năm ({hints.urgent} việc đột xuất), hoàn thành {num(hints.completionRate)}%, chậm hạn{' '}
-        {num(hints.lateRate)}% số việc đã xong.
-        {doc.updatedAt && ` Cập nhật ${formatDateTime(doc.updatedAt)}${doc.updatedBy?.name ? ` · ${doc.updatedBy.name}` : ''}.`}
-      </p>
+      {doc.updatedAt && <p className="muted small">{`Cập nhật ${formatDateTime(doc.updatedAt)}${doc.updatedBy?.name ? ` · ${doc.updatedBy.name}` : ''}`}</p>}
       <ErrorBox error={error} />
       <label className="check">
         <input type="checkbox" checked={noUrgent} onChange={(e) => setNoUrgent(e.target.checked)} disabled={!canEdit} /> Trong năm không có nhiệm vụ đột xuất (mục II.1.a tính
@@ -808,7 +790,7 @@ function VcOrgForm({ data, year, onSaved }) {
             ))}
           </select>
         </Field>
-        <Field label="Mức được Chủ tịch UBND xã công nhận" hint="Ghi sau khi có quyết định. Được công nhận xuất sắc thì tỷ lệ cá nhân xuất sắc lên tối đa 25%.">
+        <Field label="Mức được Chủ tịch UBND xã công nhận">
           <select value={rating.recognizedRating} onChange={(e) => setRating({ ...rating, recognizedRating: e.target.value })} disabled={!canEdit}>
             <option value="">— Chưa có —</option>
             {Object.entries(RATING_LABELS).map(([k, l]) => (

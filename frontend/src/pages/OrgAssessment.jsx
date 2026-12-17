@@ -96,8 +96,7 @@ function OrgForm({ year, data, onSaved }) {
         </span>
       </div>
       <p className="muted small">
-        Theo phiếu kèm Kế hoạch đánh giá, xếp loại chất lượng các cơ quan chuyên môn của UBND xã (QĐ 73/2026/QĐ-UBND của UBND thành phố). Đã chấm {filled}/{leaves} tiêu chí.
-        Hồ sơ nộp về UBND xã chậm nhất ngày 05/12.
+        Đã chấm {filled}/{leaves} tiêu chí.
         {doc.updatedAt && ` Cập nhật ${formatDateTime(doc.updatedAt)}${doc.updatedBy?.name ? ` · ${doc.updatedBy.name}` : ''}.`}
       </p>
       <ErrorBox error={error} />
@@ -155,7 +154,7 @@ function OrgForm({ year, data, onSaved }) {
                 <td>
                   {c.leaf &&
                     (canEdit ? (
-                      <input value={items[c.code]?.evidence ?? ''} onChange={(e) => setItem(c.code, { evidence: e.target.value })} maxLength={3000} placeholder="Số, ngày văn bản…" />
+                      <input value={items[c.code]?.evidence ?? ''} onChange={(e) => setItem(c.code, { evidence: e.target.value })} maxLength={3000} />
                     ) : (
                       <span className="small">{items[c.code]?.evidence}</span>
                     ))}
@@ -173,7 +172,7 @@ function OrgForm({ year, data, onSaved }) {
           </tbody>
         </table>
       </div>
-      <Field label="Giải thích cách chấm (đưa vào Báo cáo kết quả tự đánh giá)" hint="Giải thích các tiêu chí không có hoặc thiếu tài liệu kiểm chứng; tóm tắt, trích dẫn tài liệu khi có nhiều tài liệu.">
+      <Field label="Giải thích cách chấm (đưa vào Báo cáo kết quả tự đánh giá)">
         <textarea
           rows={5}
           value={report}

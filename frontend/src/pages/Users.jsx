@@ -9,8 +9,7 @@ function TempPassword({ result, onClose }) {
   return (
     <Modal title="Thông tin đăng nhập" onClose={onClose}>
       <p>
-        Báo cho <strong>{result.name}</strong> đăng nhập bằng tên <strong>{result.username}</strong> với mật khẩu dưới đây. Người dùng tự đổi được
-        mật khẩu bằng nút chìa khoá cạnh tên ở góc dưới menu.
+        Báo cho <strong>{result.name}</strong> đăng nhập bằng tên <strong>{result.username}</strong> với mật khẩu dưới đây.
       </p>
       <p className="temp-pass">{result.password}</p>
       <div className="row">
@@ -60,7 +59,7 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
       <form onSubmit={submit}>
         <ErrorBox error={error} />
         {form.role !== 'admin' && (
-          <Field label="Cơ quan, đơn vị *" hint="Tài khoản chỉ thấy và được giao việc trong đơn vị của mình. Đổi đơn vị thì người dùng phải đăng nhập lại.">
+          <Field label="Cơ quan, đơn vị *">
             <select value={form.unit} onChange={set('unit')} required>
               <option value="">— Chọn cơ quan, đơn vị —</option>
               {units.map((u) => (
@@ -76,7 +75,7 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
           <Field label="Họ và tên *">
             <input value={form.name} onChange={set('name')} required />
           </Field>
-          <Field label="Tên đăng nhập *" hint="Chữ không dấu, số, dấu chấm hoặc gạch ngang. Ví dụ: nguyenminh">
+          <Field label="Tên đăng nhập *">
             <input
               value={form.username}
               onChange={set('username')}
@@ -90,7 +89,7 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
           <Field label="Email (không bắt buộc)">
             <input type="email" value={form.email} onChange={set('email')} />
           </Field>
-          <Field label="Nhóm quyền" hint="Quyền của từng nhóm do quản trị bật/tắt ở trang Phân quyền.">
+          <Field label="Nhóm quyền">
             <select value={form.role} onChange={set('role')}>
               {Object.entries(ROLE_LABELS).map(([v, l]) => (
                 <option key={v} value={v}>
@@ -99,11 +98,11 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Chức vụ / lĩnh vực phụ trách" hint="Ví dụ: Trưởng phòng, Phó Trưởng phòng, Chuyên viên văn hóa… (chữ “Phó” để tính là cấp phó)">
+          <Field label="Chức vụ / lĩnh vực phụ trách">
             <input value={form.position} onChange={set('position')} />
           </Field>
           {form.role !== 'admin' && (
-            <Field label="Loại khi đánh giá" hint="Người làm việc theo hợp đồng (NĐ 173, hợp đồng lao động) được đánh giá theo nhóm riêng.">
+            <Field label="Loại khi đánh giá">
               <select value={form.staffType} onChange={set('staffType')}>
                 {Object.entries(STAFF_TYPE_LABELS).map(([v, l]) => (
                   <option key={v} value={v}>
@@ -116,7 +115,6 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
           {!isNew && form.role !== 'admin' && (
             <Field
               label="Tên đăng nhập DNIS"
-              hint="Để nút “Điền theo Quản lý” tích đúng người trên DNIS. Thường tự ghép theo họ tên ở lần dùng đầu; chỉ cần sửa khi tên trên DNIS khác. Ví dụ: nguyenvana.donvi"
             >
               <input value={form.dnisUsername} onChange={set('dnisUsername')} autoComplete="off" />
             </Field>
@@ -127,7 +125,6 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
             <input type="checkbox" checked={form.active} onChange={set('active')} /> Đang hoạt động (bỏ chọn để khoá tài khoản)
           </label>
         )}
-        {isNew && <p className="muted small">Tài khoản mới dùng mật khẩu mặc định, hiện ra sau khi lưu.</p>}
         <div className="row">
           <button className="btn btn-primary" disabled={busy}>
             Lưu
@@ -274,10 +271,6 @@ function UnitsCard({ units, onChange }) {
       <div className="row-between">
         <div>
           <h2>Cơ quan, đơn vị</h2>
-          <p className="muted small">
-            Mỗi đơn vị có dữ liệu riêng (công việc, văn bản, danh mục, đánh giá). Công chức đánh giá theo NĐ 335 (chấm theo quý); viên chức đánh giá theo Quy chế của đơn
-            vị sự nghiệp (NĐ 233, phiếu năm). Đơn vị tạm ẩn vẫn giữ dữ liệu, quản trị vẫn chọn được để chuẩn bị.
-          </p>
         </div>
         <button className="btn" onClick={() => setEditing({})}>
           <IconPlus size={16} />
@@ -351,18 +344,18 @@ function UnitForm({ initial, onClose, onSaved }) {
         }}
       >
         <ErrorBox error={error} />
-        <Field label="Tên cơ quan, đơn vị *" hint="Hiện ở đầu trang và trên các biểu mẫu. Ví dụ: Phòng Kinh tế">
+        <Field label="Tên cơ quan, đơn vị *">
           <input value={form.name} onChange={set('name')} required />
         </Field>
         <div className="grid-2">
-          <Field label="Mã viết tắt *" hint="Chữ không dấu, viết liền. Ví dụ: pkt">
+          <Field label="Mã viết tắt *">
             <input value={form.code} onChange={set('code')} pattern="[A-Za-z0-9_\-]{2,30}" required />
           </Field>
-          <Field label="Cơ quan cấp trên" hint="Dòng đầu của biểu mẫu Excel.">
+          <Field label="Cơ quan cấp trên">
             <input value={form.agency} onChange={set('agency')} />
           </Field>
         </div>
-        <Field label="Loại đánh giá" hint={isNew ? '' : 'Chỉ đổi được khi đơn vị chưa có tài khoản.'}>
+        <Field label="Loại đánh giá" hint={isNew ? '' : 'Chỉ đổi khi chưa có tài khoản'}>
           <select value={form.kind} onChange={set('kind')}>
             <option value="cong_chuc">Công chức – NĐ 335 (cơ quan hành chính, chấm theo quý)</option>
             <option value="vien_chuc">Viên chức – NĐ 233 (đơn vị sự nghiệp, phiếu năm)</option>

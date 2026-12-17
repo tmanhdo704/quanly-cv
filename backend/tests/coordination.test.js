@@ -46,8 +46,18 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
   it('người phối hợp không báo cáo riêng; chủ trì được duyệt thì phối hợp tự hoàn thành', async () => {
     const { main, ph } = await newGroup();
     await work(an, main);
-    await work(binh, ph);
+    // Người phối hợp không tiếp nhận, không gửi ý kiến: việc vào thẳng Đang thực hiện, chỉ xem và nhận thông báo
     const b = (await binh.get(`/api/tasks/${ph}`)).body;
+    assert.equal(b.task.status, 'dang_lam');
+    assert.deepEqual([b.permissions.canAccept, b.permissions.canAsk, b.permissions.canStart, b.permissions.canComment], [false, false, false, false]);
+    assert.equal((await binh.post(`/api/tasks/${ph}/accept`)).status, 403);
+    assert.equal((await binh.post(`/api/tasks/${ph}/start`)).status, 403);
+    assert.equal((await binh.post(`/api/tasks/${ph}/comments`).send({ content: 'Ý kiến' })).status, 403);
+    assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
+    assert.equal((await binh.get('/api/sync')).body.counts.moi, 0);
+    assert.equal((await binh.get('/api/tasks?scope=assigned&status=giao')).body.items.length, 0);
+    // Người chủ trì vẫn gửi ý kiến được
+    assert.equal((await an.post(`/api/tasks/${main}/comments`).send({ content: 'Cần thêm số liệu' })).status, 201);
     assert.equal(b.permissions.canSubmit, false);
     assert.equal((await binh.post(`/api/tasks/${ph}/submissions`).field('content', 'Phần của tôi')).status, 409);
 

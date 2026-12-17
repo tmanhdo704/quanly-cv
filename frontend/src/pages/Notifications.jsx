@@ -48,7 +48,6 @@ export default function Notifications() {
       ) : (
         <Empty>Chưa có thông báo.</Empty>
       )}
-      <p className="muted small">Hiện 50 thông báo gần nhất.</p>
     </div>
   );
 }

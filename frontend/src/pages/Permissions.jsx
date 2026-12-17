@@ -32,7 +32,6 @@ export default function Permissions() {
       <div className="page-head">
         <div>
           <h1>Phân quyền theo nhóm</h1>
-          <p className="muted">Bật hoặc tắt từng chức năng cho nhóm Lãnh đạo và nhóm Chuyên viên. Thay đổi có hiệu lực ngay sau khi lưu.</p>
         </div>
       </div>
       <ErrorBox error={error} />
@@ -86,20 +85,6 @@ export default function Permissions() {
           Khôi phục mặc định
         </button>
         {changed && <span className="muted small">Có thay đổi chưa lưu.</span>}
-      </div>
-      <div className="card" style={{ marginTop: 'var(--sp-5)' }}>
-        <h2>Lưu ý</h2>
-        <ul className="muted">
-          <li>
-            Tài khoản quản trị hệ thống (chuyên viên CNTT) luôn có mọi quyền của lãnh đạo để hỗ trợ, sửa giúp khi cần, cộng thêm quản lý tài khoản và phân quyền.
-            Admin không nhận việc và không có trong bảng KPI; mọi thao tác đều ghi tên người làm trong lịch sử công việc.
-          </li>
-          <li>Mỗi tài khoản thuộc một nhóm (chọn ở trang Quản lý tài khoản). Chức vụ cụ thể (Trưởng phòng, Phó phòng…) chỉ để hiển thị.</li>
-          <li>
-            "Tự ghi nhận việc" dành cho việc được chuyển qua phần mềm văn bản của tỉnh: chuyên viên tự ghi lại, lãnh đạo phê duyệt kết quả thì mới tính
-            KPI.
-          </li>
-        </ul>
       </div>
     </div>
   );

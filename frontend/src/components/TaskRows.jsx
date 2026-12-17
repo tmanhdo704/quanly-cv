@@ -4,8 +4,7 @@ import { IconPlus } from './icons.jsx';
 export const emptyRow = () => ({ key: Math.random().toString(36).slice(2), title: '', assignee: '', deadline: '', level: 'N2' });
 
 /**
- * Bảng nhập nhiều công việc một lúc (giao việc từ văn bản đến).
- * Mỗi dòng: nội dung công việc, người thực hiện, hạn xử lý (để trống = hạn chung), độ khó.
+ * Bảng nhập nhiều công việc một lúc (giao việc từ văn bản đến, không dùng ở màn giao việc trực tiếp).
  */
 export function TaskRows({ rows, setRows, users, defaultDeadline }) {
   const update = (key, field, value) => setRows(rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
@@ -32,7 +31,6 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
                   <input
                     value={r.title}
                     onChange={(e) => update(r.key, 'title', e.target.value)}
-                    placeholder="Ví dụ: Xây dựng kế hoạch triển khai"
                     aria-label={`Nội dung công việc dòng ${i + 1}`}
                     required
                   />
@@ -70,12 +68,11 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
                     value={r.deadline}
                     onChange={(e) => update(r.key, 'deadline', e.target.value)}
                     aria-label={`Hạn xử lý dòng ${i + 1}`}
-                    title={defaultDeadline ? 'Để trống thì dùng hạn chung của văn bản' : ''}
                     required={!defaultDeadline}
                   />
                 </td>
                 <td data-label="Mức độ">
-                  <select value={r.level} onChange={(e) => update(r.key, 'level', e.target.value)} aria-label={`Mức độ dòng ${i + 1}`} title="N1 đơn giản … N5 hoạch định chiến lược">
+                  <select value={r.level} onChange={(e) => update(r.key, 'level', e.target.value)} aria-label={`Mức độ dòng ${i + 1}`}>
                     {LEVELS.map((v) => (
                       <option key={v} value={v}>
                         {v}
@@ -98,7 +95,6 @@ export function TaskRows({ rows, setRows, users, defaultDeadline }) {
           <IconPlus size={16} />
           Thêm dòng công việc
         </button>
-        {defaultDeadline && <span className="muted small">Dòng nào để trống hạn xử lý sẽ dùng hạn chung của văn bản.</span>}
       </div>
     </div>
   );

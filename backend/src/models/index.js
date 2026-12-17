@@ -179,6 +179,25 @@ const uploadPartSchema = new Schema({
 uploadPartSchema.index({ upload: 1, i: 1 }, { unique: true });
 export const UploadPart = mongoose.model('UploadPart', uploadPartSchema);
 
+// Tải file lớn từ giao diện web theo từng mảnh (Vercel chỉ nhận ~4,5 MB mỗi lần gọi). Gửi dở thì tự hết hạn sau 2 giờ.
+const pendingUploadSchema = new Schema({
+  user: { ...ref('User'), required: true },
+  name: { type: String, required: true },
+  mime: { type: String, default: 'application/octet-stream' },
+  size: { type: Number, required: true },
+  createdAt: { type: Date, default: Date.now, expires: 7200 },
+});
+export const PendingUpload = mongoose.model('PendingUpload', pendingUploadSchema);
+
+const uploadChunkSchema = new Schema({
+  upload: { ...ref('PendingUpload'), required: true },
+  i: { type: Number, required: true },
+  data: { type: Buffer, required: true },
+  createdAt: { type: Date, default: Date.now, expires: 7200 },
+});
+uploadChunkSchema.index({ upload: 1, i: 1 }, { unique: true });
+export const UploadChunk = mongoose.model('UploadChunk', uploadChunkSchema);
+
 const notificationSchema = new Schema(
   {
     user: { ...ref('User'), required: true },

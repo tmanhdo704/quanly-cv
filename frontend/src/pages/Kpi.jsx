@@ -7,7 +7,6 @@ import {
   formatDate,
   formatDateTime,
   GROUP_LABELS,
-  LEVEL_LABELS,
   LEVEL_MAX_POINTS,
   LEVELS,
   num,
@@ -19,6 +18,7 @@ import OrgAssessment from './OrgAssessment.jsx';
 import VienChuc from './VienChuc.jsx';
 import { StatsSwitch } from './Stats.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
+import { LevelBadge } from '../components/LevelBadge.jsx';
 
 export function currentValue(type) {
   const vn = new Date(Date.now() + 7 * 3600000);
@@ -104,10 +104,6 @@ function CongChuc() {
       <div className="page-head">
         <div>
           <h1>Đánh giá, xếp loại chất lượng</h1>
-          <p className="muted small">
-            Theo Nghị định 335/2025/NĐ-CP và hướng dẫn của UBND xã Lộc Quang: tiêu chí chung 30 điểm + kết quả thực hiện nhiệm vụ 70 điểm. Kỳ đánh giá là quý; điểm năm là
-            trung bình các quý.
-          </p>
         </div>
       </div>
       <nav className="tabs" aria-label="Đánh giá">
@@ -181,7 +177,6 @@ function Scores() {
                 </span>
               )}
             </div>
-            {type === 'month' && <p className="muted small">Theo tháng chỉ để theo dõi; tiêu chí chung lấy theo phiếu đánh giá của quý chứa tháng này.</p>}
             {legacy ? (
               <div className="alert alert-info">Kỳ này được chốt theo cách tính cũ. Mở lại kỳ rồi chốt lại để có bảng điểm theo quy định mới.</div>
             ) : rows.length ? (
@@ -305,7 +300,6 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">a, b, c tính theo %; Bị trả là tổng số lần bị trả, chỉ sai sót lớn mới trừ điểm; * tiêu chí chung chưa chấm, tạm tính 30 điểm. Bấm Xem phiếu để xem, tải phiếu đánh giá của từng người; bấm vào tên để xem chi tiết điểm.</p>
     </div>
   );
 }
@@ -474,8 +468,8 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                       {t.unplanned && ' · đột xuất/nhận thêm'}
                     </div>
                   </td>
-                  <td className="num" title={LEVEL_LABELS[t.level]}>
-                    {num(t.points)} <span className="muted small">{t.level}</span>
+                  <td className="num">
+                    {num(t.points)} <LevelBadge level={t.level} />
                   </td>
                   <td className="num">{num(t.coef)}</td>
                   <td className="num">{num(t.quantity)}</td>
@@ -553,9 +547,6 @@ function Assessment({ data, onSaved, formula }) {
           <span className="badge status-giao">Chưa xác nhận</span>
         )}
       </div>
-      <p className="muted small">
-        Mỗi tiêu chí chấm từ điểm tối đa, chỉ trừ khi có minh chứng (văn bản nhắc nhở, biên bản, kết luận, phản ánh đã xác minh). {quarterClosed && 'Kỳ đã chốt: không sửa được.'}
-      </p>
       <ErrorBox error={error} />
       <div className="table-wrap">
         <table className="kpi-table criteria-table">
@@ -774,7 +765,7 @@ function ReviewForm({ row, assessment, base, rules, criteria, onSaved }) {
               <input className="input-narrow" type="number" min="1" max="50" value={ded.times} onChange={(e) => setDed({ ...ded, times: e.target.value })} />
             </Field>
           )}
-          <Field label="Minh chứng *" hint="Số, ngày văn bản nhắc nhở, biên bản, kết luận…">
+          <Field label="Minh chứng *">
             <input value={ded.evidence} onChange={(e) => setDed({ ...ded, evidence: e.target.value })} required minLength={3} maxLength={2000} />
           </Field>
         </div>
@@ -786,10 +777,7 @@ function ReviewForm({ row, assessment, base, rules, criteria, onSaved }) {
       {row.group === 'lanh_dao' && (
         <fieldset className="fieldset">
           <legend>Tiêu chí của lãnh đạo, quản lý</legend>
-          <p className="muted small">
-            d (kết quả lĩnh vực phụ trách) tự tính: {row.d}%. đ và e ghi theo đánh giá của cấp có thẩm quyền: 100%, hoặc 50% khi có chậm trễ kéo dài bị nhắc nhở bằng văn bản / mất
-            đoàn kết đã được xác minh.
-          </p>
+          <p className="muted small">d (tự tính): {row.d}%</p>
           <div className="grid-2">
             <Field label="đ – Khả năng tổ chức triển khai thực hiện nhiệm vụ">
               <select value={review.dd} onChange={set('dd')}>
@@ -813,7 +801,7 @@ function ReviewForm({ row, assessment, base, rules, criteria, onSaved }) {
       {row.group === 'hop_dong' && (
         <fieldset className="fieldset">
           <legend>Kết quả công việc (hợp đồng, người lao động)</legend>
-          <p className="muted small">Để trống thì gợi ý theo dữ liệu công việc: chất lượng {num(row.contract?.suggested?.quality, 1)}%, tuân thủ {num(row.contract?.suggested?.compliance, 1)}%, hiệu quả {num(row.contract?.suggested?.efficiency, 1)}%.</p>
+          <p className="muted small">Gợi ý: chất lượng {num(row.contract?.suggested?.quality, 1)}%, tuân thủ {num(row.contract?.suggested?.compliance, 1)}%, hiệu quả {num(row.contract?.suggested?.efficiency, 1)}%.</p>
           <div className="grid-3">
             <Field label="Chất lượng (%)">
               <input type="number" min="0" max="100" value={review.quality} onChange={set('quality')} />
@@ -891,7 +879,6 @@ function Formula({ state, canEdit, onSaved }) {
           }}
         >
           <h3>Điểm gợi ý cho việc ngoài danh mục</h3>
-          <p className="muted small">Khi giao việc không có trong danh mục Phụ lục III, điểm chấm điền sẵn theo nhóm (người giao vẫn sửa được, không vượt điểm tối đa của nhóm).</p>
           <ErrorBox error={error} />
           <div className="grid-5">
             {LEVELS.map((k) => (
@@ -907,7 +894,7 @@ function Formula({ state, canEdit, onSaved }) {
               </Field>
             ))}
           </div>
-          <Field label="Tỷ lệ tối đa xếp loại Hoàn thành xuất sắc" hint="25% chỉ áp dụng khi tập thể có thành tích xuất sắc, nổi trội.">
+          <Field label="Tỷ lệ tối đa xếp loại Hoàn thành xuất sắc">
             <select value={form.excellentPercent} onChange={(e) => setForm({ ...form, excellentPercent: e.target.value })}>
               <option value={20}>20% số người Hoàn thành tốt trở lên</option>
               <option value={25}>25% (thành tích nổi trội)</option>
@@ -949,10 +936,6 @@ function YearView() {
         <Loading />
       ) : d.data ? (
         <div className="card">
-          <p className="muted small">
-            Điểm năm = trung bình cộng điểm các quý (bỏ quý không đánh giá). Số người Hoàn thành xuất sắc tối đa {d.data.percent}% số người đạt từ Hoàn thành tốt trong cùng
-            nhóm, chỉ lấy phần nguyên. Bị kỷ luật trong năm thì xếp loại Không hoàn thành nhiệm vụ.
-          </p>
           {['lanh_dao', 'cong_chuc', 'hop_dong'].map((g) => {
             const list = d.data.rows.filter((r) => r.group === g);
             if (!list.length) return null;
@@ -1090,7 +1073,7 @@ function YearRow({ r, year, isTP, isMe, onSaved }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Lý do" hint="Bắt buộc khi khác mức đề xuất.">
+              <Field label="Lý do">
                 <input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} maxLength={2000} />
               </Field>
               {form.finalRating === 'kht' && (

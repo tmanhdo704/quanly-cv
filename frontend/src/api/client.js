@@ -6,6 +6,12 @@ export class ApiError extends Error {
   }
 }
 
+// File đính kèm: mỗi file tối đa 10MB. Vercel chỉ nhận ~4,5MB mỗi lần gọi nên file lớn được chia mảnh ≤ 3MB (xem attachFiles).
+export const MAX_FILE_MB = 10;
+export const MAX_FILES = 10;
+export const UPLOAD_HINT = `PDF, Word, Excel, ảnh… tối đa ${MAX_FILES} file, mỗi file không quá ${MAX_FILE_MB}MB.`;
+const CHUNK_BYTES = 3 * 1024 * 1024;
+
 const WAKE_STATUSES = new Set([0, 502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,6 +31,9 @@ async function once(method, url, body) {
   if (body !== undefined) {
     if (body instanceof FormData) {
       opts.body = body;
+    } else if (body instanceof Blob) {
+      opts.headers['Content-Type'] = 'application/octet-stream';
+      opts.body = body;
     } else {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
@@ -40,7 +49,7 @@ async function once(method, url, body) {
   const data = isJson ? await res.json().catch(() => null) : null;
   if (!res.ok) {
     if (res.status === 413 && !data?.error) {
-      throw new ApiError(413, 'File đính kèm quá lớn. Bản chạy trên mạng nhận tổng cộng tối đa 4MB mỗi lần gửi; hãy nén hoặc chia nhỏ file.');
+      throw new ApiError(413, `File đính kèm quá lớn. Mỗi file tối đa ${MAX_FILE_MB}MB; hãy nén hoặc chia nhỏ file.`);
     }
     throw new ApiError(res.status, data?.error || `Máy chủ báo lỗi ${res.status}.`, data?.details);
   }
@@ -58,7 +67,7 @@ async function request(method, url, body, { onWaking } = {}) {
     try {
       const data = await once(method, url, body);
       // Thao tác ghi (giao, tiếp nhận, phê duyệt…) xong thì cập nhật ngay số đếm trên thanh bên.
-      if (!retry && !url.startsWith('/auth/')) window.dispatchEvent(new Event('counts:refresh'));
+      if (!retry && !url.startsWith('/auth/') && !url.startsWith('/uploads')) window.dispatchEvent(new Event('counts:refresh'));
       return data;
     } catch (err) {
       if (err.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event('auth:expired'));
@@ -82,6 +91,53 @@ export const api = {
   put: (url, body) => request('PUT', url, body),
   del: (url) => request('DELETE', url),
 };
+
+/** Kiểm tra file chọn từ máy trước khi gửi: báo ngay nếu quá nhiều file hoặc có file quá cỡ. Ném ApiError, không trả giá trị. */
+export function checkFiles(files) {
+  if (files.length > MAX_FILES) throw new ApiError(0, `Chọn tối đa ${MAX_FILES} file mỗi lần gửi (đang chọn ${files.length}).`);
+  const mb = (n) => (n / 1024 / 1024).toFixed(1).replace('.', ',');
+  const big = files.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+  if (big) throw new ApiError(0, `File "${big.name}" nặng ${mb(big.size)}MB, vượt quá ${MAX_FILE_MB}MB. Hãy nén hoặc chia nhỏ file.`);
+}
+
+async function uploadInChunks(file) {
+  const start = await api.post('/uploads', { name: file.name, size: file.size, mime: file.type || undefined });
+  for (let i = 0, off = 0; off < file.size; i += 1, off += start.partSize) {
+    const part = file.slice(off, off + start.partSize);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await request('PUT', `/uploads/${start.uploadId}/${i}`, part);
+        break;
+      } catch (err) {
+        // Chỉ thử lại khi lỗi mạng hoặc máy chủ báo tạm thời; lỗi khác báo ngay.
+        if (attempt >= 3 || !(err.status === 0 || WAKE_STATUSES.has(err.status))) {
+          throw new ApiError(err.status, `Tải file "${file.name}" lên bị lỗi: ${err.message}`);
+        }
+        await sleep(1500 * attempt);
+      }
+    }
+  }
+  return start.uploadId;
+}
+
+/**
+ * Thêm các file vào FormData để gửi lên API. File nhỏ (tổng ≤ 3MB) đi thẳng trong form;
+ * file còn lại được tải lên theo từng mảnh trước rồi gắn mã vào trường `uploadIds`.
+ * Gọi bên trong hàm async (có thể mất vài giây với file lớn).
+ */
+export async function attachFiles(fd, files, field = 'files') {
+  checkFiles(files);
+  let direct = CHUNK_BYTES;
+  for (const f of files) {
+    if (f.size <= direct) {
+      fd.append(field, f);
+      direct -= f.size;
+    } else {
+      fd.append('uploadIds', await uploadInChunks(f));
+    }
+  }
+  return fd;
+}
 
 export const fileUrl = (id, download = false) => `/api/files/${id}${download ? '?download=1' : ''}`;
 

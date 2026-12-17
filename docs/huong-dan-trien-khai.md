@@ -56,7 +56,7 @@ Mỗi lần đẩy code mới lên nhánh `main` của GitHub, Vercel tự build
 ## Sau khi triển khai
 
 - **Lần mở đầu tiên sau một lúc không ai dùng** chậm thêm khoảng 1–2 giây (máy chủ kết nối lại cơ sở dữ liệu). Không còn cảnh chờ cả phút như máy chủ miễn phí kiểu cũ.
-- **File đính kèm**: mỗi lần nộp, tổng dung lượng file tối đa **4MB** (giới hạn của Vercel). File lớn hơn thì nén (PDF nén, ảnh giảm cỡ) hoặc chia nhiều lần.
+- **File đính kèm**: mỗi file tối đa **10MB**, tối đa 10 file mỗi lần nộp (file lớn được tự chia mảnh để vượt giới hạn 4,5MB của Vercel). File lớn hơn thì nén (PDF nén, ảnh giảm cỡ).
 - **Tạo tài khoản cho mọi người**: đăng nhập `admin` → **Quản lý tài khoản** → **+ Thêm tài khoản**.
 - **Trước khi dùng chính thức** (dữ liệu thật):
   1. Vercel → project → **Settings → Environment Variables**, đổi: `DEFAULT_PASSWORD` → để trống (hệ thống tự sinh mật khẩu ngẫu nhiên), `PASSWORD_MIN_LENGTH` → `8`, `FORCE_PASSWORD_CHANGE` → `true`. Sau đó vào **Deployments** → bản mới nhất → **Redeploy** để áp dụng.
@@ -70,5 +70,5 @@ Mỗi lần đẩy code mới lên nhánh `main` của GitHub, Vercel tự build
 | Mở web báo "Máy chủ chưa kết nối được cơ sở dữ liệu" | Kiểm tra Bước 1 đã có `0.0.0.0/0` Active; kiểm tra biến `MONGODB_URI` trên Vercel chép đủ, không thừa dấu cách. Sửa xong vào **Deployments → Redeploy** |
 | Build báo lỗi `vite: not found` | Trên Vercel có biến `NODE_ENV`: xoá đi rồi Redeploy |
 | Đăng nhập xong bị thoát ra ngay | Kiểm tra có biến `JWT_SECRET`; mở bằng địa chỉ `https://…` |
-| Nộp file báo "File đính kèm quá lớn" | Tổng file quá 4MB; nén hoặc chia nhỏ |
+| Nộp file báo "File đính kèm quá lớn" | Có file quá 10MB; nén hoặc chia nhỏ |
 | Cron Jobs chạy báo lỗi 401 | Biến `CRON_SECRET` trên Vercel bị trống hoặc sai; đặt lại rồi Redeploy |

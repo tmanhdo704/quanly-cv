@@ -12,16 +12,18 @@ import {
   TERMINAL_STATUSES,
   UNASSIGNED_STATUSES,
 } from '../constants.js';
-import { uploadFiles } from '../middleware/upload.js';
+import { uploadFilesChunked } from '../middleware/upload.js';
 import { CatalogItem, Comment, DnisDraft, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
 import { summary as draftSummary } from '../services/dnisDrafts.js';
+import { draftTaskIds, originFilter, taskOrigin } from '../services/origin.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
 import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { notify } from '../services/notify.js';
-import { cancelCoordinators, followsMain, reopenCoordinators } from '../services/coordination.js';
+import { cancelCoordinators, followsMain, NOT_COORDINATOR, reopenCoordinators, startCoordinator } from '../services/coordination.js';
+import { assertNotDnis, isDnisTask } from '../services/dnisGuard.js';
 import {
   canAssignTo,
   canManageTask,
@@ -67,6 +69,7 @@ async function findVisibleTask(id, user) {
 // Middleware dùng cho các route /:id có upload: kiểm tra quyền TRƯỚC khi nhận file.
 const loadTask = (check) => async (req, _res, next) => {
   req.task = await findVisibleTask(req.params.id, req.user);
+  await assertNotDnis(req.task); // việc có nguồn DNIS: đính kèm, báo cáo làm trên DNIS
   if (check) check(req.user, req.task);
   next();
 };
@@ -127,6 +130,7 @@ const listSchema = z.object({
   assignee: objectId.optional(),
   createdBy: objectId.optional(),
   document: objectId.optional(),
+  origin: z.enum(['dnis', 'rieng']).optional(),
   scope: z.enum(['assigned', 'created', 'all']).optional(),
   q: z.string().trim().max(200).optional(),
   from: z.string().optional(),
@@ -147,10 +151,13 @@ router.get('/', async (req, res) => {
     if (statuses.length) and.push({ status: { $in: statuses } });
   }
   if (q.scope === 'assigned') and.push({ assignee: req.user._id });
+  // "Việc mới" (chờ tiếp nhận) không tính việc phối hợp: người phối hợp không phải tiếp nhận.
+  if (q.scope === 'assigned' && q.status === STATUS.GIAO) and.push(NOT_COORDINATOR);
   if (q.scope === 'created') and.push({ createdBy: req.user._id });
   if (q.assignee) and.push({ assignee: q.assignee });
   if (q.createdBy) and.push({ createdBy: q.createdBy });
   if (q.document) and.push({ document: q.document });
+  if (q.origin) and.push(await originFilter(q.origin));
   if (q.q) and.push({ title: { $regex: escapeRegex(q.q), $options: 'i' } });
   const from = q.from && parseDeadline(q.from);
   const to = q.to && parseDeadline(q.to);
@@ -164,13 +171,14 @@ router.get('/', async (req, res) => {
       .select('-statusHistory -deadlineHistory')
       .populate('assignee', USER_FIELDS)
       .populate('createdBy', USER_FIELDS)
-      .populate('document', 'number summary')
+      .populate('document', 'number summary source dnisLeftAt')
       .sort({ deadline: q.sort === '-deadline' ? -1 : 1 })
       .skip(q.skip ?? 0)
       .limit(q.limit ?? 200),
     Task.countDocuments(filter),
   ]);
-  res.json({ items: items.map((t) => serializeTask(t, now)), total });
+  const viaDraft = await draftTaskIds(items.map((t) => t._id));
+  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total });
 });
 
 // ───────────────────────── Tạo ─────────────────────────
@@ -185,7 +193,6 @@ export const createSchema = z.object({
   difficulty: z.enum(DIFFICULTY_VALUES).optional(), // thang cũ, quy sang level nếu không có level
   assignNow: z.boolean().optional(),
   catalogItem: objectId.nullish(),
-  quantity: z.number().min(0.1, 'Số lượng phải lớn hơn 0').max(1000).optional(),
   share: z.number().int().min(1).max(100).optional(),
   // Điểm chấm (việc ngoài danh mục): không vượt điểm tối đa của nhóm. Việc theo danh mục lấy điểm của danh mục.
   points: z.number().positive('Điểm chấm phải lớn hơn 0').max(500).optional(),
@@ -237,7 +244,7 @@ export async function prepareTask(user, data, { document = null, now = new Date(
     continuous: Boolean(data.continuous),
     status: STATUS.TAO,
     statusHistory: [{ from: null, to: STATUS.TAO, by: user._id, at: now }],
-    quantity: data.quantity ?? 1,
+    quantity: 1,
     share: data.share ?? 100,
     role: data.role ?? 'chu_tri',
   });
@@ -307,6 +314,7 @@ router.post('/', async (req, res) => {
   for (const t of coordTasks) {
     t.coordinationOf = task._id;
     await commitTask(t, req.user, data.assignNow, now);
+    await startCoordinator(t, now); // người phối hợp không phải tiếp nhận
   }
   res.status(201).json({ task: serializeTask(task, now), coordinationTasks: coordTasks.map((t) => serializeTask(t, now)) });
 });
@@ -410,13 +418,14 @@ router.get('/:id', async (req, res) => {
     late: days != null && days > 0,
   };
   const drafts = (await DnisDraft.find({ task: task._id, link: { $in: ['auto', 'confirmed'] } }).sort({ firstSeenAt: 1 })).map(draftSummary);
+  const dnis = await isDnisTask(base);
   res.json({
     task: serializeTask(task),
     drafts,
     submissions,
     coordination,
     scoring,
-    permissions: taskPermissions(req.user, base),
+    permissions: taskPermissions(req.user, base, { dnis }),
   });
 });
 
@@ -447,6 +456,11 @@ router.patch('/:id', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
   const data = parse(updateSchema, req.body);
+  // Việc có nguồn DNIS: sửa trên DNIS. Rõ Việc chỉ nhận phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
+  if (await isDnisTask(task)) {
+    const allowed = [...CLASSIFY_KEYS, ...(task.deadlineTentative ? ['confirmDeadline', 'deadline'] : [])]; // hạn tạm: DNIS không ghi hạn
+    if (Object.keys(data).some((k) => data[k] !== undefined && !allowed.includes(k))) await assertNotDnis(task);
+  }
   // Việc đã kết thúc: chỉ sửa được phân loại để chấm KPI (số lượng, tỷ trọng, mức độ), khi kỳ chưa chốt.
   if (TERMINAL_STATUSES.includes(task.status)) {
     const other = Object.keys(data).filter((k) => !CLASSIFY_KEYS.includes(k) && data[k] !== undefined);
@@ -562,6 +576,7 @@ const returnSchema = z.object({
 async function loadForReturn(req) {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden('Chỉ lãnh đạo ghi nhận được lần bị trả.');
+  await assertNotDnis(task);
   if ([STATUS.TAO, STATUS.HUY].includes(task.status)) throw conflict('Công việc chưa giao hoặc đã huỷ, không ghi lần bị trả được.');
   await assertKpiOpen(task);
   return task;
@@ -615,6 +630,7 @@ router.delete('/:id/returns/:returnId', async (req, res) => {
 router.post('/:id/assign', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
+  await assertNotDnis(task);
   if (task.status !== STATUS.TAO) throw conflict('Công việc đã được giao rồi.');
   const { assignee } = parse(z.object({ assignee: objectId.optional() }), req.body ?? {});
   if (assignee) task.assignee = (await resolveAssignee(req.user, assignee))._id;
@@ -627,6 +643,8 @@ function assigneeAction(to, from, type, verb) {
   return async (req, res) => {
     const task = await findVisibleTask(req.params.id, req.user);
     if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao mới thực hiện được.');
+    if (followsMain(task)) throw forbidden('Việc phối hợp không cần tiếp nhận: chỉ người chủ trì thực hiện, người phối hợp xem và nhận thông báo.');
+    await assertNotDnis(task);
     if (task.status !== from) throw conflict('Trạng thái công việc đã thay đổi, vui lòng tải lại trang.');
     transition(task, to, req.user);
     await task.save();
@@ -644,6 +662,7 @@ router.post('/:id/start', assigneeAction(STATUS.DANG_LAM, STATUS.NHAN, 'bat_dau'
 router.post('/:id/transfer', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
+  await assertNotDnis(task);
   if (![STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
     throw conflict('Chỉ chuyển giao được việc đã tiếp nhận, đang làm hoặc bị trả lại. Việc chưa tiếp nhận thì đổi người thực hiện ở "Sửa thông tin".');
   }
@@ -687,6 +706,7 @@ router.post('/:id/transfer', async (req, res) => {
   task.cancelReason = `Chuyển giao cho ${assignee.name}: ${data.reason}`;
   task.transferredTo = copy._id;
   await assignTask(copy, req.user, now);
+  await startCoordinator(copy, now);
   await task.save();
   // Người phối hợp đi theo người chủ trì mới.
   await Task.updateMany({ coordinationOf: task._id }, { coordinationOf: copy._id });
@@ -703,6 +723,7 @@ router.post('/:id/transfer', async (req, res) => {
 router.post('/:id/cancel', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
+  await assertNotDnis(task);
   const { reason } = parse(z.object({ reason: z.string().trim().min(1, 'Nhập lý do huỷ').max(2000) }), req.body ?? {});
   transition(task, STATUS.HUY, req.user, reason);
   task.cancelReason = reason;
@@ -721,7 +742,7 @@ const requireManageOpen = (user, task) => {
   if (TERMINAL_STATUSES.includes(task.status)) throw conflict('Công việc đã kết thúc.');
 };
 
-router.post('/:id/source-files', loadTask(requireManageOpen), uploadFiles('files'), async (req, res) => {
+router.post('/:id/source-files', loadTask(requireManageOpen), uploadFilesChunked('files'), async (req, res) => {
   if (!req.files?.length) throw badRequest('Chọn ít nhất một file.');
   const files = await saveUploadedFiles(req.files, { user: req.user, task: req.task, kind: 'van_ban_goc' });
   req.task.sourceFiles.push(...files.map((f) => f._id));
@@ -750,7 +771,7 @@ const requireCanSubmit = (user, task) => {
   }
 };
 
-router.post('/:id/submissions', loadTask(requireCanSubmit), uploadFiles('files'), async (req, res) => {
+router.post('/:id/submissions', loadTask(requireCanSubmit), uploadFilesChunked('files'), async (req, res) => {
   const { content } = parse(z.object({ content: z.string().trim().max(20000).optional() }), req.body ?? {});
   if (!content && !req.files?.length) throw badRequest('Nhập nội dung hoặc đính kèm ít nhất một file.');
   const task = req.task;
@@ -787,6 +808,11 @@ router.get('/:id/comments', async (req, res) => {
 
 router.post('/:id/comments', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
+  // Người phối hợp chỉ xem và nhận thông báo, không gửi ý kiến; việc có nguồn DNIS trao đổi trên DNIS.
+  if (sameId(task.assignee, req.user._id) && followsMain(task) && !canManageTask(req.user, task)) {
+    throw forbidden('Người phối hợp chỉ xem và nhận thông báo, không gửi ý kiến. Người chủ trì gửi ý kiến.');
+  }
+  await assertNotDnis(task);
   const { content } = parse(z.object({ content: z.string().trim().min(1, 'Nhập nội dung').max(5000) }), req.body);
   const comment = await Comment.create({ task: task._id, author: req.user._id, content });
   await comment.populate('author', 'name role');

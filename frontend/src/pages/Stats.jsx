@@ -75,7 +75,6 @@ export default function Stats() {
       <div className="page-head">
         <div>
           <h1>Thống kê của phòng</h1>
-          <p className="muted small">Tình hình giao việc, tiến độ và điểm KPI của cả phòng theo năm hoặc theo quý.</p>
         </div>
       </div>
 
@@ -120,15 +119,13 @@ export default function Stats() {
               icon={IconChart}
               hint={`${num(d.summary.late)} việc xong trễ hạn`}
             />
-            {!vc && <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100 (tiêu chí chung + kết quả)" />}
+            {!vc && <Stat label="Điểm trung bình" value={d.summary.avgPoints == null ? '—' : num(d.summary.avgPoints)} hint="thang 100" />}
           </div>
 
           <div className="chart-grid">
             <ChartCard
               title="Việc giao và việc hoàn thành theo tháng"
-              subtitle={`Số việc được giao (theo ngày giao) và số việc được phê duyệt hoàn thành (theo ngày báo cáo).${
-                partial ? ` Tháng ${Number(partial.key.slice(5))} chưa hết nên số liệu còn thấp.` : ''
-              }`}
+              subtitle={partial ? `Tháng ${Number(partial.key.slice(5))} chưa hết nên số liệu còn thấp.` : undefined}
               legend={[
                 { label: 'Việc được giao', color: SERIES.assigned, kind: 'line' },
                 { label: 'Việc hoàn thành', color: SERIES.completed, kind: 'line' },
@@ -157,7 +154,6 @@ export default function Stats() {
 
             <ChartCard
               title="Tỷ lệ hoàn thành đúng hạn theo tháng"
-              subtitle="Trong các việc có hạn rơi vào tháng đó (đã xong hoặc đã qua hạn)."
               table={
                 <DataTable
                   columns={[
@@ -183,7 +179,6 @@ export default function Stats() {
 
             <ChartCard
               title="Tiến độ công việc theo người"
-              subtitle="Các việc có hạn trong kỳ của từng người. Rê chuột vào một dòng để xem chi tiết."
               legend={OUTCOMES.map((o) => ({ label: o.label, color: o.color }))}
               table={
                 <DataTable
@@ -205,7 +200,6 @@ export default function Stats() {
             {!vc && (
             <ChartCard
               title="Điểm theo người"
-              subtitle="Thang 100 = tiêu chí chung (30) + kết quả thực hiện nhiệm vụ (70). Theo năm là trung bình các quý. Bấm tên để xem chi tiết."
               table={
                 <DataTable
                   columns={[
@@ -233,7 +227,6 @@ export default function Stats() {
             <ChartCard
               className="span-2"
               title="Việc được giao theo lĩnh vực"
-              subtitle={`${Math.min(SECTION_TOP, d.sections.length)} lĩnh vực có nhiều việc nhất, theo danh mục sản phẩm/công việc.`}
               table={
                 <DataTable
                   columns={[

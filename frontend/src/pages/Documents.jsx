@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, qs } from '../api/client.js';
+import { api, attachFiles, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
@@ -198,8 +198,9 @@ export function DocumentNew() {
       const { document } = await api.post('/documents', { ...form, tasks });
       if (files.length) {
         const fd = new FormData();
-        files.forEach((f) => fd.append('files', f));
-        await api.post(`/documents/${document.id}/files`, fd).catch((err) => setError(new Error(`Đã giao việc nhưng tải file lỗi: ${err.message}`)));
+        await attachFiles(fd, files)
+          .then(() => api.post(`/documents/${document.id}/files`, fd))
+          .catch((err) => setError(new Error(`Đã giao việc nhưng tải file lỗi: ${err.message}`)));
       }
       navigate(`/van-ban/${document.id}`);
     });
@@ -208,19 +209,18 @@ export function DocumentNew() {
   return (
     <form className="card" onSubmit={submit}>
       <h1>Nhập văn bản đến</h1>
-      <p className="muted">Nhập thông tin văn bản (ví dụ công văn của Thành uỷ), sau đó giao việc cụ thể cho từng người. Mỗi người sẽ nhận được thông báo.</p>
       <ErrorBox error={error || users.error} />
 
       <h2>1. Thông tin văn bản</h2>
       <div className="grid-3">
         <Field label="Số ký hiệu">
-          <input value={form.number} onChange={set('number')} placeholder="Ví dụ: 125-CV/TU" />
+          <input value={form.number} onChange={set('number')} />
         </Field>
         <Field label="Ngày văn bản">
           <input type="date" value={form.issuedDate} onChange={set('issuedDate')} />
         </Field>
         <Field label="Đơn vị ban hành">
-          <input list="issuers" value={form.issuer} onChange={set('issuer')} placeholder="Ví dụ: Thành uỷ" />
+          <input list="issuers" value={form.issuer} onChange={set('issuer')} />
           <datalist id="issuers">
             {ISSUERS.map((x) => (
               <option key={x} value={x} />
@@ -229,16 +229,16 @@ export function DocumentNew() {
         </Field>
       </div>
       <Field label="Trích yếu nội dung *">
-        <textarea rows={2} value={form.summary} onChange={set('summary')} required placeholder="Ví dụ: V/v triển khai Tháng hành động vì trẻ em năm 2026" />
+        <textarea rows={2} value={form.summary} onChange={set('summary')} required />
       </Field>
       <Field label="Ý kiến chỉ đạo">
-        <textarea rows={3} value={form.direction} onChange={set('direction')} placeholder="Yêu cầu chung đối với các đồng chí được giao việc…" />
+        <textarea rows={3} value={form.direction} onChange={set('direction')} />
       </Field>
       <div className="grid-2">
-        <Field label="Hạn xử lý" hint="Các dòng công việc để trống hạn sẽ dùng hạn này.">
+        <Field label="Hạn xử lý">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} />
         </Field>
-        <Field label="File văn bản (bản scan, PDF, Word…)" hint="Người được giao việc xem được các file này.">
+        <Field label="File văn bản (bản scan, PDF, Word…)">
           <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
         </Field>
       </div>

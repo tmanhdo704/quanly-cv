@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { api, attachFiles } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { PointsFields, pointsPayload, ContinuousField, QuantityField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
+import { PointsFields, pointsPayload, ContinuousField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
 import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput, catalogName } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
@@ -73,7 +73,6 @@ export default function TaskNew() {
     deadline: '',
     priority: 'trung_binh',
     assignNow: true,
-    quantity: 1,
     unplanned: false,
     continuous: false,
   });
@@ -114,7 +113,7 @@ export default function TaskNew() {
     e.preventDefault();
     if (!selfMode && form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
-      const kpi = { quantity: Number(form.quantity) || 1, ...pointsPayload(score, item) };
+      const kpi = pointsPayload(score, item);
       const coords = coordinators.filter((c) => c.user).map((c) => ({ user: c.user, share: Number(c.share) }));
       const body = selfMode
         ? { ...form, ...kpi, assignee: user.id, assignNow: false, catalogItem: item?.id ?? null }
@@ -128,8 +127,8 @@ export default function TaskNew() {
       const { task } = await api.post('/tasks', body);
       if (files.length) {
         const fd = new FormData();
-        files.forEach((f) => fd.append('files', f));
         try {
+          await attachFiles(fd, files);
           await api.post(`/tasks/${task.id}/source-files`, fd);
         } catch (err) {
           // Việc đã tạo; báo lỗi file ở trang chi tiết để tải lại.
@@ -144,12 +143,6 @@ export default function TaskNew() {
   return (
     <form className="card narrow" onSubmit={submit}>
       <h1>{selfMode ? 'Đề nghị ghi nhận việc' : 'Giao nhiệm vụ'}</h1>
-      {!selfMode && (
-        <p className="muted">
-          Giao việc không có văn bản trên DNIS (chỉ đạo trực tiếp, việc thường xuyên…). Việc có văn bản đến thì chuyển xử lý trên DNIS, phần mềm tự giao. Chọn từ danh mục để việc
-          được chấm đúng mức trong đánh giá KPI.
-        </p>
-      )}
       {canAssign && canSelf && (
         <div className="segmented" role="radiogroup" aria-label="Loại">
           <label className={!selfMode ? 'active' : ''}>
@@ -160,24 +153,12 @@ export default function TaskNew() {
           </label>
         </div>
       )}
-      {selfMode && (
-        <p className="muted">
-          Dùng khi lãnh đạo giao việc trực tiếp, giao riêng (không có trên DNIS). Đề nghị được gửi tới lãnh đạo; <strong>lãnh đạo duyệt</strong> thì việc mới được lưu vào hồ
-          sơ của đồng chí. Làm xong, báo cáo kết quả để lãnh đạo phê duyệt thì mới tính KPI.
-        </p>
-      )}
       <ErrorBox error={error || assignable.error || catalog.error} />
-      {item ? (
-        <CatalogSource item={item} matched={matched} onClear={() => setParams({}, { replace: true })} />
-      ) : (
-        <p className="muted small">
-          Công việc có trong danh mục sản phẩm? <Link to="/danh-muc">Chọn từ danh mục</Link> để điền sẵn thông tin và gắn với sản phẩm đầu ra.
-        </p>
-      )}
+      {item && <CatalogSource item={item} matched={matched} onClear={() => setParams({}, { replace: true })} />}
       <Field label="Tên công việc *">
         <input value={form.title} onChange={set('title')} maxLength={300} required autoFocus />
       </Field>
-      <Field label="Nội dung, yêu cầu cụ thể" hint={selfMode ? 'Ghi rõ lãnh đạo nào giao, giao ngày nào, yêu cầu gì để lãnh đạo dễ nhớ lại.' : undefined}>
+      <Field label="Nội dung, yêu cầu cụ thể">
         <textarea rows={5} value={form.description} onChange={set('description')} maxLength={20000} />
       </Field>
       <div className="grid-2">
@@ -197,7 +178,7 @@ export default function TaskNew() {
             </select>
           </Field>
         )}
-        <Field label="Hạn xử lý *" hint="Tính đến hết ngày được chọn.">
+        <Field label="Hạn xử lý *">
           <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
         </Field>
         <Field label="Mức độ ưu tiên">
@@ -218,16 +199,11 @@ export default function TaskNew() {
           setScore(v);
         }}
       />
-      <QuantityField value={form.quantity} output={item?.output} onChange={(v) => setForm((f) => ({ ...f, quantity: v }))} />
       <UnplannedField checked={form.unplanned} onChange={(v) => setForm((f) => ({ ...f, unplanned: v }))} />
       <ContinuousField checked={form.continuous} onChange={(v) => setForm((f) => ({ ...f, continuous: v }))} />
       {!selfMode && form.assignee && (
         <fieldset className="fieldset">
           <legend>Người phối hợp (nếu có)</legend>
-          <p className="muted small">
-            Mỗi người phối hợp nhận một việc riêng để báo cáo phần của mình. Tổng tỷ trọng không quá 100%; người chủ trì được phần còn lại
-            {coordinators.length ? `: ${mainShare}%` : ' (100%)'}.
-          </p>
           {coordinators.map((c, i) => (
             <div key={i} className="row coord-row">
               <select
@@ -267,7 +243,7 @@ export default function TaskNew() {
           )}
         </fieldset>
       )}
-      <Field label="Văn bản đến / văn bản gốc (nếu có)" hint="PDF, Word, Excel, ảnh… tối đa 10 file, tổng dung lượng không quá 4MB mỗi lần gửi.">
+      <Field label="Văn bản đến / văn bản gốc (nếu có)">
         <input type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       {!selfMode && (

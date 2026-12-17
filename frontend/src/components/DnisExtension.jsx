@@ -42,16 +42,10 @@ export default function DnisExtension() {
   return (
     <section className="card narrow">
       <h2>Tiện ích DNIS (tự đồng bộ)</h2>
-      <p>
-        Cài một lần trên máy tính có dùng DNIS. Khi DNIS đang mở và đã đăng nhập, tiện ích tự đưa <strong>văn bản đến</strong> (kèm file) sang phần mềm. Khi lãnh đạo
-        mở <strong>Chuyển xử lý</strong>, tiện ích hiện <strong>bảng gợi ý chia việc</strong>: sửa, bấm Điền, rồi tự bấm Chuyển trên DNIS; chuyển xong phần mềm giao việc
-        theo bảng đó. Tiện ích không bao giờ tự bấm Chuyển.
-      </p>
       <p className="muted small">
         {s.active
           ? `Đã có mã kết nối (tạo ${formatDateTime(s.createdAt)}${s.lastUsedAt ? `, tiện ích gửi dữ liệu lần gần nhất ${formatDateTime(s.lastUsedAt)}` : ', tiện ích chưa gửi dữ liệu lần nào'}). ${s.dnisUser ? `Chỉ nhận dữ liệu từ tài khoản DNIS "${s.dnisUser}".` : 'Chưa gắn với tài khoản DNIS nào.'}`
-          : 'Chưa có mã kết nối.'}{' '}
-        Việc chỉ được tự giao cho các lần chuyển từ ngày tạo mã trở đi.
+          : 'Chưa có mã kết nối.'}
       </p>
       <ErrorBox error={error} />
 
@@ -106,9 +100,6 @@ export default function DnisExtension() {
           <li>
             Bấm <strong>Tạo mã kết nối</strong> ở trên, sao chép mã. Bấm biểu tượng tiện ích → <strong>Kết nối tài khoản DNIS</strong> → dán mã →{' '}
             <strong>Kết nối</strong>. Tiện ích hiện tên trên DNIS và tên trong phần mềm: đúng là một người thì bấm <strong>Đúng, kết nối</strong>.
-          </li>
-          <li>
-            Từ nay tiện ích chỉ chạy khi DNIS đăng nhập đúng tài khoản đã kết nối. Máy dùng chung hoặc đăng nhập nhờ máy khác thì không gửi gì.
           </li>
         </ol>
       </details>

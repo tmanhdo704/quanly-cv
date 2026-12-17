@@ -29,7 +29,6 @@ export default function ChangePassword({ forced = false }) {
   const body = (
     <form className={`card ${forced ? 'auth-card' : 'narrow'}`} onSubmit={submit}>
       <h1>{forced ? 'Đặt mật khẩu mới' : 'Đổi mật khẩu'}</h1>
-      {forced && <p className="muted">Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu riêng trước khi tiếp tục.</p>}
       {done && <div className="alert alert-ok">Đã đổi mật khẩu.</div>}
       <ErrorBox error={error} />
       <Field label={forced ? 'Mật khẩu tạm' : 'Mật khẩu hiện tại'}>

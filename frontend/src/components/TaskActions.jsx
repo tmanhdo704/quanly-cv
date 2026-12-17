@@ -29,12 +29,11 @@ export function RequestModal({ task, onClose, onDone }) {
           <span className="muted small"> · người giao việc: {task.createdBy?.name ?? '—'}</span>
         </p>
         <ErrorBox error={error} />
-        <Field label="Nội dung ý kiến *" hint="Thấy việc chưa hợp lý (hạn xử lý, nội dung, người làm, thiếu tài liệu) thì ghi rõ để lãnh đạo điều chỉnh.">
+        <Field label="Nội dung ý kiến *">
           <textarea
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Ví dụ: Cần số liệu của các thôn, đề nghị lùi hạn đến 20/12…"
             required
             autoFocus
           />
@@ -57,6 +56,8 @@ export function RespondButtons({ task, onChanged, compact = false }) {
   const [modal, setModal] = useState(null);
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
+  // Người phối hợp không tiếp nhận, không gửi ý kiến: chỉ người chủ trì làm.
+  if (task.role === 'phoi_hop' && task.coordinationOf) return null;
   const accept = () =>
     run(async () => {
       await api.post(`/tasks/${task.id}/accept`);

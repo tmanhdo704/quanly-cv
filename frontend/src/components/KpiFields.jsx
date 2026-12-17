@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { coefOf, DEFAULT_LEVEL_POINTS, foldVietnamese, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS, num } from '../labels.js';
+import { DEFAULT_LEVEL_POINTS, foldVietnamese, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS } from '../labels.js';
 import { Field } from './ui.jsx';
 
 // Sản phẩm đầu ra đếm được theo từng cái (đã bỏ dấu) → đơn vị hiển thị. Giấy mời là một văn bản nên không tính.
@@ -30,12 +30,11 @@ export function QuantityField({ value, onChange, output }) {
     return (
       <label className="check">
         <input type="checkbox" checked={false} onChange={() => setOpen(true)} /> Việc gồm nhiều sản phẩm
-        <span className="muted small"> (ví dụ nhiều hồ sơ, nhiều giấy tờ; không tích thì tính là một sản phẩm)</span>
       </label>
     );
   }
   return (
-    <Field label={unit ? `Số ${unit} giao` : 'Số lượng sản phẩm giao'} hint={unit ? `Mỗi ${unit} tính là một sản phẩm.` : 'Số sản phẩm của việc này.'}>
+    <Field label={unit ? `Số ${unit} giao` : 'Số lượng sản phẩm giao'}>
       <input className="input-narrow" type="number" min="0.1" max="1000" step="0.1" value={value} onChange={(e) => onChange(e.target.value)} required />
       {!unit && (
         <button
@@ -89,7 +88,7 @@ export function PointsFields({ value, onChange, catalog }) {
   const over = Number(value.points) > max && !fromCatalog;
   return (
     <div className="grid-2">
-      <Field label="Nhóm sản phẩm/công việc" hint="Theo Phụ lục II: tính chất công việc, đặc điểm sản phẩm.">
+      <Field label="Nhóm sản phẩm/công việc">
         <select value={value.level} onChange={(e) => setLevel(e.target.value)}>
           {LEVELS.map((lv) => (
             <option key={lv} value={lv}>
@@ -100,11 +99,7 @@ export function PointsFields({ value, onChange, catalog }) {
       </Field>
       <Field
         label="Điểm chấm"
-        hint={
-          fromCatalog
-            ? `Theo danh mục (Phụ lục III) · hệ số quy đổi ${num(coefOf(value.points))}`
-            : `Nhóm ${value.level} tối đa ${max} điểm; gợi ý ${groupPoints[value.level]} · hệ số quy đổi ${num(coefOf(value.points))}`
-        }
+        hint={fromCatalog ? 'Theo danh mục' : `Tối đa ${max} điểm`}
       >
         <input
           className="input-narrow"
@@ -127,7 +122,6 @@ export function UnplannedField({ checked, onChange }) {
   return (
     <label className="check">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Nhiệm vụ đột xuất, phát sinh ngoài kế hoạch
-      <span className="muted small"> (không cộng vào khối lượng giao, có cộng vào khối lượng hoàn thành)</span>
     </label>
   );
 }
@@ -136,7 +130,6 @@ export function ContinuousField({ checked, onChange }) {
   return (
     <label className="check">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Việc cập nhật liên tục
-      <span className="muted small"> (phải chỉnh nhiều lần theo tính chất công việc: vẫn ghi mọi lần bị trả, không trừ điểm)</span>
     </label>
   );
 }

@@ -208,7 +208,7 @@ Lần chạy đầu sẽ tải MongoDB (khoảng 100MB) về `node_modules/.cach
    | `JWT_SECRET` | chuỗi ngẫu nhiên dài |
    | `CRON_SECRET` | chuỗi ngẫu nhiên; Vercel Cron tự gửi kèm khi gọi |
    | `STORAGE_DRIVER` | `gridfs` |
-   | `MAX_UPLOAD_MB` | `4` (Vercel nhận yêu cầu tối đa 4,5MB) |
+   | `MAX_UPLOAD_MB` | `10` (mỗi file; file lớn hơn 3MB được web chia mảnh gửi qua `/api/uploads`) |
    | `COOKIE_SECURE` | `true` |
    | `TRUST_PROXY` | `1` |
    | `DEFAULT_PASSWORD`, `PASSWORD_MIN_LENGTH`, `FORCE_PASSWORD_CHANGE` | chạy thử: `123`, `3`, `false`; dùng thật: để trống, `8`, `true` |
@@ -330,6 +330,6 @@ npm run extract:positions -- "<thư mục 02_Khoi_UBND_48_vi_tri_Word>" "<thư m
 
 ## Điểm cần lưu ý khi triển khai
 
-- **Dung lượng file:** Vercel Functions nhận mỗi yêu cầu tối đa 4,5MB, nên mỗi lần nộp tổng dung lượng file không quá 4MB (`MAX_UPLOAD_MB=4`). File lớn hơn thì nén lại, hoặc chuyển sang tải thẳng lên R2 (cần làm thêm).
+- **Dung lượng file:** Vercel Functions nhận mỗi yêu cầu tối đa 4,5MB, nên giao diện web chia file lớn thành mảnh ≤ 3MB, gửi lần lượt vào collection tạm (`PendingUpload`/`UploadChunk`, tự xoá sau 2 giờ) rồi ghép lại khi nộp. Mỗi file tối đa 10MB (`MAX_UPLOAD_MB=10`), tối đa 10 file mỗi lần gửi.
 - **Múi giờ:** toàn bộ ngày và giờ tính theo giờ Việt Nam (UTC+7). Hạn nhập dạng ngày được hiểu là hết ngày đó.
 - **Thông báo** hiện chỉ có trong ứng dụng. Muốn gửi thêm qua email hoặc Zalo thì viết vào hàm `deliverExternal` trong `backend/src/services/notify.js`.

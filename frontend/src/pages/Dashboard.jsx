@@ -10,6 +10,7 @@ import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
 import { hasSideAction } from '../components/Layout.jsx';
 import { IconNext, IconPlus } from '../components/icons.jsx';
+import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 
 const dayTitle = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric' });
 const CAL_STATUSES = 'tao,giao,nhan,dang_lam,nop,tra_lai,hoan_thanh';
@@ -57,6 +58,8 @@ function TaskLine({ t, who = 'assignee', extra }) {
         <span className="task-meta">
           <span>{who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : t.selfReported ? 'Tự đề nghị' : `Người giao: ${t.createdBy?.name ?? '—'}`}</span>
           <DueText task={t} />
+          <OriginBadge origin={t.origin} />
+          <LevelBadge level={levelOf(t)} />
           {doc && <span>{doc}</span>}
           {/* Khung trang chủ hẹp: trạng thái ghi bằng chữ trong dòng phụ thay cho nhãn bên phải. */}
           <span className="task-status">{STATUS_LABELS[t.status] ?? t.status}</span>
@@ -82,7 +85,8 @@ function NewTaskCard({ t, onChanged }) {
       <div className="task-meta">
         <span>Người giao: {t.createdBy?.name}</span>
         <DueText task={t} />
-        <span>Mức {levelOf(t)}</span>
+        <LevelBadge level={levelOf(t)} />
+        <OriginBadge origin={t.origin} />
         {t.catalog?.section && <span>{t.catalog.section}</span>}
       </div>
       <RespondButtons task={t} onChanged={onChanged} compact />
@@ -201,7 +205,7 @@ function Summary({ leader, mine, kpi, onTab }) {
   return (
     <section className="summary card" aria-label="Tóm tắt">
       {kpi && (
-        <Link to={kpi.to} className="summary-ring" title={`${kpi.label} (${kpi.hint}), thang 100. Bấm để xem chi tiết.`}>
+        <Link to={kpi.to} className="summary-ring" title={`${kpi.label} (${kpi.hint}), thang 100`}>
           <Ring value={kpi.points} />
           <span className="summary-ring-label">
             {kpi.label}
@@ -253,7 +257,6 @@ function DraftInbox({ items, reload }) {
   };
   return (
     <>
-      <p className="muted small">Dự thảo trình trên DNIS mà phần mềm chưa biết thuộc việc nào. Chọn việc để phần mềm tự ghi các lần trình, bị trả, duyệt.</p>
       <ErrorBox error={error} />
       {items.map((d) => (
         <div key={d.id} className="task-item">
@@ -299,7 +302,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
       key={t.id}
       t={t}
       who="creator"
-      extra={t.status === 'tra_lai' ? <span className="danger small">Bị trả lại để chỉnh sửa – mở để xem ý kiến</span> : null}
+      extra={t.status === 'tra_lai' ? <span className="danger small">Bị trả lại</span> : null}
     />
   );
   if (leader) {
@@ -338,7 +341,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
               t={t}
               extra={
                 t.status === 'de_nghi' ? (
-                  <span className="warn small">Đề nghị ghi nhận việc, gửi lúc {formatDateTime(t.lastChangeAt)} – mở để Duyệt hoặc Không duyệt</span>
+                  <span className="warn small">Đề nghị ghi nhận việc, gửi lúc {formatDateTime(t.lastChangeAt)}</span>
                 ) : (
                   <span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>
                 )
@@ -521,9 +524,7 @@ export default function Dashboard() {
             <div className="dash-panel-body">
               {dayTasks.length ? (
                 dayTasks.map((t) => <TaskLine key={t.id} t={t} who={person === 'toi' || !team ? 'creator' : 'assignee'} />)
-              ) : (
-                <p className="muted small">Bấm một ngày trên lịch để xem các việc đến hạn ngày đó.</p>
-              )}
+              ) : null}
             </div>
           </section>
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api, attachFiles, MAX_FILE_MB } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
@@ -19,7 +19,8 @@ import { ContinuousField, PointsFields, pointsPayload, QuantityField, UnplannedF
 import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
-import { IconAccept, IconAttach, IconBack, IconCheck, IconNext } from '../components/icons.jsx';
+import { IconAccept, IconAttach, IconBack, IconCheck } from '../components/icons.jsx';
+import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 
 export default function TaskDetail() {
   const { id } = useParams();
@@ -35,11 +36,8 @@ export default function TaskDetail() {
   if (detail.error) return <ErrorBox error={detail.error} />;
 
   const { task, submissions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
-  // Việc có dự thảo trên DNIS đang được tiện ích theo dõi: trình, trả, duyệt làm trên DNIS, phần mềm tự ghi.
-  const viaDnis = drafts.some((d) => ['auto', 'confirmed'].includes(d.link) && !d.goneAt);
-  // Việc đi qua DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, việc của văn bản đến từ DNIS): ghi tay thì hỏi xác nhận.
-  // Văn bản lãnh đạo xử lý trên DNIS mà không chuyển cho ai trong phòng (dnisLeftAt), rồi giao tay: chuyên viên không có văn bản trên DNIS.
-  const dnis = viaDnis || !!task.dnisRef || (task.document?.source === 'dnis' && !task.document?.dnisLeftAt);
+  // Việc có nguồn DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, văn bản đến từ DNIS chưa xử lý xong): thao tác làm trên DNIS, Rõ Việc chỉ hiển thị.
+  const dnis = p.dnis;
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -61,9 +59,12 @@ export default function TaskDetail() {
       <div className="card">
         <div className="detail-head">
           <h1>{task.title}</h1>
-          <StatusBadge status={task.status} />
+          <span className="badges">
+            <OriginBadge origin={dnis ? 'dnis' : 'rieng'} />
+            <StatusBadge status={task.status} />
+          </span>
         </div>
-        <NextStep task={task} p={p} viaDnis={viaDnis} dnis={dnis} />
+        {dnis ? <DnisNote /> : <RoleNote task={task} />}
         {task.document && (
           <p className="doc-link">
             Thuộc văn bản:{' '}
@@ -89,13 +90,13 @@ export default function TaskDetail() {
               {task.originalDeadline && toDateInput(task.originalDeadline) !== toDateInput(task.deadline) && (
                 <span className="muted small"> (ban đầu {formatDate(task.originalDeadline)})</span>
               )}
-              {task.deadlineTentative && <TentativeDeadline task={task} canConfirm={p.canEdit} onDone={reload} />}
+              {task.deadlineTentative && <TentativeDeadline task={task} canConfirm={p.canEdit || p.canConfirmDeadline} inline={p.dnis} onDone={reload} />}
             </dd>
           </div>
           <div>
-            <dt>Ưu tiên · Nhóm</dt>
+            <dt>Ưu tiên · Mức độ</dt>
             <dd>
-              {PRIORITY_LABELS[task.priority]} · Nhóm {levelOf(task)}
+              {PRIORITY_LABELS[task.priority]} · <LevelBadge level={levelOf(task)} full />
               {task.selfReported && <div className="muted small">{selfReportNote(task)}</div>}
             </dd>
           </div>
@@ -165,7 +166,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} onDone={reload} viaDnis={viaDnis || dnis} dnis={dnis} />}
+      {p.canSubmit && <SubmitForm task={task} onDone={reload} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -177,7 +178,6 @@ export default function TaskDetail() {
               task={task}
               scoring={scoring}
               canReview={p.canReview && i === 0 && !s.review?.result}
-              dnis={dnis}
               onDone={reload}
               index={submissions.length - i}
             />
@@ -189,12 +189,14 @@ export default function TaskDetail() {
 
       <DraftsSection drafts={drafts} canManage={p.canReturn} onChange={reload} />
 
-      <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} dnis={dnis} />
+      <ReturnsSection task={task} submissions={submissions} p={p} onChange={reload} />
 
-      <section className="card">
-        <h2>Ý kiến trao đổi</h2>
-        <Comments taskId={task.id} state={comments} />
-      </section>
+      {(p.canComment || comments.data?.items?.length > 0) && (
+        <section className="card">
+          <h2>Ý kiến trao đổi</h2>
+          <Comments taskId={task.id} state={comments} canComment={p.canComment} />
+        </section>
+      )}
       </div>
 
       <section className="card detail-history">
@@ -206,150 +208,19 @@ export default function TaskDetail() {
   );
 }
 
-/** Ô "Bước tiếp theo": nói rõ người đang xem cần làm gì với công việc này. */
-function NextStep({ task, p, viaDnis, dnis }) {
+/** Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị trạng thái do tiện ích đồng bộ. */
+function DnisNote() {
+  return <div className="alert alert-info small">Việc này xử lý trên DNIS, Rõ Việc chỉ hiển thị.</div>;
+}
+
+/** Ghi chú ngắn về vai trò của người xem (chỉ giữ những gì không có ở huy hiệu trạng thái). */
+function RoleNote({ task }) {
   const { user } = useAuth();
   const isAssignee = task.assignee?.id === user.id;
-  const assignee = task.assignee?.name ?? 'người thực hiện';
-  const leader = task.createdBy?.name ?? 'người giao việc';
-  const B = ({ children }) => <span className="ui-btn">{children}</span>;
-
-  let title;
-  let body;
-  if (p.canDecideRequest) {
-    title = `${assignee} đề nghị ghi nhận việc này`;
-    body = (
-      <>
-        Việc lãnh đạo giao trực tiếp, không có trên DNIS. Xem nội dung, hạn xử lý, nhóm; cần chỉnh thì bấm <B>Sửa thông tin</B> trước. Rồi bấm <B>Duyệt</B> (việc được lưu,
-        vào Đang thực hiện) hoặc <B>Không duyệt</B> (ghi lý do).
-      </>
-    );
-  } else if (isAssignee && task.status === 'de_nghi') {
-    title = 'Đã gửi đề nghị';
-    body = <>Đang chờ lãnh đạo duyệt. Đồng chí sẽ nhận được thông báo; được duyệt thì việc vào Đang thực hiện, làm xong thì báo cáo kết quả.</>;
-  } else if (task.status === 'de_nghi') {
-    title = 'Chờ lãnh đạo duyệt đề nghị';
-    body = <>{assignee} đề nghị ghi nhận việc này, đang chờ lãnh đạo duyệt.</>;
-  } else if (requestRejected(task)) {
-    title = 'Lãnh đạo không duyệt đề nghị';
-    body = <>Việc không được lưu, không tính vào đánh giá. Lý do: {task.cancelReason}</>;
-  } else if (p.canAccept) {
-    title = 'Đồng chí được giao công việc này';
-    body = (
-      <>
-        Bấm <B>Tiếp nhận</B> để nhận việc. Thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận).
-      </>
-    );
-  } else if (p.canStart) {
-    title = 'Đã tiếp nhận';
-    body = (
-      <>
-        Khi bắt đầu xử lý, bấm <B>Bắt đầu thực hiện</B>.
-      </>
-    );
-  } else if (isAssignee && task.role === 'phoi_hop' && task.coordinationOf && ['dang_lam', 'tra_lai', 'nop'].includes(task.status)) {
-    title = 'Đồng chí phối hợp việc này';
-    body = (
-      <>
-        Làm phần được giao và gửi cho người chủ trì. Đồng chí không phải báo cáo: việc tự hoàn thành khi việc chủ trì được lãnh đạo duyệt. Người chủ trì chịu trách nhiệm về kết
-        quả.
-      </>
-    );
-  } else if (p.canSubmit && task.status === 'tra_lai' && viaDnis) {
-    title = 'Dự thảo bị trả lại để chỉnh sửa';
-    body = (
-      <>
-        Xem ý kiến trên DNIS và ở mục <strong>Các lần bị trả</strong>. Chỉnh sửa dự thảo rồi <strong>trình lại trên DNIS</strong>: phần mềm tự ghi lần trình, đồng chí không phải báo cáo ở đây.
-      </>
-    );
-  } else if (p.canSubmit && viaDnis) {
-    title = 'Đang thực hiện';
-    body = (
-      <>
-        Dự thảo của việc này đang theo dõi trên DNIS. Xong thì <strong>trình trên DNIS</strong>: phần mềm tự ghi, không phải báo cáo ở đây.
-      </>
-    );
-  } else if (p.canSubmit && dnis && task.status !== 'tra_lai') {
-    title = 'Đang thực hiện';
-    body = (
-      <>
-        Việc từ văn bản trên DNIS. Soạn dự thảo văn bản đi trên DNIS (ở mục <strong>Văn bản liên quan</strong> bấm + Thêm, chọn văn bản đến này), rồi{' '}
-        <strong>trình lãnh đạo trên DNIS</strong>: phần mềm tự ghi, không phải báo cáo ở đây.
-      </>
-    );
-  } else if (p.canSubmit && task.status === 'tra_lai') {
-    title = 'Kết quả bị trả lại để chỉnh sửa';
-    body = (
-      <>
-        Đọc ý kiến của {leader} ở mục <strong>Kết quả thực hiện</strong> hoặc <strong>Các lần bị trả</strong>, chỉnh sửa, rồi gửi lại ở mục <strong>Báo cáo lại kết quả</strong> bên dưới.
-      </>
-    );
-  } else if (p.canSubmit) {
-    title = 'Đang thực hiện';
-    body = (
-      <>
-        Khi hoàn thành, nhập nội dung và đính kèm văn bản ở mục <strong>Báo cáo kết quả thực hiện</strong> bên dưới rồi bấm <B>Gửi báo cáo kết quả</B>.
-      </>
-    );
-  } else if (isAssignee && task.status === 'nop' && viaDnis) {
-    title = 'Đã trình trên DNIS';
-    body = <>Đang chờ {leader} xem trên DNIS. Lãnh đạo trả hay chuyển văn thư, phần mềm tự ghi và báo cho đồng chí.</>;
-  } else if (isAssignee && task.status === 'nop') {
-    title = 'Đã gửi báo cáo kết quả';
-    body = <>Đang chờ {leader} phê duyệt. Đồng chí sẽ nhận được thông báo khi có kết quả.</>;
-  } else if (p.canReview && viaDnis) {
-    title = `${assignee} đã trình dự thảo trên DNIS`;
-    body = (
-      <>
-        Xử lý trên DNIS như thường lệ: <strong>Chuyển Văn thư</strong> là duyệt, <strong>Trả Chuyên viên</strong> là trả lại. Phần mềm tự ghi sau lần đồng bộ kế tiếp, không phải bấm ở đây.
-      </>
-    );
-  } else if (p.canReview) {
-    title = `${assignee} đã báo cáo kết quả`;
-    body = (
-      <>
-        Xem nội dung và văn bản ở mục <strong>Kết quả thực hiện</strong>, rồi bấm <B>Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B> (ghi rõ ý kiến).
-      </>
-    );
-  } else if (p.canAssign) {
-    title = 'Công việc đang ở dạng dự thảo';
-    body = (
-      <>
-        Bấm <B>Sửa thông tin</B> để chọn người thực hiện (nếu chưa có), rồi bấm <B>Giao việc</B>.
-      </>
-    );
-  } else if (task.status === 'giao') {
-    title = `Chờ ${assignee} tiếp nhận`;
-    body = <>Công việc đã được giao, đang chờ người thực hiện tiếp nhận.</>;
-  } else if (['nhan', 'dang_lam', 'tra_lai'].includes(task.status)) {
-    title = `${assignee} đang thực hiện`;
-    body = <>Hạn xử lý: {formatDate(task.deadline)}. Có thể trao đổi ở mục <strong>Ý kiến trao đổi</strong>.</>;
-  } else if (task.status === 'nop') {
-    title = 'Chờ phê duyệt';
-    body = <>{assignee} đã báo cáo kết quả, đang chờ phê duyệt.</>;
-  } else if (task.status === 'hoan_thanh') {
-    title = 'Công việc đã hoàn thành';
-    body = <>Kết quả đã được phê duyệt. Không cần thao tác thêm.</>;
-  } else if (task.status === 'huy' && task.transferredTo) {
-    title = 'Công việc đã chuyển giao';
-    body = <>Vẫn tính vào khối lượng giao của người thực hiện cũ, không tính hoàn thành.</>;
-  } else if (task.status === 'huy') {
-    title = 'Công việc đã huỷ';
-    body = <>Không tính vào đánh giá.</>;
-  } else {
-    return null;
+  if (isAssignee && task.role === 'phoi_hop' && task.coordinationOf && ['dang_lam', 'tra_lai', 'nop'].includes(task.status)) {
+    return <div className="alert alert-info small">Đồng chí phối hợp việc này.</div>;
   }
-  return (
-    <div className="next-step" role="note">
-      <span className="step-icon">
-        <IconNext size={16} />
-      </span>
-      <div>
-        <strong className="step-title">{title}</strong>
-        <span>{body}</span>
-      </div>
-    </div>
-  );
+  return null;
 }
 
 function SourceFiles({ task, canAttach, onChange }) {
@@ -359,8 +230,8 @@ function SourceFiles({ task, canAttach, onChange }) {
     e.target.value = '';
     if (!files.length) return;
     const fd = new FormData();
-    files.forEach((f) => fd.append('files', f));
     run(async () => {
+      await attachFiles(fd, files);
       await api.post(`/tasks/${task.id}/source-files`, fd);
       onChange();
     });
@@ -469,12 +340,13 @@ function Actions({ task, p, onChange }) {
 }
 
 /** Lãnh đạo chuyển trên DNIS không ghi hạn, văn bản cũng không ghi: phần mềm tạm đặt, chưa tính chậm. */
-function TentativeDeadline({ task, canConfirm, onDone }) {
+function TentativeDeadline({ task, canConfirm, inline, onDone }) {
   const { busy, error, run } = useAction();
+  const [other, setOther] = useState('');
   const open = !['hoan_thanh', 'huy'].includes(task.status);
   return (
     <div className="small">
-      <span className="warn">Hạn tạm</span> <span className="muted">(DNIS và văn bản không ghi hạn): chưa tính chậm.</span>
+      <span className="warn">Hạn tạm</span>
       {canConfirm && open && (
         <div>
           <button
@@ -490,7 +362,24 @@ function TentativeDeadline({ task, canConfirm, onDone }) {
           >
             Xác nhận hạn này
           </button>{' '}
-          <span className="muted">hoặc đặt hạn khác ở Sửa thông tin.</span>
+          {inline ? (
+            <>
+              <input type="date" min={todayInput()} value={other} onChange={(e) => setOther(e.target.value)} />{' '}
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={busy || !other}
+                onClick={() =>
+                  run(async () => {
+                    await api.patch(`/tasks/${task.id}`, { deadline: other });
+                    onDone();
+                  })
+                }
+              >
+                Đặt hạn
+              </button>
+            </>
+          ) : null}
         </div>
       )}
       <ErrorBox error={error} />
@@ -560,7 +449,7 @@ function EditModal({ task, onClose, onSaved }) {
               ))}
             </select>
           </Field>
-          <Field label="Tỷ lệ tham gia (%)" hint={task.coordinationOf || task.role === 'chu_tri' ? 'Chủ trì và người phối hợp cộng lại không quá 100%.' : undefined}>
+          <Field label="Tỷ lệ tham gia (%)">
             <input type="number" min="1" max="100" value={form.share} onChange={set('share')} required />
           </Field>
           {early ? (
@@ -580,16 +469,7 @@ function EditModal({ task, onClose, onSaved }) {
               </Field>
             </>
           ) : (
-            <Field
-              label="Hạn xử lý"
-              hint={
-                task.deadlineTentative
-                  ? 'Hạn tạm do phần mềm đặt: lãnh đạo được đặt lại (có lưu lịch sử).'
-                  : task.selfReported
-                    ? 'Việc tự ghi nhận: lãnh đạo được điều chỉnh hạn người làm tự đặt (có lưu lịch sử).'
-                    : 'Người thực hiện đã nhận: đổi hạn được lưu lịch sử và báo cho người thực hiện. Đổi người làm thì dùng Chuyển giao.'
-              }
-            >
+            <Field label="Hạn xử lý">
               <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
             </Field>
           )}
@@ -628,8 +508,8 @@ function KpiMeta({ task }) {
           ) : (
             '—'
           )}
-          {task.unplanned && <div className="muted small">Nhiệm vụ đột xuất, phát sinh (không cộng vào khối lượng giao)</div>}
-          {task.continuous && <div className="muted small">Việc cập nhật liên tục (bị trả không trừ điểm)</div>}
+          {task.unplanned && <div className="muted small">Nhiệm vụ đột xuất, phát sinh</div>}
+          {task.continuous && <div className="muted small">Việc cập nhật liên tục</div>}
         </dd>
       </div>
       )}
@@ -700,11 +580,10 @@ function ClassifyModal({ task, onClose, onSaved }) {
     <Modal title="Thông tin chấm điểm" onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
-        <p className="muted small">Kỳ đánh giá chứa hạn của việc này đã chốt thì không sửa được nữa.</p>
         <PointsFields value={score} onChange={setScore} catalog={task.catalog} />
         <QuantityField value={form.quantity} output={task.catalog?.output} onChange={(v) => setValue('quantity', v)} />
         <div className="grid-2">
-          <Field label="Tỷ lệ tham gia (%)" hint="Chủ trì 100%; người phối hợp theo phần được giao.">
+          <Field label="Tỷ lệ tham gia (%)">
             <input type="number" min="1" max="100" value={form.share} onChange={(e) => setValue('share', e.target.value)} />
           </Field>
           {done && Number(form.quantity) !== 1 && (
@@ -723,7 +602,7 @@ function ClassifyModal({ task, onClose, onSaved }) {
               (không trừ điểm tiến độ)
             </label>
             {form.objective && (
-              <Field label="Nguyên nhân khách quan *" hint="Ví dụ: cơ quan khác chậm cung cấp số liệu dù đã đề nghị đúng hạn bằng văn bản; cấp trên thay đổi yêu cầu…">
+              <Field label="Nguyên nhân khách quan *">
                 <input value={form.objectiveNote} onChange={(e) => setValue('objectiveNote', e.target.value)} required minLength={5} maxLength={2000} />
               </Field>
             )}
@@ -766,10 +645,6 @@ function TransferModal({ task, onClose, onSaved }) {
           });
         }}
       >
-        <p className="muted">
-          Dùng khi {task.assignee?.name ?? 'người thực hiện'} không hoàn thành được việc. Theo hướng dẫn, việc này vẫn tính vào khối lượng giao của người cũ (không tính
-          hoàn thành); người nhận được tính là nhiệm vụ nhận thêm.
-        </p>
         <ErrorBox error={error || assignable.error} />
         <div className="grid-2">
           <Field label="Người nhận *">
@@ -830,10 +705,9 @@ function RejectRequestModal({ task, onClose, onSaved }) {
           });
         }}
       >
-        <p className="muted">Việc không được lưu, không tính vào đánh giá. {task.assignee?.name ?? 'Người đề nghị'} nhận được thông báo kèm lý do.</p>
         <ErrorBox error={error} />
         <Field label="Lý do *">
-          <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: Việc này đã giao cho đồng chí Bình…" required autoFocus />
+          <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required autoFocus />
         </Field>
         <div className="row">
           <button className="btn btn-danger" disabled={busy || !reason.trim()}>
@@ -863,7 +737,6 @@ function CancelModal({ task, onClose, onSaved }) {
           });
         }}
       >
-        <p className="muted">Công việc đã huỷ không được tính vào KPI của người thực hiện.</p>
         <ErrorBox error={error} />
         <Field label="Lý do huỷ *">
           <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
@@ -933,7 +806,7 @@ function DraftsSection({ drafts, canManage, onChange }) {
   );
 }
 
-function ReturnsSection({ task, submissions, p, onChange, dnis }) {
+function ReturnsSection({ task, submissions, p, onChange }) {
   const [open, setOpen] = useState(false);
   const { busy, error, run } = useAction();
   const rows = [
@@ -999,12 +872,12 @@ function ReturnsSection({ task, submissions, p, onChange, dnis }) {
       ) : (
         <p className="muted small">Chưa bị trả lần nào.</p>
       )}
-      {open && <ReturnModal task={task} dnis={dnis} onClose={() => setOpen(false)} onDone={onChange} />}
+      {open && <ReturnModal task={task} onClose={() => setOpen(false)} onDone={onChange} />}
     </section>
   );
 }
 
-function ReturnModal({ task, dnis, onClose, onDone }) {
+function ReturnModal({ task, onClose, onDone }) {
   const [form, setForm] = useState({ at: toDateInput(new Date()), source: 'van_thu', note: '' });
   const [major, setMajor] = useState(null);
   const canRedo = ['nop', 'hoan_thanh'].includes(task.status);
@@ -1013,7 +886,6 @@ function ReturnModal({ task, dnis, onClose, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = (e) => {
     e.preventDefault();
-    if (dnis && !confirmDnis('lãnh đạo hoặc văn thư Trả Chuyên viên')) return;
     run(async () => {
       await api.post(`/tasks/${task.id}/returns`, { ...form, major: task.continuous ? false : major, redo: canRedo && redo });
       onDone();
@@ -1082,30 +954,17 @@ function ReturnModal({ task, dnis, onClose, onDone }) {
   );
 }
 
-/**
- * Ghi tay một bước thường làm trên DNIS (dự phòng khi đồng bộ lỗi, phần mềm chưa ghi): hỏi xác nhận trước.
- * Ghi tay rồi thì lần đồng bộ sau chỉ gắn vào bản ghi có sẵn, không ghi trùng (services/dnisDrafts.js).
- */
-function confirmDnis(step) {
-  return window.confirm(
-    `Việc này đi qua DNIS: bình thường ${step} trên DNIS thì phần mềm tự ghi sau lần đồng bộ kế tiếp (vài phút).\n\n` +
-      'Chỉ ghi tay khi bước này ĐÃ LÀM TRÊN DNIS mà phần mềm chưa ghi, hoặc kết quả không qua DNIS. Ghi tay rồi thì lần đồng bộ sau không ghi trùng.\n\n' +
-      'Đồng chí xác nhận ghi tay?',
-  );
-}
-
-function SubmitForm({ task, onDone, viaDnis, dnis }) {
+function SubmitForm({ task, onDone }) {
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
   const { busy, error, run } = useAction();
   const submit = (e) => {
     e.preventDefault();
-    if (dnis && !confirmDnis('trình dự thảo')) return;
     const fd = new FormData();
     fd.append('content', content);
-    files.forEach((f) => fd.append('files', f));
     run(async () => {
+      await attachFiles(fd, files);
       await api.post(`/tasks/${task.id}/submissions`, fd);
       setContent('');
       setFiles([]);
@@ -1114,14 +973,14 @@ function SubmitForm({ task, onDone, viaDnis, dnis }) {
     });
   };
   const heading = task.status === 'tra_lai' ? 'Báo cáo lại kết quả (sau khi chỉnh sửa)' : 'Báo cáo kết quả thực hiện';
-  const form = (
-    <form className={viaDnis ? 'submit-inline' : 'card highlight'} onSubmit={submit}>
-      {!viaDnis && <h2>{heading}</h2>}
+  return (
+    <form className="card highlight" onSubmit={submit}>
+      <h2>{heading}</h2>
       <ErrorBox error={error} />
       <Field label="Nội dung báo cáo">
-        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Tóm tắt kết quả đã thực hiện, những điểm cần lưu ý…" />
+        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
       </Field>
-      <Field label="Văn bản, tài liệu kết quả" hint="PDF, Word, Excel, ảnh… tối đa 10 file, tổng dung lượng không quá 4MB mỗi lần gửi.">
+      <Field label="Văn bản, tài liệu kết quả" hint={`Mỗi file tối đa ${MAX_FILE_MB}MB`}>
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       <button className="btn btn-primary" disabled={busy || (!content.trim() && !files.length)}>
@@ -1129,17 +988,9 @@ function SubmitForm({ task, onDone, viaDnis, dnis }) {
       </button>
     </form>
   );
-  if (!viaDnis) return form;
-  // Trình trên DNIS thì phần mềm tự ghi; báo cáo tay chỉ để dự phòng (kết quả không qua DNIS).
-  return (
-    <details className="card">
-      <summary className="muted">{heading} bằng tay (chỉ khi đã trình trên DNIS mà phần mềm chưa ghi, hoặc kết quả không qua DNIS)</summary>
-      {form}
-    </details>
-  );
 }
 
-function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
+function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [comment, setComment] = useState('');
   const qty = task.quantity ?? 1;
   const [quantityDone, setQuantityDone] = useState(qty);
@@ -1148,7 +999,6 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
   const [majorError, setMajorError] = useState(null);
   const { busy, error, run } = useAction();
   const review = (result) =>
-    (!dnis || confirmDnis(result === 'dat' ? 'lãnh đạo Chuyển Văn thư (duyệt)' : 'lãnh đạo Trả Chuyên viên')) &&
     run(async () => {
       const body = { result, comment: comment.trim() || undefined };
       if (result === 'dat') {
@@ -1184,19 +1034,14 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
       {canReview && (
         <div className="review-box">
           <ErrorBox error={error} />
-          {dnis && (
-            <p className="alert alert-warn small">
-              Việc đi qua DNIS: Chuyển Văn thư hay Trả Chuyên viên trên DNIS thì phần mềm tự ghi. Chỉ bấm ở đây khi đã xử lý trên DNIS mà phần mềm chưa ghi.
-            </p>
-          )}
-          <Field label="Ý kiến của người duyệt" hint="Bắt buộc khi trả lại để chỉnh sửa.">
+          <Field label="Ý kiến của người duyệt">
             <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
           <fieldset className="fieldset">
             <legend>Khi phê duyệt</legend>
             <div className="score-grid">
               {qty !== 1 && (
-                <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}. Chỉ tính sản phẩm đạt yêu cầu.`}>
+                <Field label="Số lượng hoàn thành" hint={`Số lượng giao: ${num(qty)}`}>
                   <input type="number" min="0" max={qty} step="0.1" value={quantityDone} onChange={(e) => setQuantityDone(e.target.value)} />
                 </Field>
               )}
@@ -1219,30 +1064,24 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
                   tiến độ)
                 </label>
                 {objective.on && (
-                  <Field label="Nguyên nhân khách quan *" hint="Ví dụ: cơ quan khác chậm cung cấp số liệu dù đã đề nghị đúng hạn bằng văn bản; sự cố hệ thống được xác nhận…">
+                  <Field label="Nguyên nhân khách quan *">
                     <input value={objective.note} onChange={(e) => setObjective({ ...objective, note: e.target.value })} maxLength={2000} />
                   </Field>
                 )}
               </>
             )}
           </fieldset>
-          <fieldset className="fieldset">
-            <legend>Khi trả lại để chỉnh sửa</legend>
-            {task.continuous ? (
-              <p className="muted small">Việc cập nhật liên tục: lần trả lại được ghi nhận, không trừ điểm.</p>
-            ) : (
-              <>
-                <label className="check">
-                  <input type="radio" name={`major-${s.id}`} checked={majorError === true} onChange={() => setMajorError(true)} /> Sai sót lớn về nội dung (sai căn cứ, thẩm quyền,
-                  số liệu; thiếu nội dung bắt buộc…): trừ 25% điểm chất lượng
-                </label>
-                <label className="check">
-                  <input type="radio" name={`major-${s.id}`} checked={majorError === false} onChange={() => setMajorError(false)} /> Chỉnh sửa nhỏ (câu chữ, thể thức, theo chỉ đạo
-                  mới): không trừ điểm
-                </label>
-              </>
-            )}
-          </fieldset>
+          {!task.continuous && (
+            <fieldset className="fieldset">
+              <legend>Khi trả lại để chỉnh sửa</legend>
+              <label className="check">
+                <input type="radio" name={`major-${s.id}`} checked={majorError === true} onChange={() => setMajorError(true)} /> Sai sót lớn về nội dung: trừ 25% điểm chất lượng
+              </label>
+              <label className="check">
+                <input type="radio" name={`major-${s.id}`} checked={majorError === false} onChange={() => setMajorError(false)} /> Chỉnh sửa nhỏ: không trừ điểm
+              </label>
+            </fieldset>
+          )}
           <div className="row">
             <button className="btn btn-primary" disabled={busy || (scoring?.late && objective.on && objective.note.trim().length < 5)} onClick={() => review('dat')}>
               <IconCheck size={16} />
@@ -1263,7 +1102,7 @@ function Submission({ s, task, scoring, canReview, onDone, index, dnis }) {
   );
 }
 
-function Comments({ taskId, state }) {
+function Comments({ taskId, state, canComment }) {
   const { user } = useAuth();
   const [content, setContent] = useState('');
   const { busy, error, run } = useAction();
@@ -1286,6 +1125,7 @@ function Comments({ taskId, state }) {
         <p className="muted small">Chưa có ý kiến trao đổi.</p>
       )}
       <ErrorBox error={error || state.error} />
+      {canComment && (
       <form
         className="comment-form"
         onSubmit={(e) => {
@@ -1297,11 +1137,12 @@ function Comments({ taskId, state }) {
           });
         }}
       >
-        <textarea rows={2} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Nhập ý kiến trao đổi…" required maxLength={5000} />
+        <textarea rows={2} value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} />
         <button className="btn" disabled={busy || !content.trim()}>
           Gửi ý kiến
         </button>
       </form>
+      )}
     </div>
   );
 }

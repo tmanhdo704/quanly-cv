@@ -20,6 +20,7 @@ import statsRouter from './routes/stats.js';
 import { filesRouter, notificationsRouter, syncRouter } from './routes/misc.js';
 import { submissionsRouter } from './routes/reviews.js';
 import tasksRouter from './routes/tasks.js';
+import uploadsRouter from './routes/uploads.js';
 import usersRouter, { unitsRouter } from './routes/users.js';
 import { zaloRouter, zaloWebhookRouter } from './routes/zalo.js';
 
@@ -53,6 +54,7 @@ export function createApp() {
   api.use('/zalo', zaloRouter);
   api.use('/sync', syncRouter);
   // Dữ liệu công việc: admin không được xem.
+  api.use('/uploads', uploadsRouter);
   api.use('/tasks', tasksRouter);
   api.use('/submissions', submissionsRouter);
   api.use('/files', filesRouter);

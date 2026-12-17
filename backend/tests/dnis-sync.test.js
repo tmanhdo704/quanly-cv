@@ -498,21 +498,21 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(taskStats([late]).planned.onTime, 1);
     const set = { ...late, deadlineTentative: undefined };
     assert.deepEqual([taskDetail(set).late, taskStats([set]).planned.onTime], [true, 0]);
-    // Chuyên viên không tự xác nhận được; đã tiếp nhận thì lãnh đạo vẫn đặt lại được hạn tạm
+    // Chuyên viên không tự xác nhận được; việc có nguồn DNIS không tiếp nhận, sửa trong phần mềm; lãnh đạo vẫn đặt lại được hạn tạm (DNIS không ghi hạn)
     const an = await login(ctx.app, 'an');
-    await an.post(`/api/tasks/${id}/accept`);
+    assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 403);
     assert.equal((await an.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 403);
+    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ title: 'Đổi tên' })).status, 403);
     const r = await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(10) });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const t = await task();
     assert.deepEqual([vn(t.deadline), t.deadlineTentative, t.deadlineHistory.at(-1).reason], [dayPlus(10), undefined, 'Lãnh đạo đặt hạn thay hạn tạm']);
-    // Đã là hạn thật: lãnh đạo vẫn đổi được (theo ý kiến người làm), có lưu lịch sử
-    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(12) })).status, 200);
-    assert.equal((await task()).deadlineHistory.at(-1).reason, 'Lãnh đạo điều chỉnh hạn sau khi người thực hiện đã nhận');
+    // Đã là hạn thật (ghi trên DNIS): đổi hạn làm trên DNIS, Rõ Việc không cho sửa
+    assert.equal((await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(12) })).status, 403);
     await Task.updateOne({ _id: id }, { deadlineTentative: true });
     assert.equal((await tp.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 200);
     assert.equal((await task()).deadlineTentative, undefined);
-    assert.equal(vn((await task()).deadline), dayPlus(12));
+    assert.equal(vn((await task()).deadline), dayPlus(10));
   });
 
   it('bảng của người khác, hoặc lần chuyển trước khi soạn bảng, thì không dùng', async () => {

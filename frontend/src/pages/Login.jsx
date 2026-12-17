@@ -55,7 +55,6 @@ export default function Login() {
         <form className="auth-card" onSubmit={submit}>
           <p className="auth-unit">UBND xã Lộc Quang</p>
           <h1>Rõ Việc</h1>
-          <p className="muted">Quản lý công việc và đánh giá cán bộ. Dùng tên đăng nhập và mật khẩu được cấp.</p>
           <ErrorBox error={error} />
           <Field label="Tên đăng nhập">
             <input
@@ -75,7 +74,6 @@ export default function Login() {
           <button className="btn btn-primary btn-block" disabled={busy}>
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
-          <p className="muted small">Quên mật khẩu hoặc chưa có tài khoản: liên hệ quản trị hệ thống (cán bộ CNTT của phòng).</p>
         </form>
       </main>
     </div>

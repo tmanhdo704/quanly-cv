@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, fileUrl } from '../api/client.js';
+import { api, attachFiles, fileUrl } from '../api/client.js';
 import { emptyRow, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, formatDateTime } from '../labels.js';
@@ -30,11 +30,7 @@ function ReadContent({ doc, onChange }) {
   const [scan, setScan] = useState(false);
   return (
     <div className="subsection">
-      <p className="muted small">
-        {scan
-          ? 'File PDF là bản scan (ảnh chụp), không có chữ để đọc. Phần mềm vẫn đề xuất người và danh mục theo trích yếu, còn hạn xử lý đồng chí tự chọn.'
-          : 'Chưa đọc nội dung file PDF. Đọc nội dung để phần mềm tìm hạn xử lý và đề xuất giao việc chính xác hơn.'}
-      </p>
+      {scan && <p className="muted small">File PDF là bản scan, không đọc được chữ.</p>}
       <ErrorBox error={error} />
       {!scan && (
         <button
@@ -150,17 +146,6 @@ function AddTasks({ doc, onDone }) {
       }}
     >
       {doc.progress.total > 0 && <h3>Giao thêm việc</h3>}
-      {!doc.progress.total && (
-        <p className="muted small">
-          Phần mềm đã đề xuất sẵn theo người xử lý chính (XLC) trên DNIS, danh mục sản phẩm và hạn ghi trong văn bản{doc.content ? '' : ' (chưa có nội dung PDF nên chưa tìm được hạn)'}. Đồng chí
-          xem lại, sửa nếu cần rồi bấm Giao việc.
-        </p>
-      )}
-      {viaDnis && (
-        <p className="alert alert-warn small">
-          Văn bản đến từ DNIS: chuyển xử lý trên DNIS thì phần mềm tự giao việc. Chỉ giao tay ở đây khi đã chuyển trên DNIS mà phần mềm chưa giao, hoặc giao thêm việc ngoài DNIS.
-        </p>
-      )}
       <ErrorBox error={error} />
       <TaskRows rows={rows} setRows={setRows} users={users.items} defaultDeadline={doc.deadline} />
       {alternatives.length > 0 && (
@@ -196,8 +181,8 @@ function DocFiles({ doc, canManage, onChange }) {
     e.target.value = '';
     if (!files.length) return;
     const fd = new FormData();
-    files.forEach((f) => fd.append('files', f));
     run(async () => {
+      await attachFiles(fd, files);
       await api.post(`/documents/${doc.id}/files`, fd);
       // Chưa có nội dung văn bản: đọc chữ trong PDF vừa đính kèm (ngay trên máy) để đề xuất giao việc, tìm hạn.
       if (!doc.content && canManage) {
@@ -232,11 +217,10 @@ function DocFiles({ doc, canManage, onChange }) {
             ))}
           </ul>
           <p className="muted small">
-            Phần mềm không lưu file của văn bản DNIS.{' '}
             <a href="https://dnis.dongnai.gov.vn/" target="_blank" rel="noreferrer">
               Mở DNIS
             </a>{' '}
-            và tìm {doc.number ? <strong>{doc.number}</strong> : 'theo trích yếu'} để xem file.
+            {doc.number ? <strong>{doc.number}</strong> : ''}
           </p>
         </>
       )}
@@ -297,10 +281,9 @@ export default function DocumentDetail() {
           <h1>{doc.summary}</h1>
           <DocStatus doc={doc} />
         </div>
-        {doc.forInfo && <p className="muted small">Lãnh đạo chọn "Chỉ để biết" khi chuyển trên DNIS: không giao việc, không tính KPI.</p>}
         {doc.docStatus === 'khong_giao' && (
           <p className="muted small">
-            Văn bản đã rời hộp "chờ xử lý" của lãnh đạo trên DNIS lúc {formatDateTime(doc.dnisLeftAt)} mà không chuyển cho ai trong phòng (chuyển nơi khác, kết thúc, hoặc chuyển trước lúc kết nối tiện ích). Cần theo dõi thì bấm Giao việc.
+            Đã rời hộp "chờ xử lý" trên DNIS lúc {formatDateTime(doc.dnisLeftAt)}, không chuyển cho ai trong phòng.
           </p>
         )}
         <dl className="meta">
@@ -371,12 +354,6 @@ export default function DocumentDetail() {
         </div>
         {doc.progress.total > 0 && <Progress p={doc.progress} wide />}
         {permissions.canManage && doc.dnisNote && <p className="alert alert-warn">Tiện ích DNIS chưa tự giao hết việc: {doc.dnisNote}.</p>}
-        {permissions.canManage && doc.source === 'dnis' && tasks.length > 0 && (
-          <p className="muted small">
-            Chuyển cho chuyên viên trên DNIS: mở văn bản trên DNIS, bấm Chuyển xử lý. Máy có tiện ích DNIS: xem bảng Gợi ý giao việc, bấm <strong>Điền vào DNIS</strong>. Máy không có
-            tiện ích: bấm nút dấu trang <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link>. Cuối cùng tự bấm Chuyển.
-          </p>
-        )}
         {tasks.length ? (
           <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
             <table className="data-table responsive">
@@ -414,7 +391,7 @@ export default function DocumentDetail() {
             </table>
           </div>
         ) : (
-          <p className="muted">Văn bản chờ xử lý, chưa giao việc cho ai.</p>
+          <p className="muted">Chưa giao việc cho ai.</p>
         )}
       </section>
     </div>

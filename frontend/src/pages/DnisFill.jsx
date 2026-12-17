@@ -80,11 +80,6 @@ export default function DnisFill() {
         </p>
       )}
       <ErrorBox error={error} />
-      {error && (
-        <p className="muted small">
-          Văn bản phải được nhập vào phần mềm (nút <Link to="/van-ban/nhap-dnis">Gửi sang Quản lý</Link>) và giao việc trước, rồi mới điền sang DNIS được.
-        </p>
-      )}
 
       {plan && (
         <>
@@ -116,14 +111,12 @@ export default function DnisFill() {
           </table>
           {plan.missing.length > 0 && (
             <p className="alert alert-warn">
-              Chưa tìm thấy trên DNIS: <strong>{plan.missing.join(', ')}</strong>. Đồng chí tự chọn người này trên DNIS (hoặc nhờ quản trị ghi tên đăng nhập DNIS trong
-              Quản lý tài khoản).
+              Chưa tìm thấy trên DNIS: <strong>{plan.missing.join(', ')}</strong>.
             </p>
           )}
           {done ? (
             <p className="alert alert-ok">
-              Đã điền vào DNIS: {done.filled.join('; ') || 'không có gì'}.{done.problems.length > 0 && ` Lưu ý: ${done.problems.join('; ')}.`}{' '}
-              <strong>Quay lại tab DNIS, kiểm tra rồi tự bấm Chuyển.</strong>
+              Đã điền vào DNIS: {done.filled.join('; ') || 'không có gì'}.{done.problems.length > 0 && ` Lưu ý: ${done.problems.join('; ')}.`}
             </p>
           ) : (
             <p className="muted">Đang điền vào DNIS…</p>
@@ -153,22 +146,8 @@ export function FillHelp() {
           Kéo nút này thả lên thanh dấu trang: <BookmarkletLink href={href} label="Điền theo Quản lý" />
         </li>
       </ol>
-      <h2>Cách dùng</h2>
-      <ol className="muted">
-        <li>Giao việc cho văn bản trong phần mềm như thường lệ.</li>
-        <li>
-          Trên DNIS, mở văn bản đó, bấm <strong>Chuyển xử lý</strong>.
-        </li>
-        <li>
-          Bấm nút <strong>Điền theo Quản lý</strong> trên thanh dấu trang. DNIS được tích sẵn người xử lý chính, phối hợp, điền nội dung và hạn (các dòng đã điền tô
-          vàng).
-        </li>
-        <li>
-          Kiểm tra lại rồi <strong>tự bấm Chuyển</strong> trên DNIS. Nút không bao giờ tự bấm Chuyển.
-        </li>
-      </ol>
       <p className="muted small">
-        Lần đầu, phần mềm tự ghép mỗi tài khoản với tên đăng nhập DNIS theo họ tên. Không kéo được (Safari)? Tạo một dấu trang bất kỳ, sửa địa chỉ thành đoạn mã{' '}
+        Không kéo được (Safari)? Tạo một dấu trang bất kỳ, sửa địa chỉ thành đoạn mã{' '}
         <CopyBookmarklet href={href} />.
       </p>
     </div>

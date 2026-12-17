@@ -119,13 +119,17 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     const pending = (await tp.get('/api/dnis-drafts')).body.items;
     const p = pending.find((x) => x.dnisId === '9002');
     assert.deepEqual(p.candidates.map((c) => c.id).sort(), [String(t1._id), String(t2._id)].sort());
-    // Bình đã báo cáo tay trong phần mềm, lãnh đạo đã trả tay
+    // Việc có nguồn DNIS: báo cáo, duyệt, trả trong phần mềm bị chặn (làm trên DNIS)
     const binh = await login(ctx.app, 'binh');
-    await binh.post(`/api/tasks/${t1._id}/accept`);
-    await binh.post(`/api/tasks/${t1._id}/start`);
-    await binh.post(`/api/tasks/${t1._id}/submissions`).field('content', 'Đã trình');
-    const sid = (await tp.get(`/api/tasks/${t1._id}`)).body.submissions[0].id;
-    await tp.post(`/api/submissions/${sid}/review`).send({ result: 'tra_lai', comment: 'Sửa lại', majorError: false });
+    assert.equal((await binh.post(`/api/tasks/${t1._id}/submissions`).field('content', 'Đã trình')).status, 403);
+    // Dữ liệu cũ: Bình đã báo cáo tay, lãnh đạo đã trả tay (dựng bằng model)
+    const tpId = (await M.User.findOne({ username: 'tp' }))._id;
+    const old = await M.Submission.create({ task: t1._id, submittedBy: t1.assignee, content: 'Đã trình', submittedAt: ago(30), review: { result: 'tra_lai', comment: 'Sửa lại', majorError: false, by: tpId, at: ago(15) } });
+    await M.Task.updateOne(
+      { _id: t1._id },
+      { status: 'tra_lai', returnCount: 1, $push: { statusHistory: { $each: [{ from: 'dang_lam', to: 'nop', by: t1.assignee, at: ago(30) }, { from: 'nop', to: 'tra_lai', by: tpId, at: ago(15), note: 'Sửa lại' }] } } },
+    );
+    assert.equal((await tp.post(`/api/submissions/${old._id}/review`).send({ result: 'dat' })).status, 403);
     // Lãnh đạo gắn: lần trình gắn vào báo cáo đã có; lần trả trùng lần trả tay
     assert.equal((await tp.post(`/api/dnis-drafts/${p.id}/link`).send({ task: String(t1._id) })).status, 200);
     await draftLog('9002', [...steps, { actId: '602', by: TP, to: [BINH], action: 'Trả Chuyên viên', at: ago(10) }]);
@@ -142,7 +146,8 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     // Lần trình trước lúc giao việc (dự thảo cũ): không tính
     await draftLog('9003', [{ actId: '701', by: AN, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(60) }]);
     assert.equal((await M.Task.findById(t._id)).status, 'dang_lam');
-    await tp.post(`/api/tasks/${t._id}/cancel`).send({ reason: 'Thử' });
+    assert.equal((await tp.post(`/api/tasks/${t._id}/cancel`).send({ reason: 'Thử' })).status, 403); // huỷ làm trên DNIS
+    await M.Task.updateOne({ _id: t._id }, { status: 'huy' });
     await M.DnisDraft.updateOne({ dnisId: '9004' }, { task: t._id, link: 'confirmed' });
     await draftLog('9004', [{ actId: '801', by: AN, to: [TP], action: 'Trình Lãnh đạo phòng', at: ago(5) }], true);
     const after = await M.Task.findById(t._id);
@@ -169,7 +174,8 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     const t = await assigned('8105', '15/CV-THU', BINH, 5);
     const docId = String(t.document);
     assert.equal((await tp.delete(`/api/documents/${docId}`)).status, 409);
-    await tp.post(`/api/tasks/${t._id}/cancel`).send({ reason: 'Văn bản thử' });
+    assert.equal((await tp.post(`/api/tasks/${t._id}/cancel`).send({ reason: 'Văn bản thử' })).status, 403);
+    await M.Task.updateOne({ _id: t._id }, { status: 'huy' });
     const binh = await login(ctx.app, 'binh');
     assert.equal((await binh.delete(`/api/documents/${docId}`)).status, 403);
     assert.deepEqual((await tp.delete(`/api/documents/${docId}`)).body, { ok: true, tasks: 1 });

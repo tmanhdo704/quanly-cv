@@ -217,7 +217,9 @@ describe('Mục Chờ xử lý', () => {
     assert.deepEqual([after.total, after.counts.chua_giao, after.counts.dang_xu_ly], [1, 2, 1]);
 
     // Huỷ việc duy nhất thì văn bản trở lại Chờ xử lý.
-    await tp.post(`/api/tasks/${given.body.tasks[0].id}/cancel`).send({ reason: 'Giao nhầm', note: 'Giao nhầm' });
+    // Văn bản đến từ DNIS, chưa xử lý xong trên DNIS: huỷ cũng làm trên DNIS, Rõ Việc chặn; ở đây dựng trạng thái huỷ trực tiếp.
+    assert.equal((await tp.post(`/api/tasks/${given.body.tasks[0].id}/cancel`).send({ reason: 'Giao nhầm', note: 'Giao nhầm' })).status, 403);
+    await (await import('../src/models/Task.js')).Task.updateOne({ _id: given.body.tasks[0].id }, { status: 'huy' });
     assert.equal(await nav(tp), before);
     assert.equal(await pending(), before);
   });

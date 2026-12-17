@@ -48,7 +48,6 @@ export default function ZaloConnect() {
   return (
     <section className="card narrow">
       <h2>Nhận tin Zalo</h2>
-      <p>Mọi thông báo của phần mềm (giao việc, nhắc việc sắp đến hạn lúc 7h sáng, duyệt, trả lại, trao đổi…) đều được gửi thêm qua Zalo, kèm link mở việc.</p>
       <ErrorBox error={error} />
       {notice && <div className="alert alert-ok">{notice}</div>}
 

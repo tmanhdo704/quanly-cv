@@ -4,9 +4,10 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
-import { ACTIVE_STATUSES, daysUntil, formatDate, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
+import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
 import { defaultView, viewsFor } from '../taskViews.js';
 import { IconPlus } from '../components/icons.jsx';
+import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 
 const PAGE = 100;
 
@@ -24,6 +25,12 @@ function DeadlineCell({ task }) {
 }
 
 // Các mã cũ của thẻ (đường dẫn đã lưu, nút ở trang khác) → mục mới.
+const ORIGINS = [
+  { key: '', label: 'Tất cả' },
+  { key: 'dnis', label: 'Từ DNIS' },
+  { key: 'rieng', label: 'Việc riêng' },
+];
+
 const LEGACY = { 'dang-xu-ly': 'dang-lam', 'toi-giao': 'tat-ca' };
 
 export default function Tasks() {
@@ -34,6 +41,7 @@ export default function Tasks() {
   const view = views.find((v) => v.key === raw) ?? views.find((v) => v.key === (isLeader ? raw : LEGACY[raw])) ?? views.find((v) => v.key === defaultView(isLeader));
   const [q, setQ] = useState(params.get('q') || '');
   const assignee = params.get('assignee') || '';
+  const origin = ORIGINS.some((o) => o.key && o.key === params.get('nguon')) ? params.get('nguon') : '';
   // Lãnh đạo xem việc của người khác thì cần cột "Người thực hiện"; xem việc của mình thì không.
   const showAssignee = isLeader && view.params.scope !== 'assigned';
 
@@ -41,7 +49,7 @@ export default function Tasks() {
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
+    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
     [view.key, params.toString(), limit],
   );
   useOnDataChange(list.reload);
@@ -73,6 +81,14 @@ export default function Tasks() {
             {can('giao_viec') ? 'Giao nhiệm vụ' : 'Ghi nhận việc'}
           </Link>
         )}
+      </div>
+
+      <div className="tabs origin-tabs" role="group" aria-label="Nguồn việc">
+        {ORIGINS.map((o) => (
+          <button key={o.key} type="button" className={`tab ${origin === o.key ? 'active' : ''}`} aria-pressed={origin === o.key} onClick={() => update({ nguon: o.key })}>
+            {o.label}
+          </button>
+        ))}
       </div>
 
       <form
@@ -122,6 +138,8 @@ export default function Tasks() {
                   <span className="task-meta">
                     {showAssignee && <span>{t.assignee?.name ?? 'Chưa phân công'}</span>}
                     <DeadlineCell task={t} />
+                    {!origin && <OriginBadge origin={t.origin} />}
+                    <LevelBadge level={levelOf(t)} />
                     <TaskSubline t={t} />
                   </span>
                 </span>
@@ -143,7 +161,6 @@ export default function Tasks() {
               {list.loading ? 'Đang tải…' : 'Xem thêm 100 công việc'}
             </button>
           )}
-          {limit >= 500 && <span className="muted small">Dùng ô tìm kiếm để thu hẹp.</span>}
         </div>
       )}
     </div>

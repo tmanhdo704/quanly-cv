@@ -338,7 +338,7 @@ export default function Guide() {
 
           <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận, kể cả việc từ DNIS). Làm xong thì báo cáo kết
+            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (gửi được cả sau khi đã nhận). Chỉ người chủ trì làm việc này; người phối hợp chỉ nhận thông báo và xem. Việc từ DNIS xử lý trên DNIS, Rõ Việc chỉ hiển thị. Làm xong thì báo cáo kết
             quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
 
@@ -423,7 +423,7 @@ export default function Guide() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS vào thẳng Đang thực hiện. Việc chuyên viên đề nghị: Chờ duyệt đề nghị → Đang thực hiện (lãnh đạo duyệt) hoặc Đã huỷ (không duyệt).</p>
+          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS và việc phối hợp vào thẳng Đang thực hiện. Việc chuyên viên đề nghị: Chờ duyệt đề nghị → Đang thực hiện (lãnh đạo duyệt) hoặc Đã huỷ (không duyệt).</p>
         </section>
 
         <section className="card" id="kpi">

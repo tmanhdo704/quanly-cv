@@ -78,20 +78,21 @@ export function taskVisibilityFilter(user) {
 }
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
-export function taskPermissions(user, task) {
+export function taskPermissions(user, task, { dnis = false } = {}) {
   const manage = canManageTask(user, task);
   const isAssignee = sameId(task.assignee, user._id);
   const open = !TERMINAL_STATUSES.includes(task.status);
   const request = task.status === 'de_nghi'; // chuyên viên đề nghị ghi nhận việc, chờ lãnh đạo duyệt
-  return {
+  // Người phối hợp không nhận việc, không gửi ý kiến, không báo cáo: chỉ nhận thông báo và xem. Chỉ người chủ trì làm.
+  const coordinator = task.role === 'phoi_hop' && Boolean(task.coordinationOf);
+  const perms = {
     canEdit: manage && open,
     canAssign: manage && can(user, 'giao_viec') && task.status === 'tao',
-    canAccept: isAssignee && task.status === 'giao',
+    canAccept: isAssignee && !coordinator && task.status === 'giao',
     // Gửi ý kiến cho người giao (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…), kể cả sau khi đã nhận; lãnh đạo sửa việc theo ý kiến.
-    canAsk: isAssignee && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status),
-    canStart: isAssignee && task.status === 'nhan',
-    // Việc phối hợp gắn với việc chủ trì không báo cáo riêng: tự hoàn thành khi chủ trì được duyệt.
-    canSubmit: isAssignee && ['dang_lam', 'tra_lai'].includes(task.status) && !(task.role === 'phoi_hop' && task.coordinationOf),
+    canAsk: isAssignee && !coordinator && ['giao', 'nhan', 'dang_lam', 'tra_lai'].includes(task.status),
+    canStart: isAssignee && !coordinator && task.status === 'nhan',
+    canSubmit: isAssignee && !coordinator && ['dang_lam', 'tra_lai'].includes(task.status),
     canReview: manage && task.status === 'nop',
     // Duyệt / Không duyệt đề nghị ghi nhận việc (Không duyệt thay cho Huỷ).
     canDecideRequest: manage && request,
@@ -100,9 +101,18 @@ export function taskPermissions(user, task) {
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
     // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
     canClassify: manage && task.status !== 'huy',
+    // Xác nhận hạn tạm do phần mềm đặt (DNIS và văn bản không ghi hạn).
+    canConfirmDeadline: manage && open && Boolean(task.deadlineTentative),
     // Chuyển giao cho người khác khi người đang làm không hoàn thành được (việc cũ vẫn tính vào khối lượng giao của họ).
     canTransfer: manage && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
+    // Người phối hợp không gửi ý kiến trao đổi.
+    canComment: !(isAssignee && coordinator && !manage),
   };
+  if (dnis) {
+    // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
+    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline'].includes(k)) perms[k] = false;
+  }
+  return { ...perms, dnis };
 }
 
 /** Những người (đang hoạt động) thuộc nhóm có quyền `key`, trong đơn vị `unitId` (nếu có): để gửi thông báo cần xử lý. */

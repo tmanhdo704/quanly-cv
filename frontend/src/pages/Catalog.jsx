@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, Loading, Modal, useAction, useApi } from '../components/ui.jsx';
 import { coefOf, COMPLEXITY_LABELS, formatDateTime, LEVEL_MAX_POINTS, num, catalogName } from '../labels.js';
 import { IconEdit, IconPlus } from '../components/icons.jsx';
+import { LevelBadge } from '../components/LevelBadge.jsx';
 
 /** Thẻ chuyển giữa danh mục của phòng và khung vị trí việc làm (tham khảo). */
 export function CatalogTabs() {
@@ -26,9 +27,7 @@ export function CatalogTabs() {
 export function ComplexityBadge({ level }) {
   if (!level) return <span className="badge outcome-chua_den_han">Chưa phân nhóm</span>;
   return (
-    <span className={`badge complexity-${level}`} title={COMPLEXITY_LABELS[level]}>
-      {level}
-    </span>
+    <LevelBadge level={level} />
   );
 }
 
@@ -153,7 +152,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
     <Modal title={isNew ? 'Thêm mục danh mục' : 'Sửa mục danh mục'} onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorBox error={error} />
-        <Field label="Lĩnh vực *" hint="Chọn lĩnh vực có sẵn hoặc gõ tên lĩnh vực mới.">
+        <Field label="Lĩnh vực *">
           <input list="dm-sections" value={form.section} onChange={set('section')} required />
           <datalist id="dm-sections">
             {meta.sections.map((s) => (
@@ -161,7 +160,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
             ))}
           </datalist>
         </Field>
-        <Field label="Nhiệm vụ" hint="Nhóm các công việc cùng một nhiệm vụ.">
+        <Field label="Nhiệm vụ">
           <input list="dm-tasks" value={form.task} onChange={set('task')} />
           <datalist id="dm-tasks">
             {taskOptions.map((t) => (
@@ -169,7 +168,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
             ))}
           </datalist>
         </Field>
-        <Field label={form.task.trim() ? 'Công việc chi tiết' : 'Công việc chi tiết *'} hint={form.task.trim() ? 'Bỏ trống thì dùng tên nhiệm vụ.' : undefined}>
+        <Field label={form.task.trim() ? 'Công việc chi tiết' : 'Công việc chi tiết *'}>
           <textarea rows={2} value={form.detail} onChange={set('detail')} required={!form.task.trim()} />
         </Field>
         <Field label="Sản phẩm đầu ra">
@@ -198,11 +197,7 @@ function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
         <div className="grid-2">
           <Field
             label="Điểm chấm"
-            hint={
-              form.points !== ''
-                ? `Hệ số quy đổi = điểm ÷ 5 = ${num(coefOf(form.points))}${form.complexity ? ` · khung nhóm ${form.complexity}: tối đa ${LEVEL_MAX_POINTS[form.complexity]}` : ''}`
-                : 'Theo Phụ lục III. Để trống thì khi giao việc lấy điểm gợi ý của nhóm.'
-            }
+            hint={form.points !== '' ? `Hệ số ${num(coefOf(form.points))}${form.complexity ? ` · nhóm ${form.complexity} tối đa ${LEVEL_MAX_POINTS[form.complexity]}` : ''}` : undefined}
           >
             <input type="number" min="1" max="500" step="any" value={form.points} onChange={set('points')} />
           </Field>
@@ -306,7 +301,7 @@ export default function Catalog() {
           <h1>Danh mục sản phẩm/công việc quy đổi</h1>
           {meta.data && (
             <p className="muted small">
-              Theo Phụ lục III (QĐ phê duyệt tiêu chí của UBND xã Lộc Quang). Hệ số quy đổi = điểm chấm ÷ 5. {meta.data.total} mục · {meta.data.sections.length} lĩnh vực
+              {meta.data.total} mục · {meta.data.sections.length} lĩnh vực
               {meta.data.updatedAt ? ` · cập nhật ${formatDateTime(meta.data.updatedAt)}` : ''}
             </p>
           )}
@@ -366,7 +361,7 @@ export default function Catalog() {
       {list.loading && !list.data ? (
         <Loading />
       ) : meta.data?.total === 0 ? (
-        <Empty>{isTP ? 'Danh mục đang trống. Bấm "+ Thêm mục" để thêm.' : 'Danh mục đang trống.'}</Empty>
+        <Empty>Danh mục đang trống.</Empty>
       ) : groups.length ? (
         <>
           {filtered && <p className="muted small">Tìm thấy {list.data.total} mục.</p>}
