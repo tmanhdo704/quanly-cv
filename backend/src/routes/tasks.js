@@ -446,7 +446,8 @@ router.get('/:id', async (req, res) => {
       .populate('submittedBy', 'name')
       .populate('review.by', 'name')
       .populate('files'),
-    Task.find({ $or: [{ coordinationOf: task._id }, ...(task.coordinationOf ? [{ _id: task.coordinationOf }] : [])] })
+    // Cả nhóm trừ chính việc này: việc xử lý chính và mọi người phối hợp.
+    Task.find({ $or: [{ coordinationOf: task.coordinationOf ?? task._id }, ...(task.coordinationOf ? [{ _id: task.coordinationOf }] : [])], _id: { $ne: task._id } })
       .select('title status assignee share role deadline')
       .populate('assignee', 'name'),
   ]);

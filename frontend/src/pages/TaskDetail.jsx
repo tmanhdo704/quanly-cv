@@ -38,6 +38,10 @@ export default function TaskDetail() {
   const { task, submissions, coordination = [], scoring, permissions: p, drafts = [] } = detail.data;
   // Việc có nguồn DNIS (dự thảo đang theo dõi, việc do tiện ích tạo, văn bản đến từ DNIS chưa xử lý xong): thao tác làm trên DNIS, Rõ Việc chỉ hiển thị.
   const dnis = p.dnis;
+  // Việc phối hợp: "Người thực hiện" là người xử lý chính; danh sách người phối hợp nằm ở cột phải.
+  const group = [task, ...coordination];
+  const main = group.find((t) => t.role !== 'phoi_hop');
+  const coordinators = group.filter((t) => t.role === 'phoi_hop' && (t.status !== 'huy' || t.id === task.id));
   const reload = () => {
     detail.reload();
     window.dispatchEvent(new Event('notifications:changed'));
@@ -81,7 +85,7 @@ export default function TaskDetail() {
           </div>
           <div>
             <dt>Người thực hiện</dt>
-            <dd>{task.assignee?.name ?? '—'}</dd>
+            <dd>{(main ?? task).assignee?.name ?? '—'}</dd>
           </div>
           <div>
             <dt>Hạn xử lý</dt>
@@ -129,17 +133,6 @@ export default function TaskDetail() {
         {task.transferredFrom && (
           <div className="alert alert-info">
             Việc nhận chuyển giao từ người khác (<Link to={`/viec/${task.transferredFrom}`}>xem việc gốc</Link>): tính là nhiệm vụ nhận thêm.
-          </div>
-        )}
-        {coordination.length > 0 && (
-          <div className="catalog-source">
-            <strong>{task.role === 'phoi_hop' ? 'Việc chủ trì' : 'Người phối hợp'}</strong>
-            {coordination.map((c) => (
-              <div key={c.id} className="small">
-                <Link to={`/viec/${c.id}`}>{c.assignee?.name ?? '—'}</Link> · {TASK_ROLE_LABELS[c.role]} {c.share}% ·{' '}
-                {STATUS_LABELS[c.status]}
-              </div>
-            ))}
           </div>
         )}
         {task.description && <div className="prose">{task.description}</div>}
@@ -201,18 +194,43 @@ export default function TaskDetail() {
       )}
       </div>
 
-      <section className="card detail-history">
-        <h2>Quá trình xử lý</h2>
-        <History task={task} />
-      </section>
+      <div className="detail-side">
+        <section className="card">
+          <h2>Quá trình xử lý</h2>
+          <History task={task} />
+        </section>
+        {coordinators.length > 0 && <Coordinators items={coordinators} currentId={task.id} />}
+      </div>
       </div>
     </div>
   );
 }
 
+/** Mọi người phối hợp của việc. Chỉ người xem được toàn phòng mới mở được việc của người khác. */
+function Coordinators({ items, currentId }) {
+  const { user, can } = useAuth();
+  return (
+    <section className="card">
+      <h2>Người phối hợp ({items.length})</h2>
+      <ul className="coordinators">
+        {items.map((c) => (
+          <li key={c.id}>
+            {c.id !== currentId && can('xem_toan_phong') ? <Link to={`/viec/${c.id}`}>{c.assignee?.name ?? '—'}</Link> : <strong>{c.assignee?.name ?? '—'}</strong>}
+            {c.assignee?.id === user.id && ' (bạn)'}
+            <span className="muted small">
+              {' '}
+              · {c.share}% · {STATUS_LABELS[c.status]}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị trạng thái do tiện ích đồng bộ. */
 function DnisNote() {
-  return <div className="alert alert-info small">Việc từ DNIS: xử lý trên DNIS. Chỉ gửi báo cáo ở đây khi DNIS không báo cáo được.</div>;
+  return <div className="alert alert-info small">Việc từ DNIS: trình ký trên DNIS chưa phải là hoàn thành. Làm xong phải gửi báo cáo kết quả ở đây và chờ lãnh đạo phê duyệt.</div>;
 }
 
 /** Ghi chú ngắn về vai trò của người xem (chỉ giữ những gì không có ở huy hiệu trạng thái). */

@@ -3330,7 +3330,8 @@ th.num {
   .task-main {
     flex-basis: calc(100% - 26px);
   }
-  .task-item > .badge {
+  .task-item > .badge,
+  .task-item > .task-side {
     margin-left: 22px;
   }
 }
@@ -3346,16 +3347,17 @@ th.num {
   .detail-grid {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-  .detail-history {
+  .detail-side {
     position: sticky;
     top: calc(var(--head-h) + var(--sp-4));
     max-height: calc(100vh - var(--head-h) - var(--sp-6));
     overflow-y: auto;
   }
-  .detail-history .timeline li {
+  .detail-side .timeline li {
     font-size: 0.875rem;
   }
 }
+.coordinators { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 /* Ô phê duyệt: các nhóm chỉ là tiêu đề nhỏ, không lồng thêm khung */
 .review-box fieldset.fieldset {
   border: 0;
@@ -3779,7 +3781,10 @@ details.card > summary { cursor: pointer; }
 .task-meta > .origin-badge::after { content: none; }
 .role-chu_tri { background: #dcfce7; color: #14532d; }
 .role-phoi_hop { background: #fef3c7; color: #78350f; }
-.tabs.origin-tabs { margin-bottom: var(--sp-3); }
+.filter-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); }
+.filter-bar .tabs.origin-tabs { margin: 0; }
+.task-side { display: inline-flex; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); }
+.timing-gap { background: var(--lv3-bg, #fef3c7); color: var(--lv3, #92400e); }
 
 /* Hoàn thành đúng hạn / trễ hạn */
 .timing { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0 8px; border-radius: 999px; line-height: 1.5; }

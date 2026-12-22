@@ -72,14 +72,14 @@ describe('Việc có nguồn DNIS: Rõ Việc chỉ hiển thị', () => {
     assert.equal((await M.Task.findById(id)).status, 'hoan_thanh');
   });
 
-  it('chấm điểm KPI vẫn sửa được; báo cáo do tiện ích tự ghi từ DNIS thì duyệt trên DNIS', async () => {
+  it('chấm điểm KPI vẫn sửa được; báo cáo cũ do tiện ích tự ghi từ DNIS cũng duyệt được trên Rõ Việc', async () => {
     const id = await create();
     await markDnis(id);
     assert.equal((await tp.patch(`/api/tasks/${id}`).send({ share: 80, quantity: 2 })).status, 200);
     assert.equal((await perms(id)).permissions.canClassify, true);
     const sub = await M.Submission.create({ task: id, submittedBy: await anId(), content: 'Tự ghi', submittedAt: new Date(), dnisActId: 'act-1' });
     await M.Task.updateOne({ _id: id }, { status: 'nop' });
-    assert.equal((await tp.post(`/api/submissions/${sub._id}/review`).send({ result: 'dat' })).status, 403);
+    assert.equal((await tp.post(`/api/submissions/${sub._id}/review`).send({ result: 'dat' })).status, 200);
   });
 
   it('nhận biết nguồn DNIS qua văn bản đến từ DNIS (chưa xử lý xong trên DNIS); lãnh đạo xử lý xong rồi giao tay thì là việc riêng', async () => {

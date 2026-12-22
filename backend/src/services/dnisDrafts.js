@@ -1,11 +1,9 @@
 /**
  * Dự thảo văn bản đi trên DNIS → các mốc của công việc trong phần mềm (tiện ích ở máy lãnh đạo chỉ ĐỌC DNIS rồi gửi sang).
  *
- * Mỗi bước trong "Tổng hợp ý kiến xử lý" của dự thảo (lãnh đạo thấy đủ, kể cả bước văn thư trả):
- *   "Trình …" do người soạn làm      → báo cáo kết quả, Chờ phê duyệt (giờ = giờ trên DNIS)
- *   "Trả …"                           → bị trả lại, cộng 1 lần bị trả, chưa phân loại (chưa trừ điểm); văn thư trả = chuyên viên làm sai
- *   "Chuyển Văn thư"                  → lãnh đạo duyệt nội dung: Hoàn thành, đúng hạn xét theo lần trình cuối
- *   "Ban hành"                        → chỉ ghi mốc, thôi theo dõi
+ * Bước trên DNIS KHÔNG đổi trạng thái công việc (từ 22/12/2026): trình ký, chuyển văn thư, ban hành không phải là báo cáo hay hoàn thành.
+ * Người thực hiện tự gửi báo cáo kết quả trên Rõ Việc, lãnh đạo phê duyệt trên Rõ Việc. Các bước chỉ để theo dõi, trừ:
+ *   "Trả …"                           → đếm 1 lần bị trả, chưa phân loại (chưa trừ điểm); văn thư trả = chuyên viên làm sai
  * Dự thảo chuyên viên tự trình mà không thuộc việc nào được giao = THAM MƯU: lãnh đạo bấm "Là tham mưu" (một lần) thì tạo việc
  * "Tham mưu: …" loại nhận thêm (điểm cộng). Không tự tạo: lúc mới kết nối, việc cũ chưa có trong phần mềm nên dễ cộng nhầm.
  * Mỗi bước chỉ ghi một lần (khoá theo mã dòng trên DNIS). Việc đã huỷ thì bỏ qua. Thao tác tay trong phần mềm vẫn dùng được:
@@ -16,8 +14,8 @@ import { DnisDraft, Document, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { dnisKey, parseLog } from './dnisLog.js';
-import { completeCoordinators, reopenCoordinators } from './coordination.js';
 import { notify } from './notify.js';
+import { followsMain } from './coordination.js';
 import { unitFilter } from './units.js';
 import { formatDateVN, sameId } from '../utils.js';
 import { commitTask, prepareTask } from '../routes/tasks.js';
@@ -176,10 +174,14 @@ async function createAdvice(draft, leader, author) {
   const t = await prepareTask(leader, { title, description: `Tự tạo từ DNIS: ${author.name} trình dự thảo ${draft.number || ''} (mã DNIS ${draft.dnisId}) không thuộc việc được giao nào.`.replace(/\s+/g, ' '), assignee: author._id, deadline: new Date(Date.now() + 7 * DAY_MS), level: 'N1', unplanned: true, assignNow: true });
   t.dnisRef = `draft|${draft.dnisId}`;
   await commitTask(t, leader, true, new Date(first.getTime() - 1000));
+  // Đã soạn và trình rồi: không phải tiếp nhận, vào thẳng Đang thực hiện, chờ người soạn báo cáo kết quả.
+  t.statusHistory.push({ from: t.status, to: STATUS.DANG_LAM, by: author._id, at: first, note: 'Đã trình dự thảo trên DNIS' });
+  t.status = STATUS.DANG_LAM;
+  await t.save();
   return t;
 }
 
-/** Ghi các bước chưa ghi của dự thảo vào công việc đã gắn. */
+/** Ghi các lần bị trả chưa ghi của dự thảo vào công việc đã gắn (các bước khác chỉ lưu ở dự thảo); có lần trình ký mới thì nhắc báo cáo. */
 export async function applySteps(draft, syncUser, people, now = new Date()) {
   const task = await Task.findById(draft.task);
   if (!task) {
@@ -188,54 +190,38 @@ export async function applySteps(draft, syncUser, people, now = new Date()) {
   }
   const map = mapperOf(people ?? (await unitPeople(draft.unit)));
   let count = 0;
+  let submitted = null; // lần trình ký mới thấy, chưa bị trả sau đó: nhắc người thực hiện báo cáo
   for (const s of draft.steps) {
     if (s.done) continue;
     s.done = true;
     if (task.status === STATUS.HUY || (task.assignedAt && s.at < new Date(task.assignedAt.getTime() - SKEW_MS))) continue;
+    if (s.kind === 'trinh') submitted = s;
+    if (s.kind !== 'tra') continue;
+    submitted = null;
     const by = map({ u: s.byU, name: s.byName });
-    const actor = by ?? syncUser;
     const label = `dự thảo ${draft.number || draft.summary.slice(0, 60)}`.trim();
-    // Bước cũ hơn lần đổi trạng thái gần nhất trong phần mềm (đã làm tay, hoặc gắn dự thảo muộn): chỉ gắn vào bản ghi có sẵn, không đổi trạng thái.
-    const stale = s.at < (task.statusHistory.at(-1)?.at ?? 0);
-    if (s.kind === 'trinh') count += await onSubmit(task, s, label, stale);
-    else if (s.kind === 'tra') count += await onReturn(task, s, by, actor, label, now, stale, map);
-    else if (s.kind === 'duyet' && !stale) count += await onApprove(task, s, by, actor, now);
+    count += await onReturn(task, s, by, by ?? syncUser, label, now, map);
   }
+  if (submitted) await remindReport(task, submitted);
   await draft.save();
   return count;
 }
 
-async function latestSubmission(task) {
-  return Submission.findOne({ task: task._id }).sort({ submittedAt: -1 });
+/** Trình ký trên DNIS chưa phải là báo cáo: nhắc người thực hiện gửi báo cáo kết quả trên Rõ Việc (cả qua Zalo nếu đã kết nối). */
+async function remindReport(task, s) {
+  // Đã báo cáo, đã hoàn thành, hoặc là việc phối hợp (không báo cáo riêng) thì không nhắc.
+  if (![STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status) || followsMain(task)) return;
+  await notify({
+    users: [task.assignee],
+    type: 'nhac_bao_cao',
+    task,
+    dedupeKey: `trinh:${task._id}:${s.actId}`,
+    message: `Đồng chí đã trình ký trên DNIS lúc ${formatDateVN(s.at)}. Nhớ gửi báo cáo kết quả công việc "${task.title}" trên Rõ Việc: được lãnh đạo phê duyệt mới tính hoàn thành.`.slice(0, 1000),
+  });
 }
 
-/** by: người trong phần mềm; byName: tên trên DNIS khi người thao tác chưa có tài khoản (văn thư…), hiện thay cho người kết nối tiện ích. */
-function setStatus(task, to, at, note, by, byName) {
-  task.statusHistory.push({ from: task.status, to, by: by._id, at, note, byName: byName ? byName.slice(0, 120) : undefined });
-  task.status = to;
-}
-
-async function onSubmit(task, s, label, stale) {
-  if (stale) {
-    const near = (await Submission.find({ task: task._id, dnisActId: null }).lean()).filter((x) => Math.abs(x.submittedAt - s.at) < DAY_MS).sort((a, b) => Math.abs(a.submittedAt - s.at) - Math.abs(b.submittedAt - s.at))[0];
-    if (near) await Submission.updateOne({ _id: near._id }, { dnisActId: s.actId });
-    return 0;
-  }
-  if (task.status === STATUS.NOP) {
-    // Đã báo cáo tay trong phần mềm: chỉ gắn lần trình này vào.
-    const last = await latestSubmission(task);
-    if (last && !last.dnisActId) await Submission.updateOne({ _id: last._id }, { dnisActId: s.actId });
-    return 0;
-  }
-  if (![STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) return 0;
-  await Submission.create({ task: task._id, submittedBy: task.assignee, content: `Trình ký trên DNIS (${label}).`, submittedAt: s.at, dnisActId: s.actId });
-  setStatus(task, STATUS.NOP, s.at, 'Trình ký trên DNIS', { _id: task.assignee });
-  await task.save();
-  await notify({ users: [task.createdBy], actor: task.assignee, type: 'nop_bai', task, message: `Công việc "${task.title}" đã được trình ký trên DNIS lúc ${formatDateVN(s.at)}.` });
-  return 1;
-}
-
-async function onReturn(task, s, by, actor, label, now, stale, map) {
+/** byName: tên trên DNIS khi người thao tác chưa có tài khoản (văn thư…), hiện thay cho người kết nối tiện ích. */
+async function onReturn(task, s, by, actor, label, now, map) {
   const source = by?.role === 'lanh_dao' ? 'lanh_dao' : /van thu/.test(fold(s.byName)) || /^vt[._-]/.test(s.byU || '') ? 'van_thu' : 'khac';
   const byName = by ? undefined : s.byName;
   // Trả cho người khác (DNIS chọn sẵn người đầu danh sách, văn thư quên đổi): không phải người thực hiện bị trả, không đếm.
@@ -252,46 +238,18 @@ async function onReturn(task, s, by, actor, label, now, stale, map) {
     await task.save();
     return 0;
   }
-  const last = await latestSubmission(task);
   const manualReview = (await Submission.find({ task: task._id, 'review.result': REVIEW_RESULT.TRA_LAI, 'review.dnisActId': null }).lean()).find((x) => Math.abs(x.review.at - s.at) < DAY_MS);
-  if (manualReview && (stale || task.status === STATUS.TRA_LAI)) {
-    // Lãnh đạo vừa trả lại trong phần mềm: cũng là lần này.
+  if (manualReview) {
+    // Lãnh đạo đã trả lại trong phần mềm: cũng là lần này.
     await Submission.updateOne({ _id: manualReview._id }, { 'review.dnisActId': s.actId });
     return 0;
   }
   const note = `${SOURCE_LABELS[source]} trên DNIS (${label}). Chưa phân loại mức độ.`;
-  const wasDone = !stale && task.status === STATUS.HOAN_THANH;
   task.dnisReturns.push({ at: s.at, source, note, major: false, auto: true, actId: s.actId, recordedAt: now });
   task.returnCount += 1;
-  if (stale) {
-    // Bị trả từ trước, phần mềm chưa ghi: vẫn đếm, không đổi trạng thái hiện tại.
-  } else if (task.status === STATUS.NOP) {
-    if (last && !last.review?.result) await Submission.updateOne({ _id: last._id }, { review: { result: REVIEW_RESULT.TRA_LAI, comment: note, by: actor._id, at: s.at, dnisActId: s.actId } });
-    setStatus(task, STATUS.TRA_LAI, s.at, note, actor, byName);
-  } else if (task.status === STATUS.HOAN_THANH) {
-    // Duyệt rồi mới bị trả (văn thư trả): coi như chưa hoàn thành, làm lại rồi trình lại.
-    setStatus(task, STATUS.TRA_LAI, s.at, note, actor, byName);
-    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
-  }
+  task.statusHistory.push({ from: task.status, to: task.status, by: actor._id, byName: byName?.slice(0, 120), at: s.at, note: note.slice(0, 2000) });
   await task.save();
-  if (wasDone) await reopenCoordinators(task, actor, s.at);
-  await notify({ users: [task.assignee], actor: actor._id, type: 'tra_lai', task, message: `Công việc "${task.title}": ${SOURCE_LABELS[source].toLowerCase()} trên DNIS lúc ${formatDateVN(s.at)}. Đồng chí chỉnh sửa rồi trình lại.` });
-  return 1;
-}
-
-async function onApprove(task, s, by, actor, now) {
-  if (task.status !== STATUS.NOP) return 0;
-  const last = await latestSubmission(task);
-  if (!last) return 0;
-  if (!last.review?.result) await Submission.updateOne({ _id: last._id }, { review: { result: REVIEW_RESULT.DAT, comment: 'Lãnh đạo chuyển văn thư trên DNIS', by: actor._id, at: s.at, dnisActId: s.actId } });
-  setStatus(task, STATUS.HOAN_THANH, s.at, 'Lãnh đạo duyệt, chuyển văn thư trên DNIS', actor, by ? undefined : s.byName);
-  task.quantityDone = task.quantity ?? 1;
-  task.completedAt = last.submittedAt; // đúng hạn xét theo lần trình được duyệt
-  task.approvedAt = s.at;
-  task.approvedBy = actor._id;
-  await task.save();
-  await completeCoordinators(task, actor, s.at);
-  await notify({ users: [task.assignee], actor: actor._id, type: 'duyet_dat', task, message: `Kết quả công việc "${task.title}" đã được lãnh đạo duyệt (chuyển văn thư trên DNIS).` });
+  await notify({ users: [task.assignee], actor: actor._id, type: 'tra_lai', task, message: `Công việc "${task.title}": ${SOURCE_LABELS[source].toLowerCase()} trên DNIS lúc ${formatDateVN(s.at)}.` });
   return 1;
 }
 

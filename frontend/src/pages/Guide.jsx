@@ -26,9 +26,9 @@ const STATUS_ROWS = [
   ['giao', 'Đã giao, chờ người thực hiện bấm Tiếp nhận.'],
   ['nhan', 'Việc cũ đã nhận (từ trước khi bỏ bước Bắt đầu thực hiện), coi như đang thực hiện.'],
   ['dang_lam', 'Đang thực hiện.'],
-  ['nop', 'Đã trình dự thảo trên DNIS hoặc đã báo cáo kết quả, chờ lãnh đạo duyệt.'],
-  ['tra_lai', 'Bị trả lại (lãnh đạo hoặc văn thư), người thực hiện sửa rồi trình lại.'],
-  ['hoan_thanh', 'Đã được duyệt (lãnh đạo Chuyển văn thư trên DNIS hoặc Phê duyệt trong phần mềm).'],
+  ['nop', 'Đã gửi báo cáo kết quả trên Rõ Việc, chờ lãnh đạo phê duyệt.'],
+  ['tra_lai', 'Lãnh đạo trả lại báo cáo, người thực hiện sửa rồi báo cáo lại.'],
+  ['hoan_thanh', 'Lãnh đạo đã Phê duyệt báo cáo kết quả trên Rõ Việc.'],
   ['huy', 'Đã huỷ, không tính vào đánh giá (việc đã chuyển giao vẫn tính vào khối lượng giao của người cũ).'],
 ];
 
@@ -38,11 +38,8 @@ const AUTO_ROWS = [
   ['Lãnh đạo Chuyển xử lý cho người trong phòng', 'Giao việc cho người đó (hạn theo DNIS hoặc theo văn bản)'],
   ['Lãnh đạo chuyển, chọn "Chỉ để biết"', 'Không thành việc, không lưu vào Rõ Việc'],
   ['Lãnh đạo xử lý xong mà không chuyển cho ai trong phòng (chuyển nơi khác, kết thúc)', 'Văn bản ở mục Không giao việc'],
-  ['Chuyên viên Trình dự thảo văn bản đi', 'Việc sang Chờ phê duyệt'],
-  ['Lãnh đạo Trả chuyên viên', 'Việc sang Trả lại, đếm một lần bị trả'],
-  ['Lãnh đạo Chuyển văn thư', 'Việc Hoàn thành (đã duyệt)'],
-  ['Văn thư Trả chuyên viên', 'Việc mở lại (Trả lại), đếm một lần bị trả'],
-  ['Văn thư Ban hành', 'Ghi mốc ban hành của dự thảo'],
+  ['Chuyên viên Trình dự thảo, lãnh đạo Chuyển văn thư, văn thư Ban hành', 'Ghi mốc ở mục Dự thảo trên DNIS của việc, trạng thái việc không đổi. Khi trình, người thực hiện được nhắc gửi báo cáo'],
+  ['Lãnh đạo hoặc văn thư Trả chuyên viên', 'Đếm một lần bị trả; trạng thái việc không đổi'],
 ];
 
 export default function Guide() {
@@ -76,7 +73,7 @@ export default function Guide() {
           <h2>1. Cách làm việc với phần mềm</h2>
           <p>
             <strong>Làm việc trên DNIS như thường ngày, phần mềm tự ghi theo.</strong> Máy của lãnh đạo cài <strong>tiện ích DNIS</strong> (một lần). Khi lãnh đạo mở DNIS,
-            tiện ích đọc DNIS khoảng <strong>3 phút một lần</strong> và ghi vào phần mềm. Chuyên viên, văn thư chỉ làm trên DNIS, không phải cài gì.
+            tiện ích đọc DNIS khoảng <strong>3 phút một lần</strong> và ghi vào phần mềm. Chuyên viên, văn thư không phải cài gì.
           </p>
           <div className="table-wrap">
             <table className="data-table">
@@ -102,7 +99,7 @@ export default function Guide() {
               Lãnh đạo <strong>giao nhiệm vụ</strong> không có văn bản trên DNIS; chuyên viên <strong>đề nghị ghi nhận việc</strong> lãnh đạo giao trực tiếp (lãnh đạo duyệt mới lưu).
             </li>
             <li>
-              <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> các việc đó (không trình qua DNIS).
+              <strong>Báo cáo kết quả</strong> và <strong>phê duyệt</strong> mọi việc, kể cả việc từ DNIS.
             </li>
             <li>Xem tiến độ, thống kê, đánh giá, xếp loại; chấm tiêu chí chung.</li>
           </ul>
@@ -219,7 +216,7 @@ export default function Guide() {
             </li>
             <li>
               Người <strong>phối hợp</strong> lấy theo các ô đã tích lúc chuyển. Người phối hợp không trình riêng: việc phối hợp <strong>tự hoàn thành</strong> khi việc
-              của người xử lý chính được duyệt (Chuyển văn thư), đúng hạn hay chậm theo người xử lý chính.
+              của người xử lý chính được phê duyệt trên Rõ Việc, đúng hạn hay chậm theo người xử lý chính.
             </li>
             <li>
               Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": phần mềm không lưu văn bản đó.{' '}
@@ -227,11 +224,11 @@ export default function Guide() {
             </li>
           </ol>
 
-          <h3>3.3. Duyệt dự thảo văn bản đi trên DNIS</h3>
+          <h3>3.3. Duyệt kết quả</h3>
           <ul>
             <li>
-              Chuyên viên trình dự thảo: việc sang <StatusBadge status="nop" />. Lãnh đạo xử lý trên DNIS: <strong>Chuyển văn thư</strong> là duyệt (việc Hoàn thành),{' '}
-              <strong>Trả chuyên viên</strong> là trả lại. Không phải bấm gì trong phần mềm.
+              Trình ký, chuyển văn thư trên DNIS <strong>không</strong> làm việc hoàn thành. Chuyên viên gửi báo cáo kết quả trên Rõ Việc, việc sang <StatusBadge status="nop" />;
+              lãnh đạo mở việc, bấm <B primary>Phê duyệt</B> hoặc <B>Trả lại để chỉnh sửa</B>.
             </li>
             <li>
               Dự thảo phần mềm chưa biết thuộc việc nào hiện ở thẻ <strong>Dự thảo chờ gắn</strong> trên Trang chủ: chọn việc rồi bấm <B primary>Gắn</B>; dự thảo tự làm,
@@ -297,9 +294,8 @@ export default function Guide() {
         <section className="card" id="chuyen-vien">
           <h2>4. Dành cho chuyên viên</h2>
           <p>
-            Việc có văn bản trên DNIS thì <strong>làm hết trên DNIS</strong>, không phải mở phần mềm. Chuyên viên chỉ dùng phần mềm khi lãnh đạo{' '}
-            <strong>giao việc trực tiếp</strong> (giao miệng, giao riêng) hoặc có <strong>việc đột xuất</strong>, khi lãnh đạo <strong>giao nhiệm vụ trong phần mềm</strong>,
-            và để xem, tự chấm <strong>đánh giá</strong>.
+            Việc có văn bản trên DNIS thì soạn, trình ký trên DNIS như thường, <strong>làm xong phải vào Rõ Việc gửi báo cáo kết quả</strong> và chờ lãnh đạo phê duyệt mới
+            tính là hoàn thành. Ngoài ra dùng phần mềm để nhận việc lãnh đạo giao trực tiếp, ghi nhận việc đột xuất và xem, tự chấm <strong>đánh giá</strong>.
           </p>
 
           <h3>4.1. Việc có văn bản trên DNIS</h3>
@@ -312,7 +308,11 @@ export default function Guide() {
               bằng nút trả lời văn bản đến): phần mềm nhờ đó tự biết dự thảo thuộc việc nào.
             </li>
             <li>
-              <strong>Trình</strong> lãnh đạo trên DNIS. Bị trả thì sửa rồi trình lại trên DNIS. Lãnh đạo chuyển văn thư là xong. Phần mềm tự ghi tất cả.
+              <strong>Trình</strong> lãnh đạo trên DNIS. Bị trả thì sửa rồi trình lại trên DNIS.
+            </li>
+            <li>
+              Làm xong: mở việc trong Rõ Việc, nhập nội dung hoặc đính kèm file, bấm <B primary>Gửi báo cáo kết quả</B>. Lãnh đạo phê duyệt thì việc mới hoàn thành; đúng hạn
+              hay chậm tính theo lúc gửi báo cáo.
             </li>
           </ol>
           <p>
@@ -468,11 +468,8 @@ export default function Guide() {
             </dd>
             <dt>Lãnh đạo tắt máy, nghỉ vài ngày thì sao?</dt>
             <dd>Lần mở DNIS tiếp theo, tiện ích đọc lại các văn bản, dự thảo đã xử lý trong thời gian đó và ghi bù (có thể mất vài lượt đồng bộ).</dd>
-            <dt>Dự thảo tôi trình không thấy chuyển sang Chờ phê duyệt?</dt>
-            <dd>
-              Có thể dự thảo chưa gắn văn bản liên quan nên phần mềm chưa biết thuộc việc nào: lãnh đạo gắn ở thẻ Dự thảo chờ gắn trên Trang chủ. Lần sau nhớ thêm Văn
-              bản liên quan khi soạn.
-            </dd>
+            <dt>Tôi đã trình ký trên DNIS sao việc vẫn Đang thực hiện?</dt>
+            <dd>Trình ký không tính là hoàn thành. Mở việc trong Rõ Việc, gửi báo cáo kết quả và chờ lãnh đạo phê duyệt.</dd>
             <dt>Lãnh đạo giao miệng, chưa nhập vào phần mềm thì làm sao để việc được tính?</dt>
             <dd>
               Chuyên viên bấm Ghi nhận việc, ghi rõ lãnh đạo nào giao, giao ngày nào, rồi bấm Gửi đề nghị. Lãnh đạo bấm Duyệt thì việc được lưu và tính vào đánh giá khi

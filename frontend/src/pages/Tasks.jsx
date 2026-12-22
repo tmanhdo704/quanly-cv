@@ -13,16 +13,27 @@ const PAGE = 100;
 
 function DeadlineCell({ task }) {
   const open = ACTIVE_STATUSES.includes(task.status);
-  const d = daysUntil(task.deadline);
   const t = timingOf(task);
-  let note = null;
-  if (open && d === 0) note = <span className="warn small">hôm nay</span>;
-  else if (open && d > 0 && d <= 2) note = <span className="warn small">còn {d} ngày</span>;
-  else if (open && d < 0 && !task.deadlineTentative) note = <span className="timing timing-tre">quá hạn {-d} ngày</span>;
   return (
     <span className="deadline">
-      Hạn {formatDate(task.deadline)} {task.deadlineTentative && open && <span className="muted small">(tạm)</span>} {note}
+      Hạn {formatDate(task.deadline)} {task.deadlineTentative && open && <span className="muted small">(tạm)</span>}
       {t && <Done task={task} t={t} />}
+    </span>
+  );
+}
+
+/** Nhãn bên phải: việc chưa xong ghi còn lại / quá hạn bao nhiêu ngày; trạng thái chỉ ghi khi khác "đang làm" bình thường. */
+function SideBadges({ task }) {
+  const open = ACTIVE_STATUSES.includes(task.status);
+  const d = daysUntil(task.deadline);
+  let due = null;
+  if (open && d === 0) due = <span className="timing timing-gap">Hạn hôm nay</span>;
+  else if (open && d > 0) due = <span className={`timing ${d <= 2 ? 'timing-gap' : 'timing-kq'}`}>Còn {d} ngày</span>;
+  else if (open && d < 0) due = task.deadlineTentative ? <span className="timing timing-kq">Hạn tạm đã qua</span> : <span className="timing timing-tre">Quá hạn {-d} ngày</span>;
+  return (
+    <span className="task-side">
+      {due}
+      {!['nhan', 'dang_lam'].includes(task.status) && <span className={`badge dot status-${task.status}`}>{STATUS_LABELS[task.status] ?? task.status}</span>}
     </span>
   );
 }
@@ -40,7 +51,7 @@ function Done({ task, t }) {
 
 // Các mã cũ của thẻ (đường dẫn đã lưu, nút ở trang khác) → mục mới.
 const ORIGINS = [
-  { key: '', label: 'Tất cả' },
+  { key: '', label: 'Mọi nguồn' },
   { key: 'dnis', label: 'Từ DNIS' },
   { key: 'rieng', label: 'Việc riêng' },
 ];
@@ -99,7 +110,8 @@ export default function Tasks() {
         )}
       </div>
 
-      {/* Chia theo vai trò trước, trong đó chia tiếp theo nguồn việc (DNIS / việc riêng). */}
+      {/* Một hàng lọc: vai trò trước, rồi nguồn việc (DNIS / việc riêng). */}
+      <div className="filter-bar">
       {view.byRole && (
         <div className="tabs origin-tabs" role="group" aria-label="Xử lý chính hay phối hợp">
           {[['', 'Tất cả'], ...Object.entries(TASK_ROLE_LABELS)].map(([key, label]) => (
@@ -132,6 +144,8 @@ export default function Tasks() {
           ))}
         </div>
       )}
+
+      </div>
 
       <form
         className="filters"
@@ -186,7 +200,7 @@ export default function Tasks() {
                     <TaskSubline t={t} />
                   </span>
                 </span>
-                <span className={`badge dot status-${t.status}`}>{STATUS_LABELS[t.status] ?? t.status}</span>
+                <SideBadges task={t} />
               </Link>
             </li>
           ))}
