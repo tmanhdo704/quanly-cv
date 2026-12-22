@@ -133,6 +133,8 @@ const listSchema = z.object({
   document: objectId.optional(),
   origin: z.enum(['dnis', 'rieng']).optional(),
   scope: z.enum(['assigned', 'created', 'all']).optional(),
+  // Vai trò của người thực hiện: xử lý chính (chủ trì) hay phối hợp.
+  role: z.enum(['chu_tri', 'phoi_hop']).optional(),
   q: z.string().trim().max(200).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
@@ -172,11 +174,14 @@ router.get('/', async (req, res) => {
     and.push({ deadline: { ...(from ? { $gte: new Date(from.getTime() - 86399999) } : {}), ...(to ? { $lte: to } : {}) } });
   }
 
+  // Số việc xử lý chính / phối hợp theo các bộ lọc còn lại (tính trước khi lọc vai trò). Việc cũ chưa ghi vai trò là xử lý chính.
+  const anyRole = { $and: [...and] };
+  if (q.role) and.push({ role: q.role === 'phoi_hop' ? 'phoi_hop' : { $ne: 'phoi_hop' } });
   const base = { $and: [...and] }; // chưa lọc đúng hạn/trễ hạn: để tính số tổng hợp
   if (q.timing) and.push(q.timing === 'tre_han' ? LATE_DONE : ON_TIME_DONE);
   const filter = { $and: and };
   const onlyDone = q.status === STATUS.HOAN_THANH;
-  const [items, total, summary] = await Promise.all([
+  const [items, total, summary, allRoles, coordinating] = await Promise.all([
     Task.find(filter)
       .select('-statusHistory -deadlineHistory')
       .populate('assignee', USER_FIELDS)
@@ -194,9 +199,11 @@ router.get('/', async (req, res) => {
           Task.countDocuments({ $and: [...base.$and, LATE_DONE, { objectiveDelay: { $exists: true, $ne: null } }] }),
         ]).then(([done, late, lateObjective]) => ({ done, onTime: done - late, late, lateObjective }))
       : null,
+    Task.countDocuments(anyRole),
+    Task.countDocuments({ $and: [...anyRole.$and, { role: 'phoi_hop' }] }),
   ]);
   const viaDraft = await draftTaskIds(items.map((t) => t._id));
-  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total, ...(summary ? { summary } : {}) });
+  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total, roles: { all: allRoles, chu_tri: allRoles - coordinating, phoi_hop: coordinating }, ...(summary ? { summary } : {}) });
 });
 
 // ───────────────────────── Tạo ─────────────────────────

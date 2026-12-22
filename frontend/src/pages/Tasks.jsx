@@ -4,10 +4,10 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
-import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, timingOf } from '../labels.js';
+import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, TASK_ROLE_LABELS, timingOf } from '../labels.js';
 import { defaultView, viewsFor } from '../taskViews.js';
 import { IconPlus } from '../components/icons.jsx';
-import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
+import { LevelBadge, OriginBadge, RoleBadge } from '../components/LevelBadge.jsx';
 
 const PAGE = 100;
 
@@ -57,6 +57,7 @@ export default function Tasks() {
   const assignee = params.get('assignee') || '';
   const timing = view.timing && ['dung_han', 'tre_han'].includes(params.get('han')) ? params.get('han') : '';
   const origin = ORIGINS.some((o) => o.key && o.key === params.get('nguon')) ? params.get('nguon') : '';
+  const role = view.byRole && TASK_ROLE_LABELS[params.get('vaitro')] ? params.get('vaitro') : '';
   // Lãnh đạo xem việc của người khác thì cần cột "Người thực hiện"; xem việc của mình thì không.
   const showAssignee = isLeader && view.params.scope !== 'assigned';
 
@@ -64,7 +65,7 @@ export default function Tasks() {
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
+    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, role: role || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
     [view.key, params.toString(), limit],
   );
   useOnDataChange(list.reload);
@@ -97,6 +98,18 @@ export default function Tasks() {
           </Link>
         )}
       </div>
+
+      {/* Chia theo vai trò trước, trong đó chia tiếp theo nguồn việc (DNIS / việc riêng). */}
+      {view.byRole && (
+        <div className="tabs origin-tabs" role="group" aria-label="Xử lý chính hay phối hợp">
+          {[['', 'Tất cả'], ...Object.entries(TASK_ROLE_LABELS)].map(([key, label]) => (
+            <button key={key} type="button" className={`tab ${role === key ? 'active' : ''}`} aria-pressed={role === key} onClick={() => update({ vaitro: key })}>
+              {label}
+              {list.data?.roles && ` (${list.data.roles[key || 'all']})`}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="tabs origin-tabs" role="group" aria-label="Nguồn việc">
         {ORIGINS.map((o) => (
@@ -167,6 +180,7 @@ export default function Tasks() {
                   <span className="task-meta">
                     {showAssignee && <span>{t.assignee?.name ?? 'Chưa phân công'}</span>}
                     <DeadlineCell task={t} />
+                    {!role && <RoleBadge role={t.role} />}
                     {!origin && <OriginBadge origin={t.origin} />}
                     <LevelBadge level={levelOf(t)} />
                     <TaskSubline t={t} />

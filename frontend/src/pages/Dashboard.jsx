@@ -10,7 +10,7 @@ import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
 import { hasSideAction } from '../components/Layout.jsx';
 import { IconNext, IconPlus } from '../components/icons.jsx';
-import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
+import { LevelBadge, OriginBadge, RoleBadge } from '../components/LevelBadge.jsx';
 
 const dayTitle = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'numeric' });
 const CAL_STATUSES = 'tao,giao,nhan,dang_lam,nop,tra_lai,hoan_thanh';
@@ -58,6 +58,7 @@ function TaskLine({ t, who = 'assignee', extra }) {
         <span className="task-meta">
           <span>{who === 'assignee' ? (t.assignee?.name ?? 'Chưa phân công') : t.selfReported ? 'Tự đề nghị' : `Người giao: ${t.createdBy?.name ?? '—'}`}</span>
           <DueText task={t} />
+          <RoleBadge role={t.role} />
           <OriginBadge origin={t.origin} />
           <LevelBadge level={levelOf(t)} />
           {doc && <span>{doc}</span>}

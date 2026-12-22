@@ -92,3 +92,19 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     assert.equal(String((await get(g2.ph)).task.coordinationOf), r.body.task.id);
   });
 });
+
+describe('Lọc việc theo vai trò xử lý chính / phối hợp', () => {
+  it('lọc được và trả số việc từng vai trò, kết hợp với nguồn việc', async () => {
+    await newGroup();
+    const list = async (q) => (await tp.get(`/api/tasks?${q}`)).body;
+    const all = await list('origin=rieng');
+    const main = await list('origin=rieng&role=chu_tri');
+    const ph = await list('origin=rieng&role=phoi_hop');
+    assert.ok(ph.total > 0);
+    assert.equal(main.total + ph.total, all.total);
+    assert.ok(main.items.every((t) => t.role === 'chu_tri'));
+    assert.ok(ph.items.every((t) => t.role === 'phoi_hop'));
+    assert.deepEqual(ph.roles, { all: all.total, chu_tri: main.total, phoi_hop: ph.total });
+    assert.equal((await list('origin=dnis&role=phoi_hop')).total, 0);
+  });
+});

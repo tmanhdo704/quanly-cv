@@ -4,7 +4,7 @@ import { ACTIVE_STATUSES } from './labels.js';
 
 export const STAFF_VIEWS = [
   { key: 'moi', label: 'Việc mới', count: 'moi', tone: 'warn', params: { status: 'giao', scope: 'assigned' } },
-  { key: 'dang-lam', label: 'Đang làm', count: 'dang-lam', params: { status: 'nhan,dang_lam,tra_lai', scope: 'assigned' } },
+  { key: 'dang-lam', label: 'Đang làm', count: 'dang-lam', params: { status: 'nhan,dang_lam,tra_lai', scope: 'assigned' }, byRole: true },
   { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet-cua-toi', params: { status: 'nop,de_nghi', scope: 'assigned' } },
   { key: 'hoan-thanh', label: 'Đã hoàn thành', params: { status: 'hoan_thanh', scope: 'assigned', sort: '-completedAt' }, timing: true },
 ];
@@ -13,7 +13,7 @@ export const LEADER_VIEWS = [
   // Kết quả chờ phê duyệt và đề nghị ghi nhận việc của chuyên viên chờ duyệt.
   { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet', tone: 'warn', params: { status: 'nop,de_nghi' } },
   // Mọi việc đã giao, chưa xong. Không có mục Quá hạn, Từ chối, Gia hạn (bỏ 12/2026).
-  { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao'].join(',') } },
+  { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao'].join(',') }, byRole: true },
   // Lãnh đạo cũng có thể được giao việc (phó phòng): chỉ hiện khi có việc.
   { key: 'cua-toi', label: 'Việc của tôi', count: ['moi', 'dang-lam'], params: { status: 'giao,nhan,dang_lam,tra_lai,nop', scope: 'assigned' }, optional: true },
   // Chọn người thực hiện để xem việc nào đã xong, đúng hạn hay trễ hạn.

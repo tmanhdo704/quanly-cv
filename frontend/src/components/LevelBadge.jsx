@@ -1,4 +1,4 @@
-import { LEVEL_LABELS } from '../labels.js';
+import { LEVEL_LABELS, TASK_ROLE_LABELS } from '../labels.js';
 
 // Tên ngắn của từng mức (đủ để phân biệt, không thay cho mô tả đầy đủ ở tooltip).
 const LEVEL_SHORT = { N1: 'Đơn giản', N2: 'Quy trình', N3: 'Chuyên đề', N4: 'Kế hoạch', N5: 'Chiến lược' };
@@ -29,4 +29,10 @@ export function OriginBadge({ origin }) {
       Việc riêng
     </span>
   );
+}
+
+/** Vai trò của người thực hiện: xử lý chính hay phối hợp (việc cũ chưa ghi vai trò là xử lý chính). */
+export function RoleBadge({ role }) {
+  const key = role === 'phoi_hop' ? 'phoi_hop' : 'chu_tri';
+  return <span className={`badge origin-badge role-${key}`}>{TASK_ROLE_LABELS[key]}</span>;
 }
