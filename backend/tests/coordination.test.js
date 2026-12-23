@@ -108,3 +108,27 @@ describe('Lọc việc theo vai trò xử lý chính / phối hợp', () => {
     assert.equal((await list('origin=dnis&role=phoi_hop')).total, 0);
   });
 });
+
+describe('Lưu trữ việc', () => {
+  it('chỉ ẩn khỏi mục đang làm của người lưu trữ, lấy lại được, báo cáo thì tự hiện lại', async () => {
+    const { main } = await newGroup();
+    const doing = async (agent) => (await agent.get('/api/tasks?status=dang_lam,nhan,tra_lai,giao&archived=0')).body.items.map((t) => t.id);
+    const stored = async (agent) => (await agent.get('/api/tasks?archived=1')).body.items.map((t) => t.id);
+    await work(an, main);
+    const before = (await an.get('/api/sync')).body.counts['dang-lam'];
+    assert.equal((await an.post(`/api/tasks/${main}/archive`).send({ archived: true })).status, 200);
+    assert.ok(!(await doing(an)).includes(main));
+    assert.ok((await stored(an)).includes(main));
+    assert.equal((await an.get('/api/sync')).body.counts['dang-lam'], before - 1);
+    assert.ok((await doing(tp)).includes(main), 'người khác vẫn thấy');
+    assert.equal((await get(main)).task.status, 'dang_lam');
+    await an.post(`/api/tasks/${main}/archive`).send({ archived: false });
+    assert.ok((await doing(an)).includes(main));
+    await an.post(`/api/tasks/${main}/archive`).send({ archived: true });
+    assert.equal((await an.post(`/api/tasks/${main}/submissions`).field('content', 'Đã xong')).status, 201);
+    assert.ok(!(await stored(an)).includes(main));
+    // Người không xem được việc thì không lưu trữ được
+    const cuong = await login(ctx.app, 'cuong');
+    assert.equal((await cuong.post(`/api/tasks/${main}/archive`).send({ archived: true })).status, 404);
+  });
+});

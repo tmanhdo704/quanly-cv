@@ -21,7 +21,7 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document role coordinationOf';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document role coordinationOf archivedBy';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
 // `viaDraft`: tập id việc có dự thảo DNIS đang theo dõi (xem services/origin.js), để ghi nguồn DNIS / việc riêng.
 const brief = (t, now, viaDraft) => {
@@ -45,11 +45,13 @@ async function mineSection(user, now, monthStart) {
 
   const viaDraft = await draftTaskIds(tasks.map((t) => t._id));
   const soon = now.getTime() + 3 * DAY;
-  const active = tasks.filter((t) => ACTIVE_STATUSES.includes(t.status));
+  // Việc đã lưu trữ không hiện ở phần đang làm, sắp đến hạn.
+  const shown = tasks.filter((t) => !t.archivedBy?.some((id) => sameId(id, user._id)));
+  const active = shown.filter((t) => ACTIVE_STATUSES.includes(t.status));
 
   return {
     newTasks: tasks.filter((t) => t.status === STATUS.GIAO && !followsMain(t)).map((t) => brief(t, now, viaDraft)),
-    inProgress: tasks.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status) || (t.status === STATUS.GIAO && followsMain(t))).map((t) => brief(t, now, viaDraft)),
+    inProgress: shown.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status) || (t.status === STATUS.GIAO && followsMain(t))).map((t) => brief(t, now, viaDraft)),
     // Chờ lãnh đạo: kết quả chờ phê duyệt và đề nghị ghi nhận việc chờ duyệt.
     waitingReview: tasks.filter((t) => [STATUS.NOP, STATUS.DE_NGHI].includes(t.status)).map((t) => brief(t, now, viaDraft)),
     dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now, viaDraft)),

@@ -132,6 +132,8 @@ const listSchema = z.object({
   createdBy: objectId.optional(),
   document: objectId.optional(),
   origin: z.enum(['dnis', 'rieng']).optional(),
+  // '1': chỉ việc người xem đã lưu trữ; '0': bỏ việc đã lưu trữ.
+  archived: z.enum(['0', '1']).optional(),
   scope: z.enum(['assigned', 'created', 'all']).optional(),
   // Vai trò của người thực hiện: xử lý chính (chủ trì) hay phối hợp.
   role: z.enum(['chu_tri', 'phoi_hop']).optional(),
@@ -167,6 +169,7 @@ router.get('/', async (req, res) => {
   if (q.createdBy) and.push({ createdBy: q.createdBy });
   if (q.document) and.push({ document: q.document });
   if (q.origin) and.push(await originFilter(q.origin));
+  if (q.archived) and.push({ archivedBy: q.archived === '1' ? req.user._id : { $ne: req.user._id } });
   if (q.q) and.push({ title: { $regex: escapeRegex(q.q), $options: 'i' } });
   const from = q.from && parseDeadline(q.from);
   const to = q.to && parseDeadline(q.to);
@@ -804,6 +807,16 @@ router.delete('/:id/source-files/:fileId', loadTask(requireManageOpen), async (r
   res.json({ ok: true });
 });
 
+// ───────────────────────── Lưu trữ ─────────────────────────
+
+// Mỗi người tự cất / lấy lại việc trong danh sách của mình; làm được cả với việc từ DNIS vì không đổi gì ở công việc.
+router.post('/:id/archive', async (req, res) => {
+  const task = await findVisibleTask(req.params.id, req.user);
+  const { archived } = parse(z.object({ archived: z.boolean() }), req.body);
+  await Task.updateOne({ _id: task._id }, archived ? { $addToSet: { archivedBy: req.user._id } } : { $pull: { archivedBy: req.user._id } });
+  res.json({ ok: true, archived });
+});
+
 // ───────────────────────── Nộp bài ─────────────────────────
 
 const requireCanSubmit = (user, task) => {
@@ -830,6 +843,7 @@ router.post('/:id/submissions', loadTask(requireCanSubmit, { allowDnis: true }),
     submittedAt: now,
   });
   transition(task, STATUS.NOP, req.user, isResubmit ? 'Báo cáo lại sau khi chỉnh sửa' : null, now);
+  task.archivedBy.pull(req.user._id); // đã báo cáo: nếu bị trả lại thì việc phải hiện lại
   await task.save();
   await notify({
     users: await reviewersOf(task),

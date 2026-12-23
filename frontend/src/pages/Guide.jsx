@@ -286,6 +286,10 @@ export default function Guide() {
               Mở một văn bản đến để xem thanh tiến độ và trạng thái từng việc. Thẻ <strong>Theo người</strong> ở Trang chủ: mỗi người đang có bao nhiêu việc.
             </li>
             <li>
+              Việc không muốn thấy ở mục đang làm: bấm nút <strong>Lưu trữ</strong> ở đầu dòng. Việc chuyển sang mục <strong>Lưu trữ</strong> của riêng mình, lấy lại được;
+              trạng thái, hạn và đánh giá không đổi.
+            </li>
+            <li>
               Người đang làm không hoàn thành được: mở việc, bấm <B>Chuyển giao…</B>. Việc không còn cần làm: <B>Huỷ công việc</B> (ghi lý do).
             </li>
           </ul>

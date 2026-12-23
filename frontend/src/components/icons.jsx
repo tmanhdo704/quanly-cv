@@ -40,6 +40,8 @@ import {
   Users,
   X,
   XCircle,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react';
 
 const wrap = (Icon) =>
@@ -86,3 +88,5 @@ export const IconUsers = wrap(Users);
 export const IconUser = wrap(UserRound);
 export const IconClose = wrap(X);
 export const IconReject = wrap(XCircle);
+export const IconArchive = wrap(Archive);
+export const IconRestore = wrap(ArchiveRestore);

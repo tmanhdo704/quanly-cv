@@ -7,6 +7,7 @@ import { useLiveSync } from '../live.js';
 import { UNIT_KEY } from '../api/client.js';
 import {
   IconAll,
+  IconArchive,
   IconBell,
   IconUser,
   IconDone,
@@ -96,6 +97,7 @@ const VIEW_ICONS = {
   'dang-xu-ly': IconWatch,
   'cua-toi': IconInbox,
   'tat-ca': IconAll,
+  'luu-tru': IconArchive,
 };
 
 /** Một mục công việc (trang /viec với ?tab=…); NavLink không so được query nên tự xác định mục đang mở. */

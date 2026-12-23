@@ -6,7 +6,7 @@ import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, TASK_ROLE_LABELS, timingOf } from '../labels.js';
 import { defaultView, viewsFor } from '../taskViews.js';
-import { IconPlus } from '../components/icons.jsx';
+import { IconArchive, IconPlus, IconRestore } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge, RoleBadge } from '../components/LevelBadge.jsx';
 
 const PAGE = 100;
@@ -80,6 +80,19 @@ export default function Tasks() {
     [view.key, params.toString(), limit],
   );
   useOnDataChange(list.reload);
+
+  const [archiveError, setArchiveError] = useState(null);
+  const restoring = view.key === 'luu-tru';
+  const archive = async (t) => {
+    setArchiveError(null);
+    try {
+      await api.post(`/tasks/${t.id}/archive`, { archived: !restoring });
+      list.reload();
+      window.dispatchEvent(new Event('counts:refresh'));
+    } catch (e) {
+      setArchiveError(e);
+    }
+  };
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -180,15 +193,26 @@ export default function Tasks() {
         )}
       </form>
 
-      <ErrorBox error={list.error} />
+      <ErrorBox error={list.error || archiveError} />
       {list.loading && !list.data ? (
         <Loading />
       ) : list.data?.items.length ? (
         <ul className="task-list">
           {list.data.items.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className={view.archive ? 'has-archive' : undefined}>
+              {view.archive && (
+                <button
+                  type="button"
+                  className="archive-btn"
+                  onClick={() => archive(t)}
+                  title={restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+                  aria-label={`${restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}: ${t.title}`}
+                >
+                  {restoring ? <IconRestore size={16} /> : <IconArchive size={16} />}
+                </button>
+              )}
               <Link to={`/viec/${t.id}`} className="task-item">
-                <span className={`task-dot status-${t.status}`} aria-hidden="true" />
+                {!view.archive && <span className={`task-dot status-${t.status}`} aria-hidden="true" />}
                 <span className="task-main">
                   <span className="task-name">{t.title}</span>
                   <span className="task-meta">
@@ -206,7 +230,7 @@ export default function Tasks() {
           ))}
         </ul>
       ) : (
-        <Empty>{filtered ? 'Không có công việc nào khớp tìm kiếm.' : 'Không có công việc nào.'}</Empty>
+        <Empty>{filtered ? 'Không có công việc nào khớp tìm kiếm.' : restoring ? 'Chưa lưu trữ công việc nào.' : 'Không có công việc nào.'}</Empty>
       )}
       {list.data && list.data.total > list.data.items.length && (
         <div className="row">

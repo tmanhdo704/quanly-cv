@@ -33,6 +33,8 @@ const taskSchema = new Schema(
     description: { type: String, trim: true, maxlength: 20000, default: '' },
     createdBy: { ...ref('User'), required: true },
     assignee: ref('User'),
+    // Người đã cất việc này vào Lưu trữ: chỉ ẩn khỏi danh sách đang làm của riêng họ, không đổi trạng thái, không ảnh hưởng đánh giá.
+    archivedBy: [ref('User')],
     // Hạn hiện hành (đã cộng gia hạn được duyệt). Đây là hạn dùng để tính KPI.
     deadline: { type: Date, required: true },
     // Hạn phần mềm tạm đặt khi lãnh đạo chuyển trên DNIS mà không ghi hạn: chưa tính chậm tới khi lãnh đạo xác nhận hoặc đặt hạn.

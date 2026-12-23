@@ -247,6 +247,7 @@ async function onReturn(task, s, by, actor, label, now, map) {
   const note = `${SOURCE_LABELS[source]} trên DNIS (${label}). Chưa phân loại mức độ.`;
   task.dnisReturns.push({ at: s.at, source, note, major: false, auto: true, actId: s.actId, recordedAt: now });
   task.returnCount += 1;
+  task.archivedBy.pull(task.assignee); // bị trả: hiện lại cho người thực hiện
   task.statusHistory.push({ from: task.status, to: task.status, by: actor._id, byName: byName?.slice(0, 120), at: s.at, note: note.slice(0, 2000) });
   await task.save();
   await notify({ users: [task.assignee], actor: actor._id, type: 'tra_lai', task, message: `Công việc "${task.title}": ${SOURCE_LABELS[source].toLowerCase()} trên DNIS lúc ${formatDateVN(s.at)}.` });
