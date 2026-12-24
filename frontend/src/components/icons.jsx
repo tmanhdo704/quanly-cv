@@ -17,7 +17,6 @@ import {
   FileText,
   Eye,
   Hourglass,
-  House,
   Inbox,
   KeyRound,
   LayoutDashboard,
@@ -25,8 +24,7 @@ import {
   Library,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Moon,
   Paperclip,
   Phone,
   Pencil,
@@ -50,8 +48,6 @@ const wrap = (Icon) =>
 
 export const IconAlert = wrap(AlertTriangle);
 export const IconArrowBack = wrap(ArrowLeft);
-export const IconSideClose = wrap(PanelLeftClose);
-export const IconSideOpen = wrap(PanelLeftOpen);
 export const IconChart = wrap(BarChart3);
 export const IconBell = wrap(Bell);
 export const IconGuide = wrap(BookOpen);
@@ -67,10 +63,10 @@ export const IconDocument = wrap(FileText);
 export const IconInbox = wrap(Inbox);
 export const IconKey = wrap(KeyRound);
 export const IconHome = wrap(LayoutDashboard);
-export const IconHouse = wrap(House);
 export const IconCatalog = wrap(Library);
 export const IconLogout = wrap(LogOut);
 export const IconMenu = wrap(Menu);
+export const IconTheme = wrap(Moon);
 export const IconAttach = wrap(Paperclip);
 export const IconPlus = wrap(Plus);
 export const IconWaiting = wrap(Hourglass);

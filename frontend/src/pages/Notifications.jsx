@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
+import ZaloConnect from '../components/ZaloConnect.jsx';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { formatDateTime } from '../labels.js';
 
@@ -31,6 +32,7 @@ export default function Notifications() {
           </button>
         )}
       </div>
+      <ZaloConnect />
       <ErrorBox error={list.error} />
       {list.loading && !list.data ? (
         <Loading />

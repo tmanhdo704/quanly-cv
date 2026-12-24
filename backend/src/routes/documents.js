@@ -71,9 +71,10 @@ async function createTasksForDocument(user, doc, items, now) {
   for (const [i, item] of items.entries()) {
     const deadline = item.deadline ?? doc.deadline;
     if (!deadline) throw badRequest(`Dòng ${i + 1}: chọn hạn xử lý (hoặc nhập hạn chung của văn bản).`);
-    prepared.push(await prepareTask(user, { ...item, deadline, assignNow: true }, { document: doc, now }));
+    // Lãnh đạo được tự nhận việc của văn bản (trực tiếp làm, tham mưu); báo cáo xong là hoàn thành, không qua phê duyệt.
+    prepared.push(await prepareTask(user, { ...item, deadline, assignNow: true }, { document: doc, now, allowSelf: true }));
   }
-  for (const t of prepared) await commitTask(t, user, true, now);
+  for (const t of prepared) await commitTask(t, user, true, now, sameId(t.assignee, user._id) ? 'Lãnh đạo tự thực hiện' : undefined);
   return prepared;
 }
 

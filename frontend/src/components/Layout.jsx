@@ -14,17 +14,11 @@ import {
   IconDone,
   IconInbox,
   IconWaiting,
-  IconCatalog,
-  IconChart,
   IconStats,
-  IconClose,
   IconArrowBack,
-  IconSideClose,
-  IconSideOpen,
   IconDocument,
   IconContact,
   IconGuide,
-  IconHouse,
   IconLogout,
   IconMenu,
   IconPlus,
@@ -120,35 +114,31 @@ function ViewItem({ view, counts, isLeader }) {
   );
 }
 
-/**
- * Nút thao tác chính: chỉ "Ghi nhận việc" cho chuyên viên. Lãnh đạo không có nút ở đây
- * (nhập văn bản không phải việc chính, vào từ trang Văn bản đến; giao việc ở Trang chủ, trang Công việc).
- */
-export const hasSideAction = (can) => can('tu_ghi_nhan') && !can('nhap_van_ban');
+/** Các trang mở từ Trang cá nhân (kiểu Cài đặt): menu vẫn sáng mục "Trang cá nhân", nút Quay lại về đó. */
+const inProfile = (pathname, can) =>
+  /^\/(ca-nhan|danh-muc)(\/|$)/.test(pathname) || (pathname === '/kpi' && !can('xem_thong_ke'));
 
-function PrimaryAction({ className }) {
-  const { can } = useAuth();
-  if (!hasSideAction(can)) return null;
-  return (
-    <Link to="/viec/moi?self=1" className={`btn btn-primary ${className}`} title="Ghi nhận việc" data-tip="Ghi nhận việc">
-      <IconPlus size={16} />
-      <span>Ghi nhận việc</span>
-    </Link>
-  );
-}
+/** Lãnh đạo: Thống kê, Quản lý cá nhân nằm trên thanh trên (điện thoại: trong menu). Quản trị giữ ở menu trái. */
+export const hasTopNav = (user, can) => user?.role === 'lanh_dao' && can('xem_thong_ke');
+
+/** Trang mở thẳng từ menu, thanh trên: không có nút Quay lại. */
+const TOP_PAGES = ['/', '/viec', '/van-ban', '/thong-ke', '/thong-ke/ca-nhan', '/kpi', '/thong-bao', '/ca-nhan', '/huong-dan', '/nguoi-dung', '/phan-quyen'];
 
 /**
- * Nút "Quay lại" ở đầu thanh trên, mọi trang trừ trang chủ: về trang trước trong phần mềm;
- * nếu mở thẳng (link, dấu trang, cửa sổ từ DNIS) thì lên trang cha (/van-ban/123 → /van-ban), hoặc trang chủ.
+ * Nút "Quay lại" chỉ hiện khi đang xem bên trong một mục (một việc, một văn bản, một mục của Trang cá nhân…).
+ * Về trang trước trong phần mềm; nếu mở thẳng (link, dấu trang, cửa sổ từ DNIS) thì lên trang cha.
  */
 function BackButton() {
-  const { pathname } = useLocation();
+  const { pathname: raw } = useLocation();
+  const { can } = useAuth();
   const navigate = useNavigate();
-  if (pathname === '/') return null;
+  const pathname = raw.replace(/\/+$/, '') || '/';
+  const profileChild = pathname !== '/ca-nhan' && inProfile(pathname, can);
+  if (TOP_PAGES.includes(pathname) && !profileChild) return null;
   const goBack = () => {
     if ((window.history.state?.idx ?? 0) > 0) return navigate(-1);
-    const parent = pathname.replace(/\/[^/]+\/?$/, '');
-    return navigate(parent || '/');
+    const parent = pathname.replace(/\/[^/]+$/, '');
+    return navigate(parent || (profileChild ? '/ca-nhan' : '/'));
   };
   return (
     <button type="button" className="back-btn" onClick={goBack} title="Quay lại trang trước" aria-label="Quay lại trang trước">
@@ -161,6 +151,7 @@ function BackButton() {
 export default function Layout() {
   const { user, logout, isAdmin, can, isLeader } = useAuth();
   const unitName = useUnitName();
+  const topNav = hasTopNav(user, can);
   const { unreadCount: unread, counts } = useLiveSync();
   const views = viewsFor(isLeader).filter((v) => !v.optional || viewCount(v, counts) > 0);
   const [navOpen, setNavOpen] = useState(false);
@@ -183,27 +174,25 @@ export default function Layout() {
 
       <aside className="sidebar" aria-label="Menu chính">
         <div className="sidebar-head">
-          {/* Không có mục "Trang chủ" riêng: bấm logo, tên app để về trang chủ. */}
-          <NavLink to="/" end className="brand" title="Về trang chủ" aria-label="Rõ Việc – về trang chủ">
-            <img src="/logo.png" alt="" width="28" height="28" />
-            <span className="brand-text">
-              <span className="brand-title">Rõ Việc</span>
-              {/* Tên đơn vị đã hiện ở thanh trên nên không nhắc lại ở đây. */}
-            </span>
-            {/* Biểu tượng ngôi nhà luôn hiện (điện thoại không có rê chuột) để biết đây là nút về trang chủ. */}
-            <span className="brand-home" aria-hidden="true">
-              <IconHouse size={15} />
-            </span>
-          </NavLink>
-          <button type="button" className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Đóng menu">
-            <IconClose />
+          {/* Kiểu YouTube: nút ba gạch rồi tới logo kèm chữ. Máy tính: thu gọn / mở rộng menu; màn hình nhỏ: đóng menu. */}
+          <button
+            type="button"
+            className="icon-btn side-toggle"
+            onClick={toggleMini}
+            aria-expanded={!mini}
+            aria-label={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+            title={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
+          >
+            <IconMenu size={22} />
           </button>
-        </div>
-
-        {/* Máy tính không có thanh trên: chọn đơn vị (quản trị), nút "Ghi nhận việc" nằm ở đây. */}
-        <div className="side-tools">
-          {isAdmin && <UnitSwitcher />}
-          <PrimaryAction className="side-action" />
+          <button type="button" className="icon-btn sidebar-close" onClick={() => setNavOpen(false)} aria-label="Đóng menu">
+            <IconMenu size={22} />
+          </button>
+          {/* Không có mục "Trang chủ" riêng: bấm logo, tên app để về trang chủ. */}
+          <NavLink to="/" end className="brand" title="Trang chủ Rõ Việc" aria-label="Rõ Việc – về trang chủ">
+            <img src="/logo.png" alt="" width="30" height="30" />
+            <span className="brand-title">Rõ Việc</span>
+          </NavLink>
         </div>
 
         <nav className="sidebar-nav">
@@ -224,22 +213,20 @@ export default function Layout() {
               <ViewItem key={v.key} view={v} counts={counts} isLeader={isLeader} />
             ))}
           </div>
-          <div className="nav-group">
-            <span className="nav-group-title">{isLeader ? 'Theo dõi, đánh giá' : 'Đánh giá'}</span>
-            {/* Có quyền xem thống kê: một mục "Thống kê", trong đó có thẻ "Đánh giá, xếp loại". */}
-            {can('xem_thong_ke') ? (
-              <Item to="/thong-ke" icon={IconStats} also="/kpi">
+          {can('xem_thong_ke') && (
+            <div className={`nav-group ${topNav ? 'phone-only' : ''}`}>
+              <span className="nav-group-title">Theo dõi, đánh giá</span>
+              {/* Trong Thống kê có thẻ "Đánh giá, xếp loại". */}
+              <Item to="/thong-ke" icon={IconStats} also="/kpi" end={topNav}>
                 Thống kê
               </Item>
-            ) : (
-              <Item to="/kpi" icon={IconChart}>
-                {isLeader ? 'Đánh giá, xếp loại' : 'Đánh giá của tôi'}
-              </Item>
-            )}
-            <Item to="/danh-muc" icon={IconCatalog}>
-              Danh mục
-            </Item>
-          </div>
+              {topNav && can('xem_toan_phong') && (
+                <Item to="/thong-ke/ca-nhan" icon={IconUsers}>
+                  Quản lý cá nhân
+                </Item>
+              )}
+            </div>
+          )}
           {isAdmin && (
             <div className="nav-group">
               <span className="nav-group-title">Quản trị hệ thống</span>
@@ -251,7 +238,15 @@ export default function Layout() {
               </Item>
             </div>
           )}
+          {/* Kiểu Cài đặt: đánh giá của tôi, danh mục, giao diện, mật khẩu, Zalo đều nằm trong này. */}
           <div className="nav-group">
+            <span className="nav-group-title">Tài khoản</span>
+            <Item to="/ca-nhan" icon={IconUser} also={inProfile(location.pathname, can) ? location.pathname : undefined}>
+              Trang cá nhân
+            </Item>
+          </div>
+          {/* Luôn nằm sát đáy menu. */}
+          <div className="nav-group nav-group-bottom">
             <span className="nav-group-title">Trợ giúp</span>
             <Item to="/huong-dan" icon={IconGuide}>
               Hướng dẫn sử dụng
@@ -262,46 +257,37 @@ export default function Layout() {
             </a>
           </div>
         </nav>
-
-        {/* Thu gọn / mở rộng menu (máy tính): để ở đáy menu, biểu tượng khung menu, để không nhầm với nút quay lại. */}
-        <div className="sidebar-foot">
-          <button
-            type="button"
-            className="side-toggle"
-            onClick={toggleMini}
-            aria-pressed={mini}
-            aria-label={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
-            title={mini ? 'Mở rộng menu' : 'Thu gọn menu'}
-          >
-            {mini ? <IconSideOpen /> : <IconSideClose />}
-            <span>Thu gọn menu</span>
-          </button>
-        </div>
       </aside>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
 
       <div className="main">
-        {/* Thanh trên: luôn hiện tên người đang đăng nhập (bấm để mở Trang cá nhân), chuông thông báo, đăng xuất.
-            Logo và nút mở menu chỉ hiện khi menu trái bị ẩn (màn hình ≤ 1024px). */}
+        {/* Thanh trên: luôn hiện tên người đang đăng nhập (bấm để mở Trang cá nhân), rồi chuông thông báo cạnh nút đăng xuất.
+            Logo hiện khi menu trái thu gọn hoặc bị ẩn; nút mở menu chỉ hiện khi menu trái bị ẩn (màn hình ≤ 1024px). */}
         <header className="topbar">
-          <BackButton />
           <button type="button" className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="Mở menu" aria-expanded={navOpen}>
-            <IconMenu />
+            <IconMenu size={22} />
           </button>
           <NavLink to="/" end className="topbar-brand" title="Về trang chủ" aria-label="Về trang chủ">
-            <img src="/logo.png" alt="" width="28" height="28" />
-            <span>Rõ Việc</span>
-            <span className="brand-home" aria-hidden="true">
-              <IconHouse size={13} />
-            </span>
+            <img src="/logo.png" alt="" width="30" height="30" />
+            <span className="brand-title">Rõ Việc</span>
           </NavLink>
+          <BackButton />
           {isAdmin ? <UnitSwitcher /> : <span className="topbar-unit">{unitName}</span>}
+          {topNav && (
+            <nav className="topbar-nav" aria-label="Theo dõi, đánh giá">
+              <NavLink to="/thong-ke" end className={({ isActive }) => `topbar-link ${isActive || location.pathname.startsWith('/kpi') ? 'active' : ''}`}>
+                <IconStats size={18} />
+                Thống kê
+              </NavLink>
+              {can('xem_toan_phong') && (
+                <NavLink to="/thong-ke/ca-nhan" className="topbar-link">
+                  <IconUsers size={18} />
+                  Quản lý cá nhân
+                </NavLink>
+              )}
+            </nav>
+          )}
           <div className="topbar-right">
-            <PrimaryAction className="btn-small topbar-action" />
-            <NavLink to="/thong-bao" className="icon-btn bell" aria-label={`Thông báo, ${unread} chưa đọc`} title="Thông báo">
-              <IconBell />
-              {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
-            </NavLink>
             <NavLink to="/ca-nhan" className="topbar-user" title="Trang cá nhân, đổi mật khẩu">
               {/* Không dùng ảnh đại diện; điện thoại hẹp chỉ còn biểu tượng người. */}
               <span className="topbar-user-icon" aria-hidden="true">
@@ -312,6 +298,10 @@ export default function Layout() {
                 <strong>{user.name}</strong>
                 <span className="topbar-user-role">· {ROLE_LABELS[user.role]}</span>
               </span>
+            </NavLink>
+            <NavLink to="/thong-bao" className="icon-btn bell" aria-label={`Thông báo, ${unread} chưa đọc`} title="Thông báo">
+              <IconBell />
+              {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
             </NavLink>
             <button type="button" className="icon-btn topbar-logout" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
               <IconLogout />
@@ -336,9 +326,9 @@ export default function Layout() {
             <span>Thống kê</span>
           </NavLink>
         ) : (
-          <NavLink to="/kpi" className="bottom-item">
-            <IconChart />
-            <span>Đánh giá</span>
+          <NavLink to="/ca-nhan" className={`bottom-item ${inProfile(location.pathname, can) ? 'active' : ''}`}>
+            <IconUser />
+            <span>Cá nhân</span>
           </NavLink>
         )}
         <NavLink to="/thong-bao" className="bottom-item" aria-label={`Thông báo, ${unread} chưa đọc`}>

@@ -24,15 +24,18 @@ import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
 import { inUnit, unitFilter, unitIdOf, unitOfUser } from '../services/units.js';
 import { notify } from '../services/notify.js';
-import { cancelCoordinators, followsMain, reopenCoordinators } from '../services/coordination.js';
+import { cancelCoordinators, completeCoordinators, followsMain, reopenCoordinators } from '../services/coordination.js';
 import { assertNotDnis, isDnisTask } from '../services/dnisGuard.js';
 import {
   COMMENT_STATUSES,
+  canApproveTask,
   canAssignTo,
   canManageTask,
   canMarkViewed,
   canViewTask,
   can,
+  isAdmin,
+  isOwnWork,
   usersWithPerm,
   taskPermissions,
   taskVisibilityFilter,
@@ -81,6 +84,14 @@ const loadTask = (check, { allowDnis = false } = {}) => async (req, _res, next) 
 /** Ai cần nhận thông báo phía "người giao": người giao việc, hoặc lãnh đạo có quyền phê duyệt nếu việc tự ghi nhận. */
 async function reviewersOf(task) {
   return task.selfReported ? usersWithPerm('phe_duyet', task.unit) : [task.createdBy];
+}
+
+/** Việc lãnh đạo tự làm: vừa báo cáo (hoặc bấm Đã xem) là hoàn thành, không ai phê duyệt nên không ghi người duyệt. Chưa lưu DB. */
+function completeOwnWork(task, user, now) {
+  transition(task, STATUS.HOAN_THANH, user, 'Lãnh đạo tự thực hiện, không qua phê duyệt', now);
+  task.quantityDone = task.quantity ?? 1;
+  task.completedAt = now;
+  task.approvedAt = now;
 }
 
 async function resolveAssignee(leader, assigneeId) {
@@ -153,10 +164,18 @@ const listSchema = z.object({
   sort: z.enum(['deadline', '-deadline', '-completedAt']).optional(),
   // Việc đã hoàn thành: đúng hạn hay trễ hạn (cùng cách tính với KPI: hạn tạm thì chưa tính trễ).
   timing: z.enum(['dung_han', 'tre_han']).optional(),
+  // '1': kèm số việc của từng người theo các bộ lọc còn lại (không tính bộ lọc người thực hiện).
+  people: z.enum(['1']).optional(),
 });
 
 /** Việc đã hoàn thành trễ hạn: nộp sau hạn và hạn không phải hạn tạm (đúng như tính KPI). */
 const LATE_DONE = { status: STATUS.HOAN_THANH, deadlineTentative: { $ne: true }, $expr: { $gt: ['$completedAt', '$deadline'] } };
+/** Số việc của từng người thực hiện: { <id người>: số việc }; khoá rỗng là việc chưa phân công. */
+async function countByPerson(filter) {
+  const out = {};
+  for (const t of await Task.find(filter).select('assignee').lean()) out[t.assignee ?? ''] = (out[t.assignee ?? ''] ?? 0) + 1;
+  return out;
+}
 const ON_TIME_DONE = { status: STATUS.HOAN_THANH, $nor: [LATE_DONE] };
 
 router.get('/', async (req, res) => {
@@ -170,7 +189,8 @@ router.get('/', async (req, res) => {
   }
   if (q.scope === 'assigned') and.push({ assignee: req.user._id });
   if (q.scope === 'created') and.push({ createdBy: req.user._id });
-  if (q.assignee) and.push({ assignee: q.assignee });
+  const byPerson = q.assignee ? { assignee: q.assignee } : null;
+  if (byPerson) and.push(byPerson);
   if (q.createdBy) and.push({ createdBy: q.createdBy });
   if (q.document) and.push({ document: q.document });
   if (q.origin) and.push(await originFilter(q.origin));
@@ -190,7 +210,7 @@ router.get('/', async (req, res) => {
   if (q.timing) and.push(q.timing === 'tre_han' ? LATE_DONE : ON_TIME_DONE);
   const filter = { $and: and };
   const onlyDone = q.status === STATUS.HOAN_THANH;
-  const [items, total, summary, allRoles, coordinating] = await Promise.all([
+  const [items, total, summary, allRoles, coordinating, people] = await Promise.all([
     Task.find(filter)
       .select('-statusHistory -deadlineHistory')
       .populate('assignee', USER_FIELDS)
@@ -210,9 +230,10 @@ router.get('/', async (req, res) => {
       : null,
     Task.countDocuments(anyRole),
     Task.countDocuments({ $and: [...anyRole.$and, { role: 'phoi_hop' }] }),
+    q.people ? countByPerson({ $and: and.filter((x) => x !== byPerson) }) : null,
   ]);
   const viaDraft = await draftTaskIds(items.map((t) => t._id));
-  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total, roles: { all: allRoles, chu_tri: allRoles - coordinating, phoi_hop: coordinating }, ...(summary ? { summary } : {}) });
+  res.json({ items: items.map((t) => ({ ...serializeTask(t, now), origin: taskOrigin(t, viaDraft.has(String(t._id))) })), total, roles: { all: allRoles, chu_tri: allRoles - coordinating, phoi_hop: coordinating }, ...(people ? { people } : {}), ...(summary ? { summary } : {}) });
 });
 
 // ───────────────────────── Tạo ─────────────────────────
@@ -245,9 +266,11 @@ export const createSchema = z.object({
  * Kiểm tra và dựng công việc (chưa lưu). Dùng chung cho "Giao việc mới" và "Văn bản đến → chia việc".
  * Ném lỗi nếu dữ liệu không hợp lệ, nên có thể kiểm tra cả loạt trước khi lưu cái nào.
  */
-export async function prepareTask(user, data, { document = null, now = new Date() } = {}) {
+export async function prepareTask(user, data, { document = null, now = new Date(), allowSelf = false } = {}) {
   if (data.deadline <= now) throw badRequest(`Hạn xử lý của "${data.title}" phải sau thời điểm hiện tại.`);
-  const assignee = data.assignee ? await resolveAssignee(user, data.assignee) : null;
+  // allowSelf: lãnh đạo tự thực hiện văn bản đến (routes/documents.js); quản trị không nhận việc.
+  const self = allowSelf && !isAdmin(user) && sameId(data.assignee, user._id);
+  const assignee = self ? user : data.assignee ? await resolveAssignee(user, data.assignee) : null;
   if (data.assignNow && !assignee) throw badRequest(`Chọn người thực hiện cho "${data.title}".`);
   let catalog;
   if (data.catalogItem) {
@@ -381,7 +404,7 @@ async function createSelfReported(user, data, now) {
 
 async function loadRequest(req) {
   const task = await findVisibleTask(req.params.id, req.user);
-  if (!canManageTask(req.user, task)) throw forbidden('Chỉ lãnh đạo duyệt được đề nghị ghi nhận việc.');
+  if (!canApproveTask(req.user, task)) throw forbidden('Chỉ lãnh đạo duyệt được đề nghị ghi nhận việc.');
   if (task.status !== STATUS.DE_NGHI) throw conflict('Đề nghị đã được xử lý, vui lòng tải lại trang.');
   return task;
 }
@@ -817,9 +840,15 @@ router.post('/:id/viewed', async (req, res) => {
   const now = new Date();
   await Submission.create({ task: task._id, submittedBy: req.user._id, viewOnly: true, content: 'Đã xem. Việc chỉ cần xem, không phải nộp sản phẩm.', submittedAt: now });
   transition(task, STATUS.NOP, req.user, 'Đã xem: đề nghị không phải nộp sản phẩm', now);
-  task.viewState = VIEW_STATE.CHO_DUYET;
+  const own = isOwnWork(req.user, task);
+  if (own) completeOwnWork(task, req.user, now);
+  task.viewState = own ? VIEW_STATE.DA_DUYET : VIEW_STATE.CHO_DUYET;
   task.archivedBy.pull(req.user._id); // nếu lãnh đạo yêu cầu phải nộp thì việc phải hiện lại
   await task.save();
+  if (own) {
+    await completeCoordinators(task, req.user, now);
+    return res.status(201).json({ task: serializeTask(task, now) });
+  }
   await notify({
     users: await reviewersOf(task),
     actor: req.user._id,
@@ -856,9 +885,12 @@ router.post('/:id/submissions', loadTask(requireCanSubmit, { allowDnis: true }),
     submittedAt: now,
   });
   transition(task, STATUS.NOP, req.user, isResubmit ? 'Báo cáo lại sau khi chỉnh sửa' : null, now);
+  const own = isOwnWork(req.user, task);
+  if (own) completeOwnWork(task, req.user, now);
   task.archivedBy.pull(req.user._id); // đã báo cáo: nếu bị trả lại thì việc phải hiện lại
   await task.save();
-  await notify({
+  if (own) await completeCoordinators(task, req.user, now);
+  else await notify({
     users: await reviewersOf(task),
     actor: req.user._id,
     type: 'nop_bai',

@@ -7,11 +7,15 @@ import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
 import { coefOf, foldVietnamese, num, PRIORITY_LABELS, todayInput, catalogName } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 
-/** Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị. */
-export function useAssignableUsers() {
+/**
+ * Người có thể được giao việc (khớp với kiểm tra ở backend): không gồm chính mình và tài khoản quản trị.
+ * withSelf: thêm "Tôi tự làm" lên đầu, dùng khi giao việc từ văn bản đến.
+ */
+export function useAssignableUsers({ withSelf = false } = {}) {
   const { user } = useAuth();
   const users = useApi(() => api.get('/users?scope=unit'), []);
   const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'admin' && u.active !== false);
+  if (withSelf && user.role !== 'admin') items.unshift({ id: user.id, name: 'Tôi tự làm' });
   return { items, loading: users.loading, error: users.error };
 }
 

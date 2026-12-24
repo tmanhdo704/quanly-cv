@@ -30,6 +30,47 @@ before(async () => {
 });
 after(async () => ctx?.teardown());
 
+describe('Lãnh đạo tự thực hiện văn bản đến', () => {
+  it('tự nhận việc, báo cáo là hoàn thành luôn, không qua phê duyệt', async () => {
+    const doc = (await tp.post('/api/documents').send({ summary: 'Tham mưu nhân sự', deadline: day(10) })).body.document;
+    const res = await tp.post(`/api/documents/${doc.id}/tasks`).send({ tasks: [{ title: 'Tham mưu tờ trình', assignee: u.tp.id, level: 'N3' }] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const id = res.body.tasks[0].id;
+    assert.equal(res.body.tasks[0].status, 'dang_lam');
+    assert.equal((await tp.get(`/api/documents/${doc.id}`)).body.document.docStatus, 'dang_xu_ly');
+    assert.ok((await tp.get('/api/tasks?scope=assigned')).body.items.some((t) => t.id === id));
+
+    // Lãnh đạo xem số việc đang làm của từng người; chọn một người thì số của người khác vẫn đủ.
+    await tp.post(`/api/documents/${doc.id}/tasks`).send({ tasks: [{ title: 'Việc An 1', assignee: u.an.id }, { title: 'Việc An 2', assignee: u.an.id }] });
+    const list = (await tp.get(`/api/tasks?status=dang_lam&people=1&assignee=${u.an.id}`)).body;
+    assert.equal(list.total, 2);
+    assert.deepEqual(list.people, { [u.an.id]: 2, [u.tp.id]: 1 });
+    assert.deepEqual((await an.get('/api/tasks?people=1')).body.people, { [u.an.id]: 2 }); // chuyên viên chỉ thấy việc của mình
+
+    assert.equal((await tp.get(`/api/tasks/${id}`)).body.permissions.noReview, true);
+    const sub = await tp.post(`/api/tasks/${id}/submissions`).field('content', 'Đã trình');
+    assert.equal(sub.status, 201, JSON.stringify(sub.body));
+    assert.equal(sub.body.task.status, 'hoan_thanh');
+    assert.ok(sub.body.task.completedAt && !sub.body.task.approvedBy);
+    assert.ok(!(await pp.get('/api/notifications')).body.items.some((n) => n.task?.id === id));
+    // Việc giao cho chuyên viên vẫn phải chờ phê duyệt.
+    const other = (await an.get('/api/tasks')).body.items[0].id;
+    assert.equal((await an.post(`/api/tasks/${other}/submissions`).field('content', 'Xong')).body.task.status, 'nop');
+  });
+
+  it('bấm Đã xem là xong, không tính đánh giá; quản trị không tự nhận việc', async () => {
+    const doc = (await tp.post('/api/documents').send({ summary: 'Chỉ xem', deadline: day(10) })).body.document;
+    const id = (await tp.post(`/api/documents/${doc.id}/tasks`).send({ tasks: [{ title: 'Xem', assignee: u.tp.id }] })).body.tasks[0].id;
+    const seen = await tp.post(`/api/tasks/${id}/viewed`);
+    assert.equal(seen.status, 201, JSON.stringify(seen.body));
+    assert.deepEqual([seen.body.task.status, seen.body.task.viewState], ['hoan_thanh', 'da_duyet']);
+    const admin = await login(ctx.app, 'admin');
+    assert.equal((await admin.post(`/api/documents/${doc.id}/tasks`).send({ tasks: [{ title: 'X', assignee: u.admin.id }] })).status, 403);
+    const { Task } = await import('../src/models/Task.js');
+    await Task.deleteMany({}); // các test sau đếm việc từ 0
+  });
+});
+
 describe('Văn bản đến → chia việc', () => {
   let docId;
 

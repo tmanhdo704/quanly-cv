@@ -19,7 +19,7 @@ import { ContinuousField, PointsFields, pointsPayload, UnplannedField } from '..
 import { coefOf, num, OUTPUT_KINDS, OUTPUT_OTHER, TASK_ROLE_LABELS, VIEWED_CONFIRM } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
-import { IconAttach, IconBack, IconCheck, IconViewed } from '../components/icons.jsx';
+import { IconAttach, IconCheck, IconViewed } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 
 export default function TaskDetail() {
@@ -49,12 +49,6 @@ export default function TaskDetail() {
 
   return (
     <div className="detail">
-      <p>
-        <Link to="/viec" className="back-link">
-          <IconBack size={16} />
-          Danh sách công việc
-        </Link>
-      </p>
       {location.state?.flash && <div className="alert alert-error">{location.state.flash}</div>}
 
       {/* Màn hình rộng: nội dung bên trái, "Quá trình xử lý" thành cột bên phải. */}
@@ -113,7 +107,7 @@ export default function TaskDetail() {
             <div>
               <dt>Hoàn thành</dt>
               <dd>
-                Báo cáo lúc {formatDateTime(task.completedAt)}, phê duyệt: {task.approvedBy?.name}
+                Báo cáo lúc {formatDateTime(task.completedAt)}, {task.approvedBy ? `phê duyệt: ${task.approvedBy.name}` : 'không qua phê duyệt'}
               </dd>
             </div>
           )}
@@ -166,7 +160,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} onDone={reload} />}
+      {p.canSubmit && <SubmitForm task={task} noReview={p.noReview} onDone={reload} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -309,7 +303,7 @@ function Actions({ task, p, onChange }) {
           </>
         )}
         {p.canMarkViewed && (
-          <button className="btn" disabled={busy} onClick={() => window.confirm(VIEWED_CONFIRM) && act('viewed')} title="Việc chỉ cần xem, không phải nộp gì; lãnh đạo duyệt">
+          <button className="btn" disabled={busy} onClick={() => window.confirm(p.noReview ? 'Việc này chỉ cần xem, không phải nộp gì? Việc sẽ hoàn thành luôn và không tính vào đánh giá.' : VIEWED_CONFIRM) && act('viewed')} title="Việc chỉ cần xem, không phải nộp gì">
             <IconViewed size={16} />
             Đã xem (không phải nộp)
           </button>
@@ -985,7 +979,7 @@ function ReturnModal({ task, onClose, onDone }) {
   );
 }
 
-function SubmitForm({ task, onDone }) {
+function SubmitForm({ task, noReview, onDone }) {
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
@@ -1007,6 +1001,7 @@ function SubmitForm({ task, onDone }) {
   return (
     <form className="card highlight" onSubmit={submit}>
       <h2>{heading}</h2>
+      {noReview && <p className="muted small">Việc lãnh đạo tự thực hiện: gửi báo cáo là hoàn thành, không qua phê duyệt.</p>}
       <ErrorBox error={error} />
       <Field label="Nội dung báo cáo">
         <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
@@ -1015,7 +1010,7 @@ function SubmitForm({ task, onDone }) {
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
       </Field>
       <button className="btn btn-primary" disabled={busy || (!content.trim() && !files.length)}>
-        {busy ? 'Đang gửi…' : 'Gửi báo cáo kết quả'}
+        {busy ? 'Đang gửi…' : noReview ? 'Báo cáo và hoàn thành' : 'Gửi báo cáo kết quả'}
       </button>
     </form>
   );

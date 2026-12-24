@@ -5,6 +5,7 @@ import { IconChart, IconDone, IconTasks } from '../components/icons.jsx';
 import { ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { num } from '../labels.js';
 import { Stat } from './Dashboard.jsx';
+import { hasTopNav } from '../components/Layout.jsx';
 import { useAuth } from '../auth.jsx';
 
 const nowVN = () => new Date(Date.now() + 7 * 3600000);
@@ -14,7 +15,7 @@ const thisQuarter = () => Math.floor(nowVN().getUTCMonth() / 3) + 1;
 // Màu: hai chuỗi theo bảng màu phân loại; tình trạng công việc theo bảng màu trạng thái (luôn kèm chú thích + bảng số liệu).
 const SERIES = { assigned: 'var(--series-1)', completed: 'var(--series-2)' };
 const OUTCOMES = [
-  { key: 'onTime', label: 'Đúng hạn', color: 'var(--status-good)' },
+  { key: 'onTime', label: 'Đúng hạn', color: 'var(--status-good)', ink: '#0b0b0b' },
   { key: 'late', label: 'Hoàn thành trễ hạn', color: 'var(--status-warning)', ink: '#0b0b0b' },
   { key: 'overdue', label: 'Trễ hạn, chưa xong', color: 'var(--status-critical)' },
   { key: 'pending', label: 'Chưa đến hạn', color: 'var(--status-neutral)', ink: '#0b0b0b' },
@@ -33,13 +34,17 @@ const sentence = (s) => {
 };
 const pct = (v) => (v == null ? '—' : `${num(v, 1)}%`);
 
-/** Thống kê và Đánh giá, xếp loại là một mục trên thanh bên: hai trang chuyển qua lại bằng dòng này (người có quyền xem thống kê). */
+/** Thống kê và Đánh giá, xếp loại là một mục trên thanh bên: các trang (thống kê chung, quản lý cá nhân, đánh giá) chuyển qua lại bằng dòng này (người có quyền xem thống kê). */
+/** Lãnh đạo mở Quản lý cá nhân từ thanh trên nên ở đây không lặp lại. */
 export function StatsSwitch() {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
   if (!can('xem_thong_ke')) return null;
   return (
     <nav className="section-switch" aria-label="Thống kê, đánh giá">
-      <NavLink to="/thong-ke">Thống kê chung</NavLink>
+      <NavLink to="/thong-ke" end>
+        Thống kê chung
+      </NavLink>
+      {!hasTopNav(user, can) && can('xem_toan_phong') && <NavLink to="/thong-ke/ca-nhan">Quản lý cá nhân</NavLink>}
       <NavLink to="/kpi">Đánh giá, xếp loại</NavLink>
     </nav>
   );

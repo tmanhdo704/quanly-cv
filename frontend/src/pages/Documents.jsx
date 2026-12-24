@@ -69,8 +69,6 @@ export default function Documents() {
   const counts = list.data?.counts;
   // Đang tìm kiếm thì hiện số ở mọi mục, để biết văn bản nằm ở mục nào; bình thường không cần đếm văn bản đã xong.
   const countOf = (key) => (key && (search || key !== 'hoan_thanh') ? counts?.[key] : 0);
-  // Từ trang chi tiết bấm quay lại thì về đúng mục đang xem.
-  const from = params.size ? `?${params}` : '';
 
   return (
     <div>
@@ -133,7 +131,7 @@ export default function Documents() {
                     {d.receivedDate && <div className="muted small">{formatDate(d.receivedDate)}</div>}
                   </td>
                   <td className="col-title">
-                    <Link to={`/van-ban/${d.id}`} state={{ from }} className="task-title">
+                    <Link to={`/van-ban/${d.id}`} className="task-title">
                       {d.summary}
                     </Link>
                     {pending && d.deadline && <div className="muted small">Hạn xử lý {formatDate(d.deadline)}</div>}
@@ -152,7 +150,7 @@ export default function Documents() {
                   )}
                   {pending && isLeader && (
                     <td className="row-action">
-                      <Link to={`/van-ban/${d.id}?giao=1`} state={{ from }} className="btn btn-small">
+                      <Link to={`/van-ban/${d.id}?giao=1`} className="btn btn-small">
                         Giao việc
                       </Link>
                     </td>
@@ -181,7 +179,7 @@ export default function Documents() {
 /** Trang nhập văn bản đến và giao việc cho nhiều người trong một lần. */
 export function DocumentNew() {
   const navigate = useNavigate();
-  const users = useAssignableUsers();
+  const users = useAssignableUsers({ withSelf: true });
   const [form, setForm] = useState({ number: '', issuedDate: todayInput(), issuer: '', summary: '', direction: '', deadline: '' });
   const [rows, setRows] = useState([emptyRow(), emptyRow()]);
   const [files, setFiles] = useState([]);

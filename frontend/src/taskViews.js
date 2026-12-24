@@ -15,7 +15,7 @@ export const LEADER_VIEWS = [
   // Kết quả chờ phê duyệt và đề nghị ghi nhận việc của chuyên viên chờ duyệt.
   { key: 'cho-duyet', label: 'Chờ phê duyệt', count: 'cho-duyet', tone: 'warn', params: { status: 'nop,de_nghi' } },
   // Mọi việc đã giao, chưa xong. Không có mục Quá hạn, Từ chối, Gia hạn (bỏ 12/2026).
-  { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao'].join(','), archived: '0' }, byRole: true, archive: true },
+  { key: 'dang-xu-ly', label: 'Đang thực hiện', count: 'dang-xu-ly', params: { status: [...ACTIVE_STATUSES, 'tao'].join(','), archived: '0' }, byRole: true, byPerson: true, archive: true },
   // Lãnh đạo cũng có thể được giao việc (phó phòng): chỉ hiện khi có việc.
   { key: 'cua-toi', label: 'Việc của tôi', count: 'dang-lam', params: { status: 'giao,nhan,dang_lam,tra_lai,nop', scope: 'assigned', archived: '0' }, optional: true, archive: true },
   // Chọn người thực hiện để xem việc nào đã xong, đúng hạn hay trễ hạn.

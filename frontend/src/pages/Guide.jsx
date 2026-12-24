@@ -114,17 +114,18 @@ export default function Guide() {
               Nhập <strong>tên đăng nhập</strong> và <strong>mật khẩu</strong> được cấp, bấm <B primary>Đăng nhập</B>. Quên mật khẩu: báo quản trị hệ thống.
             </li>
             <li>
-              Bấm <strong>tên mình</strong> ở góc trên bên phải để mở Trang cá nhân (đổi mật khẩu; lãnh đạo cài tiện ích DNIS ở đây). Biểu tượng <strong>chuông</strong>{' '}
+              Bấm <strong>tên mình</strong> ở góc trên bên phải để mở Trang cá nhân (đánh giá, danh mục, giao diện sáng/tối, đổi mật khẩu; lãnh đạo cài tiện ích DNIS ở đây). Biểu tượng <strong>chuông</strong>{' '}
               là thông báo.
             </li>
             <li>
-              <strong>Nhận mọi thông báo qua Zalo</strong> (giao việc, nhắc hạn, duyệt, trả lại, trao đổi; nên làm, để không bỏ sót việc): ở <Link to="/ca-nhan">Trang cá nhân</Link> → mục{' '}
-              <strong>Nhận tin Zalo</strong>, bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong. Việc sắp đến hạn được nhắc lúc <strong>7 giờ sáng</strong>
+              <strong>Nhận mọi thông báo qua Zalo</strong> (giao việc, nhắc hạn, duyệt, trả lại, trao đổi; nên làm, để không bỏ sót việc): bấm <strong>chuông</strong> (<Link to="/thong-bao">Thông báo</Link>), ở khung{' '}
+              <strong>Nhận tin Zalo</strong> bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong. Việc sắp đến hạn được nhắc lúc <strong>7 giờ sáng</strong>
               hôm trước và đúng ngày hạn.
             </li>
             <li>
-              <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc; Thống kê (bên trong có Đánh giá,
-              xếp loại), Danh mục. Của chuyên viên: nút <B primary>Ghi nhận việc</B> ở đầu menu; Đang làm, Chờ phê duyệt, Đã hoàn thành, Đã xem, Lưu trữ; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
+              <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc. <strong>Thanh trên cùng</strong> của lãnh đạo có Thống kê (gồm Đánh giá, xếp loại) và Quản lý cá
+              nhân (việc của từng người); trên điện thoại hai mục này nằm trong menu <strong>Thêm</strong>. Mục Đang thực hiện có hàng nút tên từng chuyên viên kèm số việc, bấm tên để xem việc người đó đang làm. Của chuyên viên: Đang làm, Chờ phê duyệt, Đã hoàn thành, Đã xem, Lưu trữ. <Link to="/ca-nhan">Trang cá nhân</Link> có Đánh giá
+              của tôi, Danh mục. Hướng dẫn sử dụng, Liên hệ ở cuối menu. Số màu vàng là việc cần mình xử lý.
             </li>
             <li>
               <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
@@ -219,6 +220,10 @@ export default function Guide() {
             <li>
               Văn bản lãnh đạo chuyển nơi khác hay kết thúc mà không chuyển cho ai trong phòng: tự sang mục <strong>Không giao việc</strong>. Chọn "Chỉ để biết": phần mềm không lưu văn bản đó.{' '}
               Cả hai không tính KPI.
+            </li>
+            <li>
+              Văn bản lãnh đạo <strong>tự thực hiện hoặc tham mưu</strong>: mở văn bản, bấm <B>Giao việc</B>, ở ô Người thực hiện chọn <strong>Tôi tự làm</strong>. Việc vào mục{' '}
+              <strong>Việc của tôi</strong>; làm xong bấm <B primary>Báo cáo và hoàn thành</B> là việc hoàn thành luôn, không qua phê duyệt.
             </li>
           </ol>
 
@@ -330,7 +335,7 @@ export default function Guide() {
           <h3>4.2. Việc lãnh đạo giao trực tiếp, việc đột xuất (không có trên DNIS)</h3>
           <ol className="steps">
             <li>
-              Lãnh đạo giao miệng, giao riêng mà chưa nhập vào phần mềm: bấm <B primary>Ghi nhận việc</B> ở đầu menu bên trái. Nhập tên việc, hạn xử lý; ở phần nội dung ghi
+              Lãnh đạo giao miệng, giao riêng mà chưa nhập vào phần mềm: bấm <B primary>Ghi nhận việc</B> ở Trang chủ hoặc trang Đang làm. Nhập tên việc, hạn xử lý; ở phần nội dung ghi
               rõ lãnh đạo nào giao, giao ngày nào. Việc có trong <Link to="/danh-muc">Danh mục</Link> thì chọn từ danh mục để có sẵn nhóm, điểm. Bấm <B primary>Gửi đề nghị</B>.
             </li>
             <li>
@@ -365,7 +370,7 @@ export default function Guide() {
           <h2>5. Thống kê, đánh giá, xếp loại</h2>
           <ul>
             <li>
-              Menu <Link to="/thong-ke">Thống kê</Link> (người có quyền xem thống kê, mặc định là lãnh đạo): dòng trên cùng chuyển giữa <strong>Thống kê chung</strong> và{' '}
+              <Link to="/thong-ke">Thống kê</Link> ở thanh trên cùng (người có quyền xem thống kê, mặc định là lãnh đạo; quản trị mở ở menu trái): hàng thẻ đầu trang chuyển giữa <strong>Thống kê chung</strong> và{' '}
               <strong>Đánh giá, xếp loại</strong>. Thống kê xem theo năm hoặc quý: việc giao, hoàn thành, tỷ lệ đúng hạn, điểm từng người.
             </li>
             <li>
@@ -394,7 +399,7 @@ export default function Guide() {
 
         <section className="card" id="quan-tri">
           <h2>6. Dành cho quản trị hệ thống</h2>
-          <p>Quản trị hệ thống dùng được mọi chức năng của lãnh đạo để hỗ trợ; mọi thao tác đều ghi tên người làm trong Quá trình xử lý của công việc.</p>
+          <p>Quản trị hệ thống bảo trì phần mềm, xem và sửa giúp khi lãnh đạo thao tác sai; <strong>không phê duyệt</strong> kết quả công việc, không duyệt đề nghị ghi nhận việc. Mọi thao tác đều ghi tên người làm trong Quá trình xử lý của công việc.</p>
           <ul>
             <li>
               <strong>Quản lý tài khoản</strong>: <B primary>Thêm tài khoản</B>, chọn cơ quan, đơn vị, nhập họ tên, tên đăng nhập, nhóm quyền (Lãnh đạo hoặc Chuyên viên),

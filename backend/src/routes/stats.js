@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS } from '../constants.js';
+import { ACTIVE_STATUSES, KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS, VIEW_STATE } from '../constants.js';
 import { requirePerm } from '../middleware/auth.js';
 import { Task } from '../models/Task.js';
+import { User } from '../models/User.js';
 import { classifyTask, currentPeriodValue, OUTCOME } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
 import { parse, VN_OFFSET_MS } from '../utils.js';
@@ -112,6 +113,37 @@ router.get('/', async (req, res) => {
       kpi: r.taskRate ?? null,
     })),
     sections: sectionList,
+  });
+});
+
+/**
+ * Quản lý cá nhân: số việc hiện có của từng người trong đơn vị (không theo kỳ), cùng bộ lọc với danh sách mở ra khi bấm vào.
+ * Chuyên viên luôn có mặt; lãnh đạo, tài khoản đã khoá chỉ hiện khi có việc.
+ */
+router.get('/people', requirePerm('xem_toan_phong', 'Nhóm quyền của bạn chưa được xem công việc của cả phòng.'), async (req, res) => {
+  const now = new Date();
+  const unit = unitFilter(unitIdOf(req.user));
+  const [users, tasks] = await Promise.all([
+    User.find({ ...unit, role: { $ne: ROLES.ADMIN } }).select('name role position active').lean(),
+    Task.find({ ...unit, assignee: { $ne: null }, status: { $in: [...ACTIVE_STATUSES, STATUS.NOP, STATUS.DE_NGHI, STATUS.HOAN_THANH] } })
+      .select('assignee status deadline deadlineTentative viewState')
+      .lean(),
+  ]);
+  const rows = new Map(users.map((u) => [String(u._id), { u, working: 0, late: 0, waiting: 0, done: 0 }]));
+  for (const t of tasks) {
+    const r = rows.get(String(t.assignee));
+    if (!r) continue;
+    if (ACTIVE_STATUSES.includes(t.status)) {
+      r.working++;
+      if (t.deadline < now && !t.deadlineTentative) r.late++; // hạn tạm chưa tính trễ
+    } else if (t.status !== STATUS.HOAN_THANH) r.waiting++;
+    else if (t.viewState !== VIEW_STATE.DA_DUYET) r.done++;
+  }
+  res.json({
+    items: [...rows.values()]
+      .filter((r) => (r.u.active && r.u.role === ROLES.CHUYEN_VIEN) || r.working + r.waiting + r.done > 0)
+      .map(({ u, ...n }) => ({ userId: String(u._id), name: u.name, position: u.position ?? '', ...n }))
+      .sort((a, b) => b.working - a.working || a.name.localeCompare(b.name, 'vi')),
   });
 });
 

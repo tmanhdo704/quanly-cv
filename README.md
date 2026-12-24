@@ -238,7 +238,7 @@ Mỗi tài khoản thuộc một trong ba vai trò. Chức vụ cụ thể (Trư
 
 | Vai trò | Ghi chú |
 |---|---|
-| **Quản trị hệ thống** (admin) | Chuyên viên CNTT: có **mọi quyền của lãnh đạo** để hỗ trợ, sửa giúp trưởng phòng; thêm quản lý tài khoản, **phân quyền**. Không nhận việc, không có trong bảng KPI |
+| **Quản trị hệ thống** (admin) | Chuyên viên CNTT: quản trị, bảo trì hệ thống; xem và sửa giúp như lãnh đạo nhưng **không phê duyệt** kết quả, đề nghị; thêm quản lý tài khoản, **phân quyền**. Không nhận việc, không có trong bảng KPI |
 | **Lãnh đạo** | Nhóm quyền, admin bật/tắt từng chức năng |
 | **Chuyên viên** | Nhóm quyền, admin bật/tắt từng chức năng |
 

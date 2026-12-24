@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { ErrorBox } from '../components/ui.jsx';
 import { BookmarkletLink, CopyBookmarklet } from '../components/BookmarkletLink.jsx';
-import { IconBack } from '../components/icons.jsx';
 import { DNIS_ORIGIN, isTrustedSender } from '../dnisBookmarklet.js';
 import { askFromMessage, doneFromMessage, FILL_MSG, fillBookmarkletHref } from '../dnisFill.js';
 
@@ -65,12 +64,6 @@ export default function DnisFill() {
 
   return (
     <div className="card">
-      <p>
-        <Link to="/van-ban" className="back-link">
-          <IconBack size={16} />
-          Văn bản đến
-        </Link>
-      </p>
       <h1>Điền Chuyển xử lý trên DNIS</h1>
 
       {waiting && <p className="muted">Đang chờ trang DNIS…</p>}

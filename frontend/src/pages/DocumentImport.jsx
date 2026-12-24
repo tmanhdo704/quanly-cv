@@ -6,7 +6,6 @@ import { parseCells, parseDnis } from '../dnisPaste.js';
 import { bookmarkletHref, DNIS_ORIGIN, fetchDnisFiles, isTrustedSender, MSG, rowsFromMessage } from '../dnisBookmarklet.js';
 import { isPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
 import { formatDate } from '../labels.js';
-import { IconBack } from '../components/icons.jsx';
 import PdfAttach from '../components/PdfAttach.jsx';
 
 /** Dán bảng "Văn bản đến" từ DNIS → tạo văn bản (chờ xử lý) trong phần mềm. */
@@ -159,12 +158,6 @@ export default function DocumentImport() {
 
   return (
     <div className="card">
-      <p>
-        <Link to="/van-ban" className="back-link">
-          <IconBack size={16} />
-          Văn bản đến
-        </Link>
-      </p>
       <h1>Lấy văn bản từ DNIS</h1>
       <BookmarkletHelp />
       <h2>1. Dán danh sách văn bản</h2>

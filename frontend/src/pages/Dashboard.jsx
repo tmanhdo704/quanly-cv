@@ -7,7 +7,6 @@ import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
 import { useOnDataChange } from '../live.js';
-import { hasSideAction } from '../components/Layout.jsx';
 import { IconNext, IconPlus } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge, RoleBadge } from '../components/LevelBadge.jsx';
 
@@ -110,11 +109,11 @@ function Workload({ rows }) {
         {rows.map((r) => (
           <tr key={r.userId}>
             <td>
-              <Link to={`/viec?tab=tat-ca&assignee=${r.userId}`}>{r.name}</Link>
+              <Link to={`/viec?tab=dang-xu-ly&assignee=${r.userId}`}>{r.name}</Link>
             </td>
-            <td>{r.inProgress || <span className="muted">0</span>}</td>
-            <td>{r.waitingReview || <span className="muted">0</span>}</td>
-            <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
+            <td>{r.inProgress ? <Link to={`/viec?tab=dang-xu-ly&assignee=${r.userId}`}>{r.inProgress}</Link> : <span className="muted">0</span>}</td>
+            <td>{r.waitingReview ? <Link to={`/viec?tab=cho-duyet&assignee=${r.userId}`}>{r.waitingReview}</Link> : <span className="muted">0</span>}</td>
+            <td>{r.doneThisMonth ? <Link to={`/viec?tab=hoan-thanh&assignee=${r.userId}`}>{r.doneThisMonth}</Link> : <span className="muted">0</span>}</td>
           </tr>
         ))}
       </tbody>
@@ -151,14 +150,14 @@ function Ring({ value, size = 64 }) {
  * Thẻ tóm tắt đầu trang chủ: một câu "còn bao nhiêu việc" + các con số cần chú ý (bấm để mở thẻ tương ứng bên dưới),
  * kèm vòng điểm quý. Thay cho hàng ô số liệu cũ (trùng với các thẻ bên dưới).
  */
-function Summary({ leader, mine, kpi, onTab }) {
+function Summary({ leader, mine, kpi, onTab, isAdmin }) {
   let title;
   let parts;
   if (leader) {
     const requests = leader.messages.length;
     const pending = leader.toReview.length + requests;
     const working = leader.workload.reduce((s, r) => s + r.inProgress, 0);
-    title = pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
+    title = isAdmin ? `Đơn vị đang có ${working} việc thực hiện` : pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
     parts = [
       { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
       { n: requests, text: 'ý kiến', tab: 'de-nghi' },
@@ -439,11 +438,10 @@ export default function Dashboard() {
               Giao việc lẻ
             </Link>
           )}
-          {/* Menu trái đã có nút "Ghi nhận việc" (chuyên viên): không lặp lại ở đây. */}
-          {can('tu_ghi_nhan') && !hasSideAction(can) && (
+          {can('tu_ghi_nhan') && (
             <Link to="/viec/moi?self=1" className="btn btn-small">
               <IconPlus size={16} />
-              Đề nghị ghi nhận việc
+              {can('giao_viec') ? 'Đề nghị ghi nhận việc' : 'Ghi nhận việc'}
             </Link>
           )}
           {can('giao_viec') && (
@@ -454,7 +452,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <Summary leader={leader} mine={mine} kpi={kpi} onTab={setTab} />
+      <Summary leader={leader} mine={mine} kpi={kpi} onTab={setTab} isAdmin={user.role === 'admin'} />
 
       <div className="dash-body">
         <section className="card dash-cal">

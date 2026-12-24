@@ -279,7 +279,7 @@ export function StackedBars({ rows, series, renderLabel }) {
                 if (!v) return null;
                 const share = v / max;
                 return (
-                  <span key={s.key} className="seg" style={{ flexGrow: v, background: s.color, color: s.ink ?? '#fff' }}>
+                  <span key={s.key} className="seg" style={{ flexGrow: v, background: s.color, color: s.ink ?? 'var(--seg-ink, #fff)' }}>
                     {share > 0.06 ? v : ''}
                   </span>
                 );

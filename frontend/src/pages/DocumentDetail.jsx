@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, attachFiles, fileUrl } from '../api/client.js';
+import { useAuth } from '../auth.jsx';
 import { emptyRow, rowsError, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, formatDateTime } from '../labels.js';
@@ -8,7 +9,7 @@ import { useOnDataChange } from '../live.js';
 import { DocStatus, Progress } from './Documents.jsx';
 import { isPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
 import { useAssignableUsers } from './TaskNew.jsx';
-import { IconAttach, IconBack, IconPlus } from '../components/icons.jsx';
+import { IconAttach, IconPlus } from '../components/icons.jsx';
 
 const pdfFiles = (doc) => (doc.files || []).filter((f) => f.mime === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
 
@@ -53,7 +54,8 @@ function ReadContent({ doc, onChange }) {
 }
 
 function AddTasks({ doc, onDone }) {
-  const users = useAssignableUsers();
+  const { user } = useAuth();
+  const users = useAssignableUsers({ withSelf: true });
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([emptyRow()]);
   const [alternatives, setAlternatives] = useState([]);
@@ -129,8 +131,10 @@ function AddTasks({ doc, onDone }) {
         if (!tasks.length) return setError(new Error('Nhập ít nhất một dòng công việc.'));
         if (rowsError(rows)) return setError(rowsError(rows));
         // Văn bản từ DNIS còn trong hộp chờ của lãnh đạo: thường chuyển trên DNIS để tiện ích tự giao; giao tay thì hỏi lại.
+        // Lãnh đạo tự thực hiện thì không chuyển cho ai trên DNIS nên không hỏi.
         if (
           viaDnis &&
+          tasks.some((t) => t.assignee !== user.id) &&
           !window.confirm(
             'Văn bản này đến từ DNIS: bình thường lãnh đạo Chuyển xử lý trên DNIS thì phần mềm tự giao việc sau lần đồng bộ kế tiếp (vài phút).\n\n' +
               'Chỉ giao tay khi ĐÃ CHUYỂN TRÊN DNIS mà phần mềm chưa giao, hoặc giao thêm việc không chuyển trên DNIS. Giao tay rồi thì lần đồng bộ sau không giao trùng cho cùng người.\n\n' +
@@ -262,7 +266,6 @@ function RemoveDocument({ doc, cancelled }) {
 export default function DocumentDetail() {
   const { id } = useParams();
   const d = useApi(() => api.get(`/documents/${id}`), [id]);
-  const { state } = useLocation();
   useOnDataChange(d.reload);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
@@ -271,12 +274,6 @@ export default function DocumentDetail() {
 
   return (
     <div>
-      <p>
-        <Link to={`/van-ban${state?.from ?? ''}`} className="back-link">
-          <IconBack size={16} />
-          Văn bản đến
-        </Link>
-      </p>
       <div className="card">
         <div className="detail-head">
           <h1>{doc.summary}</h1>

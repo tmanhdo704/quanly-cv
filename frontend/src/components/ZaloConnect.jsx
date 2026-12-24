@@ -4,7 +4,7 @@ import { formatDateTime } from '../labels.js';
 import { ErrorBox, useAction, useApi } from './ui.jsx';
 
 /**
- * Trang cá nhân → Nhận tin Zalo: lấy mã 6 số, gửi cho bot Zalo của phần mềm.
+ * Nhận tin Zalo (trang Thông báo mở từ chuông, và Trang cá nhân): lấy mã 6 số, gửi cho bot Zalo của phần mềm.
  * Kết nối xong, mọi thông báo của phần mềm (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...) bot đều nhắn Zalo kèm link mở việc.
  */
 export default function ZaloConnect() {
@@ -22,7 +22,14 @@ export default function ZaloConnect() {
     return () => clearInterval(timer);
   }, [waiting, reload]);
 
-  if (!s?.enabled) return null;
+  if (!s) return null;
+  if (!s.enabled)
+    return (
+      <section className="card narrow">
+        <h2>Nhận tin Zalo</h2>
+        <p className="muted small">Bot Zalo chưa bật trên máy chủ này nên chưa kết nối được.</p>
+      </section>
+    );
 
   const getCode = () =>
     run(async () => {

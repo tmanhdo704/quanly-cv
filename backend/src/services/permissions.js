@@ -6,8 +6,9 @@ import { inUnit, unitFilter, unitIdOf } from './units.js';
 
 /**
  * Phân quyền theo nhóm do admin cấu hình:
- *  - admin: chuyên viên CNTT quản trị hệ thống; có MỌI quyền của lãnh đạo (để hỗ trợ, sửa giúp khi trưởng phòng
- *    thao tác sai) cộng quản lý tài khoản, phân quyền. Admin không nhận việc và không có trong bảng KPI.
+ *  - admin: chuyên viên CNTT quản trị, bảo trì hệ thống; xem và sửa giúp như lãnh đạo khi trưởng phòng thao tác sai,
+ *    cộng quản lý tài khoản, phân quyền. Admin KHÔNG phê duyệt kết quả, không duyệt đề nghị ghi nhận việc (việc của
+ *    lãnh đạo), không nhận việc và không có trong bảng KPI.
  *    Mọi thao tác đều ghi tên người làm trong lịch sử công việc.
  *  - lanh_dao / chuyen_vien: mỗi nhóm có bộ quyền bật/tắt (xem PERMISSIONS trong constants.js).
  * Quyền của người đăng nhập được nạp vào user.$locals.perms ở middleware requireAuth.
@@ -70,6 +71,12 @@ export function canManageTask(user, task) {
   return isAdmin(user) || can(user, 'phe_duyet');
 }
 
+/** Phê duyệt kết quả, duyệt đề nghị ghi nhận việc: chỉ lãnh đạo. Quản trị chỉ bảo trì hệ thống nên không duyệt. */
+export const canApproveTask = (user, task) => !isAdmin(user) && canManageTask(user, task);
+
+/** Việc lãnh đạo tự nhận từ văn bản đến (người giao cũng là người làm): gửi báo cáo là hoàn thành, không qua phê duyệt. */
+export const isOwnWork = (user, task) => !isAdmin(user) && isLeader(user) && !task.selfReported && sameId(task.createdBy, user._id) && sameId(task.assignee, user._id);
+
 /** Bộ lọc MongoDB tương ứng với canViewTask. */
 export function taskVisibilityFilter(user) {
   const unit = unitFilter(unitIdOf(user));
@@ -86,6 +93,7 @@ export const canMarkViewed = (task) => WORKING_STATUSES.includes(task.status) &&
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
 export function taskPermissions(user, task, { dnis = false } = {}) {
   const manage = canManageTask(user, task);
+  const approve = canApproveTask(user, task);
   const isAssignee = sameId(task.assignee, user._id);
   const open = !TERMINAL_STATUSES.includes(task.status);
   const request = task.status === 'de_nghi'; // chuyên viên đề nghị ghi nhận việc, chờ lãnh đạo duyệt
@@ -98,9 +106,11 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     canAsk: isAssignee && !coordinator && COMMENT_STATUSES.includes(task.status),
     canSubmit: isAssignee && !coordinator && [...WORKING_STATUSES, 'tra_lai'].includes(task.status),
     canMarkViewed: isAssignee && canMarkViewed(task),
-    canReview: manage && task.status === 'nop',
+    canReview: approve && task.status === 'nop',
     // Duyệt / Không duyệt đề nghị ghi nhận việc (Không duyệt thay cho Huỷ).
-    canDecideRequest: manage && request,
+    canDecideRequest: approve && request,
+    // Lãnh đạo tự làm: báo cáo xong là hoàn thành (giao diện ghi đúng câu chữ).
+    noReview: isOwnWork(user, task),
     canReturn: manage && !['tao', 'de_nghi', 'huy'].includes(task.status), // ghi lần bị trả trên DNIS
     canCancel: manage && open && !request,
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
@@ -115,7 +125,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
   };
   if (dnis) {
     // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
-    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canMarkViewed', 'canReview'].includes(k)) perms[k] = false;
+    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canMarkViewed', 'canReview', 'noReview'].includes(k)) perms[k] = false;
   }
   return { ...perms, dnis };
 }

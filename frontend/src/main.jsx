@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Catalog from './pages/Catalog.jsx';
 import ChangePassword from './pages/ChangePassword.jsx';
-import Profile from './pages/Profile.jsx';
+import Profile, { ProfileSection } from './pages/Profile.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import DocumentDetail from './pages/DocumentDetail.jsx';
 import Documents, { DocumentNew } from './pages/Documents.jsx';
@@ -20,6 +20,7 @@ import Permissions from './pages/Permissions.jsx';
 import TaskDetail from './pages/TaskDetail.jsx';
 import TaskNew from './pages/TaskNew.jsx';
 import Stats from './pages/Stats.jsx';
+import StatsPeople from './pages/StatsPeople.jsx';
 import Tasks from './pages/Tasks.jsx';
 import Users from './pages/Users.jsx';
 import './fonts.css';
@@ -118,6 +119,14 @@ function App() {
           }
         />
         <Route
+          path="thong-ke/ca-nhan"
+          element={
+            <Allow when={({ can }) => can('xem_thong_ke') && can('xem_toan_phong')}>
+              <StatsPeople />
+            </Allow>
+          }
+        />
+        <Route
           path="nguoi-dung"
           element={
             <Allow when={adminOnly}>
@@ -136,7 +145,8 @@ function App() {
         <Route path="thong-bao" element={<Notifications />} />
         <Route path="huong-dan" element={<Guide />} />
         <Route path="ca-nhan" element={<Profile />} />
-        <Route path="doi-mat-khau" element={<Navigate to="/ca-nhan" replace />} />
+        <Route path="ca-nhan/:muc" element={<ProfileSection />} />
+        <Route path="doi-mat-khau" element={<Navigate to="/ca-nhan/mat-khau" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

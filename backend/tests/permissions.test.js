@@ -25,7 +25,7 @@ before(async () => {
 after(async () => ctx?.teardown());
 
 describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trưởng phòng)', () => {
-  it('có mọi quyền của lãnh đạo: xem, sửa, phê duyệt công việc của cả phòng', async () => {
+  it('xem, sửa giúp công việc của cả phòng nhưng không phê duyệt (việc của lãnh đạo)', async () => {
     const created = await ld.post('/api/tasks').send({ title: 'Việc A', assignee: u.an.id, deadline: inDays(3), assignNow: true });
     for (const url of ['/api/tasks', '/api/dashboard', '/api/kpi', '/api/documents']) {
       assert.equal((await admin.get(url)).status, 200, url);
@@ -37,10 +37,13 @@ describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trư�
     // Giao việc được, nhưng không ai giao việc cho admin.
     assert.equal((await admin.post('/api/tasks').send({ title: 'Admin giao', assignee: u.an.id, deadline: inDays(3) })).status, 201);
     assert.equal((await ld.post('/api/tasks').send({ title: 'Cho admin', assignee: u.admin.id, deadline: inDays(3) })).status, 403);
-    // Phê duyệt thay lãnh đạo.
+    // Chỉ lãnh đạo phê duyệt.
     const t = created.body.task.id;
     const sub = await an.post(`/api/tasks/${t}/submissions`).field('content', 'Xong');
-    const ok = await admin.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat' });
+    const review = `/api/submissions/${sub.body.submission.id}/review`;
+    assert.equal((await admin.get(`/api/tasks/${t}`)).body.permissions.canReview, false);
+    assert.equal((await admin.post(review).send({ result: 'dat' })).status, 403);
+    const ok = await ld.post(review).send({ result: 'dat' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.task.status, 'hoan_thanh');
     // Admin không có trong bảng KPI.

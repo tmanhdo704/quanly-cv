@@ -77,11 +77,14 @@ export default function Tasks() {
   // Lãnh đạo xem việc của người khác thì cần cột "Người thực hiện"; xem việc của mình thì không.
   const showAssignee = isLeader && view.params.scope !== 'assigned';
 
+  // Mục đang làm của cả phòng: chọn người bằng hàng nút kèm số việc; các mục khác dùng ô chọn.
+  const byPerson = showAssignee && Boolean(view.byPerson);
+
   const users = useApi(() => (isLeader ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [isLeader]);
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, role: role || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, limit })}`),
+    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, role: role || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, people: byPerson ? '1' : undefined, limit })}`),
     [view.key, params.toString(), limit],
   );
   useOnDataChange(list.reload);
@@ -112,6 +115,11 @@ export default function Tasks() {
   };
 
   const assignable = (users.data?.items ?? []).filter((u) => u.role !== 'admin' && u.active !== false && u.id !== user.id);
+  const counts = list.data?.people ?? {};
+  // Chuyên viên luôn hiện (kể cả chưa có việc); lãnh đạo chỉ hiện khi đang có việc hoặc đang được chọn.
+  const people = (users.data?.items ?? [])
+    .filter((u) => u.role !== 'admin' && (counts[u.id] || u.id === assignee || (u.role === 'chuyen_vien' && u.active !== false)))
+    .sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0) || a.name.localeCompare(b.name, 'vi'));
   const filtered = Boolean(params.get('q') || (showAssignee && assignee));
 
   return (
@@ -122,7 +130,7 @@ export default function Tasks() {
           {list.data && (
             <p className="muted small">
               {list.data.total} công việc
-              {showAssignee && assignee ? ` của ${assignable.find((u) => u.id === assignee)?.name ?? 'người đã chọn'}` : ''}
+              {showAssignee && assignee ? ` của ${(users.data?.items ?? []).find((u) => u.id === assignee)?.name ?? 'người đã chọn'}` : ''}
             </p>
           )}
         </div>
@@ -171,6 +179,17 @@ export default function Tasks() {
 
       </div>
 
+      {byPerson && list.data?.people && people.length > 0 && (
+        <div className="chips people-chips" role="group" aria-label="Xem việc của từng người">
+          {[{ id: '', name: 'Tất cả' }, ...people].map((u) => (
+            <button key={u.id} type="button" className={`chip ${assignee === u.id ? 'active' : ''}`} aria-pressed={assignee === u.id} onClick={() => update({ assignee: u.id })}>
+              {u.id === user.id ? 'Tôi' : u.name}
+              <span className="chip-count">{u.id ? (counts[u.id] ?? 0) : Object.values(counts).reduce((s, n) => s + n, 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <form
         className="filters"
         onSubmit={(e) => {
@@ -179,7 +198,7 @@ export default function Tasks() {
         }}
       >
         <input type="search" placeholder="Tìm theo tên công việc…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {showAssignee && (
+        {showAssignee && !byPerson && (
           <select value={assignee} onChange={(e) => update({ assignee: e.target.value })} aria-label="Lọc theo người thực hiện">
             <option value="">Mọi người thực hiện</option>
             {assignable.map((u) => (
@@ -230,21 +249,7 @@ export default function Tasks() {
                   </button>
                 </span>
               )}
-              <Link to={`/viec/${t.id}`} className="task-item">
-                {!view.archive && <span className={`task-dot status-${t.status}`} aria-hidden="true" />}
-                <span className="task-main">
-                  <span className="task-name">{t.title}</span>
-                  <span className="task-meta">
-                    {showAssignee && <span>{t.assignee?.name ?? 'Chưa phân công'}</span>}
-                    <DeadlineCell task={t} />
-                    {!role && <RoleBadge role={t.role} />}
-                    {!origin && <OriginBadge origin={t.origin} />}
-                    <LevelBadge level={levelOf(t)} />
-                    <TaskSubline t={t} />
-                  </span>
-                </span>
-                <SideBadges task={t} />
-              </Link>
+              <TaskItem t={t} dot={!view.archive} assignee={showAssignee} role={!role} origin={!origin} />
             </li>
           ))}
         </ul>
@@ -264,6 +269,27 @@ export default function Tasks() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Một dòng việc, bấm để mở chi tiết (dùng chung với Thống kê → Quản lý cá nhân). */
+export function TaskItem({ t, dot = true, assignee = false, role = true, origin = true }) {
+  return (
+    <Link to={`/viec/${t.id}`} className="task-item">
+      {dot && <span className={`task-dot status-${t.status}`} aria-hidden="true" />}
+      <span className="task-main">
+        <span className="task-name">{t.title}</span>
+        <span className="task-meta">
+          {assignee && <span>{t.assignee?.name ?? 'Chưa phân công'}</span>}
+          <DeadlineCell task={t} />
+          {role && <RoleBadge role={t.role} />}
+          {origin && <OriginBadge origin={t.origin} />}
+          <LevelBadge level={levelOf(t)} />
+          <TaskSubline t={t} />
+        </span>
+      </span>
+      <SideBadges task={t} />
+    </Link>
   );
 }
 

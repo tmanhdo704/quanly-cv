@@ -45,4 +45,25 @@ describe('Thống kê của phòng', () => {
     const an = res.body.people.find((p) => p.userId === u.an.id);
     assert.ok(an);
   });
+
+  it('quản lý cá nhân: số việc của từng người khớp với danh sách mở ra; chuyên viên không xem được', async () => {
+    const { Task } = await import('../src/models/Task.js');
+    const deadline = new Date(Date.now() - 2 * 86400000);
+    const base = { unit: (await Task.findOne({ title: 'Việc 1' })).unit, createdBy: u.ld._id, assignee: u.an._id, deadline, level: 'N1', points: 5 };
+    await Task.create([
+      { ...base, title: 'Trễ', status: 'dang_lam' },
+      { ...base, title: 'Hạn tạm', status: 'dang_lam', deadlineTentative: true },
+      { ...base, title: 'Chờ', status: 'nop' },
+      { ...base, title: 'Xong', status: 'hoan_thanh', completedAt: deadline },
+      { ...base, title: 'Chỉ xem', status: 'hoan_thanh', completedAt: deadline, viewState: 'da_duyet' },
+      { ...base, title: 'Huỷ', status: 'huy' },
+    ]);
+    assert.equal((await an.get('/api/stats/people')).status, 403);
+    const { items } = (await ld.get('/api/stats/people')).body;
+    assert.deepEqual(items.map(({ userId, ...n }) => n), [{ name: 'An', position: '', working: 4, late: 1, waiting: 1, done: 1 }]);
+    const total = async (q) => (await ld.get(`/api/tasks?assignee=${u.an.id}&${q}`)).body.total;
+    assert.equal(await total('status=giao,nhan,dang_lam,tra_lai'), 4);
+    assert.equal(await total('status=nop,de_nghi'), 1);
+    assert.equal(await total('status=hoan_thanh&viewed=0'), 1);
+  });
 });

@@ -5,7 +5,7 @@ import { Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { completeCoordinators } from '../services/coordination.js';
 import { notify } from '../services/notify.js';
-import { canManageTask, canViewTask } from '../services/permissions.js';
+import { canApproveTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
 import { badRequest, conflict, forbidden, formatDateVN, notFound, objectId, parse, sameId } from '../utils.js';
 import { serializeTask } from './tasks.js';
@@ -42,7 +42,7 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   if (!submission) throw notFound('Không tìm thấy báo cáo kết quả.');
   const task = await Task.findById(submission.task);
   if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy báo cáo kết quả.');
-  if (!canManageTask(req.user, task)) throw forbidden('Bạn không có quyền duyệt công việc này.');
+  if (!canApproveTask(req.user, task)) throw forbidden('Chỉ lãnh đạo phê duyệt được kết quả công việc.');
   // "Đã xem" không được duyệt: không phải bị trả do sai sót, nên không đếm lần trả, không trừ điểm; chỉ bắt buộc nêu sản phẩm.
   const demand = submission.viewOnly && data.result === REVIEW_RESULT.TRA_LAI;
   if (demand) {

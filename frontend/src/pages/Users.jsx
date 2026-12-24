@@ -187,7 +187,7 @@ export default function Users() {
               {u.name} ({allUsers.filter((x) => unitIdOf(x) === u.id).length})
             </option>
           ))}
-          <option value="admin">Quản trị hệ thống</option>
+          <option value="admin">Admin</option>
         </select>
       </div>
       {list.loading && !list.data ? (

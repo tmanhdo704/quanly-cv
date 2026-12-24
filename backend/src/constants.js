@@ -8,7 +8,7 @@ export const ROLES = Object.freeze({
 });
 export const ROLE_VALUES = Object.values(ROLES);
 export const ROLE_LABELS = {
-  admin: 'Quản trị hệ thống',
+  admin: 'Admin',
   lanh_dao: 'Lãnh đạo',
   chuyen_vien: 'Chuyên viên',
 };
