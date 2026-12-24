@@ -547,12 +547,14 @@ const argbColor = (c) => (c?.argb && /^[0-9A-F]{8}$/i.test(c.argb) ? `#${c.argb.
 /**
  * Nội dung bảng tính để xem trước trên trình duyệt: từng trang, độ rộng cột, ô gộp, chữ và kiểu chữ cơ bản.
  * Dựng từ chính workbook sẽ xuất nên bản xem trước luôn khớp file Excel.
+ * File do người dùng gửi lên có thể rất dài: `max` giới hạn số dòng, số cột mỗi trang (trang bị cắt có `cut`).
  */
-export function bookPreview(wb) {
+export function bookPreview(wb, max = { rows: Infinity, cols: Infinity }) {
   const sheets = [];
   wb.eachSheet((ws) => {
-    const colCount = Math.max(ws.columnCount, 1);
-    const rowCount = ws.rowCount;
+    const colCount = Math.min(Math.max(ws.columnCount, 1), max.cols);
+    const rowCount = Math.min(ws.rowCount, max.rows);
+    const cut = ws.rowCount > rowCount || ws.columnCount > colCount;
     const cols = Array.from({ length: colCount }, (_, i) => ws.getColumn(i + 1).width ?? 9);
     const rows = [];
     for (let r = 1; r <= rowCount; r++) {
@@ -580,9 +582,17 @@ export function bookPreview(wb) {
       rows.push({ h: row.height ?? null, c: cells });
     }
     const merges = (ws.model.merges ?? []).filter(Boolean);
-    sheets.push({ name: ws.name, cols, rows, merges });
+    sheets.push({ name: ws.name, cols, rows, merges, ...(cut ? { cut } : {}) });
   });
   return { sheets };
+}
+
+/** Đọc file .xlsx người dùng gửi lên thành nội dung xem trước (tối đa 10 trang tính, 500 dòng, 40 cột mỗi trang). */
+export async function filePreview(buffer) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const { sheets } = bookPreview(wb, { rows: 500, cols: 40 });
+  return { sheets: sheets.slice(0, 10) };
 }
 
 export async function sendBook(res, wb, fileName) {

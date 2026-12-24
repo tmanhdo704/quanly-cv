@@ -3,10 +3,12 @@ import { z } from 'zod';
 import { Comment, Document, Notification, StoredFile, Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { canViewDocument } from '../services/documents.js';
+import { filePreview } from '../services/exports.js';
 import { navCounts } from '../services/navCounts.js';
-import { canViewTask } from '../services/permissions.js';
+import { canViewTask, isAdmin } from '../services/permissions.js';
 import { getStorage } from '../services/storage.js';
-import { notFound, objectId, parse } from '../utils.js';
+import { inUnit, unitIdOf } from '../services/units.js';
+import { badRequest, notFound, objectId, parse } from '../utils.js';
 
 // ───────────────────────── Tải file ─────────────────────────
 
@@ -19,10 +21,28 @@ filesRouter.get('/:id', async (req, res) => {
   const file = await StoredFile.findById(parse(objectId, req.params.id));
   if (!file) throw notFound('Không tìm thấy file.');
   if (file.document) {
-    if (!(await canViewDocument(req.user, file.document))) throw notFound('Không tìm thấy file.');
+    const doc = await Document.findById(file.document).select('unit');
+    if (!doc || !(isAdmin(req.user) || inUnit(doc, unitIdOf(req.user))) || !(await canViewDocument(req.user, doc._id))) throw notFound('Không tìm thấy file.');
   } else {
-    const task = await Task.findById(file.task).select('assignee createdBy');
+    // Phải lấy cả `unit`: thiếu thì việc bị coi là của đơn vị mặc định, lãnh đạo đơn vị khác không mở được file để duyệt.
+    const task = await Task.findById(file.task).select('assignee createdBy unit');
     if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy file.');
+  }
+
+  // Xem Excel ngay trong phần mềm: máy chủ đọc file, trả về từng trang tính.
+  if (req.query.preview === '1') {
+    if (!/\.xlsx$/i.test(file.name)) throw badRequest('Loại file này không xem trước được.');
+    const chunks = [];
+    let data;
+    try {
+      for await (const c of await (await getStorage()).get(file.key)) chunks.push(c);
+      data = await filePreview(Buffer.concat(chunks));
+    } catch (err) {
+      console.error('Lỗi đọc file Excel:', err);
+      throw badRequest('Không đọc được file Excel này (file có thể bị hỏng hoặc đặt mật khẩu). Hãy tải về để mở.');
+    }
+    res.setHeader('Cache-Control', 'private, max-age=0, no-store');
+    return res.json(data);
   }
 
   const inline = INLINE_TYPES.has(file.mime) && req.query.download !== '1';

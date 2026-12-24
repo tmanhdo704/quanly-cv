@@ -4,8 +4,8 @@
  * Thư viện chỉ được tải khi cần (lần đầu đọc PDF), không làm nặng các trang khác.
  */
 let pdfjsPromise;
-function loadPdfjs() {
-  pdfjsPromise ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([pdfjs, worker]) => {
+export function loadPdfjs() {
+  pdfjsPromise ??= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([pdfjs, worker]) => {
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
     return pdfjs;
   });
@@ -34,7 +34,7 @@ export async function pdfToText(file) {
     if (line) lines.push(line);
     pages.push(lines.join('\n'));
   }
-  await pdf.destroy();
+  await pdf.loadingTask.destroy();
   return pages.join('\n\n').replace(/[ \t]+/g, ' ').trim().slice(0, MAX_CONTENT);
 }
 

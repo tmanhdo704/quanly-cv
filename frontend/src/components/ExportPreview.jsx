@@ -110,7 +110,7 @@ function parseRange(ref) {
 
 const PX_PER_CHAR = 7.2;
 
-function SheetView({ sheet }) {
+export function SheetView({ sheet }) {
   const { spans, hidden } = useMemo(() => {
     const spans = new Map();
     const hidden = new Set();

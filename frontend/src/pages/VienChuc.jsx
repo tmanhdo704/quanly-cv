@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
+import { Empty, ErrorBox, Field, KpiTable, Loading, useAction, useApi } from '../components/ui.jsx';
 import { formatDate, formatDateTime, num, RATING_LABELS } from '../labels.js';
 import { currentValue, PeriodPicker, RatingBadge } from './Kpi.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
@@ -167,7 +167,7 @@ function VcScores() {
 function VcScoreTable({ rows, selected, onSelect, me, value }) {
   return (
     <div className="table-wrap">
-      <table className="kpi-table score-table">
+      <KpiTable className="score-table">
         <thead>
           <tr>
             <th>Họ tên</th>
@@ -208,7 +208,7 @@ function VcScoreTable({ rows, selected, onSelect, me, value }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </KpiTable>
     </div>
   );
 }
@@ -355,7 +355,7 @@ function VcSheetForm({ data, value, onSaved }) {
       {data.updatedAt && <p className="muted small">{`Cập nhật ${formatDateTime(data.updatedAt)}${data.updatedBy ? ` · ${data.updatedBy}` : ''}`}</p>}
       <ErrorBox error={error} />
       <div className="table-wrap">
-        <table className="kpi-table criteria-table">
+        <KpiTable className="criteria-table">
           <thead>
             <tr>
               <th>Nội dung đánh giá</th>
@@ -375,7 +375,7 @@ function VcSheetForm({ data, value, onSaved }) {
               <td className="num">{num(live.total)}</td>
             </tr>
           </tbody>
-        </table>
+        </KpiTable>
       </div>
       {(canSelfAssess || canReview) && (
         <div className="row">
@@ -426,7 +426,7 @@ function VcYearView() {
                   )}
                 </h3>
                 <div className="table-wrap">
-                  <table className="kpi-table">
+                  <KpiTable>
                     <thead>
                       <tr>
                         <th>Họ tên</th>
@@ -446,7 +446,7 @@ function VcYearView() {
                         <VcYearRow key={r.userId} r={r} year={year} cols={d.data.quarters.length + 5} isTP={isTP} isMe={r.userId === user.id} onSaved={d.reload} />
                       ))}
                     </tbody>
-                  </table>
+                  </KpiTable>
                 </div>
               </div>
             );
@@ -731,7 +731,7 @@ function VcOrgForm({ data, year, onSaved }) {
         tối đa 25 điểm, mục II.1.b không chấm)
       </label>
       <div className="table-wrap">
-        <table className="kpi-table criteria-table">
+        <KpiTable className="criteria-table">
           <thead>
             <tr>
               <th>Nội dung đánh giá</th>
@@ -751,7 +751,7 @@ function VcOrgForm({ data, year, onSaved }) {
               <td />
             </tr>
           </tbody>
-        </table>
+        </KpiTable>
       </div>
 
       <fieldset className="fieldset">

@@ -29,7 +29,7 @@ export async function pdfToText(buffer) {
       const content = await page.getTextContent();
       parts.push(content.items.map((it) => it.str).join(' '));
     }
-    await pdf.destroy();
+    await pdf.loadingTask.destroy();
     return parts.join('\n').replace(/[ \t]+/g, ' ').trim().slice(0, MAX_CHARS);
   } catch (err) {
     console.error('Không đọc được chữ trong PDF:', err.message);

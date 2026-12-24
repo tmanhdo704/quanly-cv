@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
-import { ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
+import { ErrorBox, Field, KpiTable, Loading, useAction, useApi } from '../components/ui.jsx';
 import { formatDateTime, num, RATING_LABELS } from '../labels.js';
 import ExportPreview from '../components/ExportPreview.jsx';
 
@@ -101,7 +101,7 @@ function OrgForm({ year, data, onSaved }) {
       </p>
       <ErrorBox error={error} />
       <div className="table-wrap">
-        <table className="kpi-table criteria-table">
+        <KpiTable className="criteria-table">
           <thead>
             <tr>
               <th>Tiêu chí</th>
@@ -170,7 +170,7 @@ function OrgForm({ year, data, onSaved }) {
               <td>{RATING_LABELS[ratingOf(totals.total)]}</td>
             </tr>
           </tbody>
-        </table>
+        </KpiTable>
       </div>
       <Field label="Giải thích cách chấm (đưa vào Báo cáo kết quả tự đánh giá)">
         <textarea

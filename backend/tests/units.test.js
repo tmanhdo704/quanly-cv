@@ -42,6 +42,61 @@ describe('Cơ quan, đơn vị', () => {
     assert.equal(asB.unit.code, 'ttdvth');
   });
 
+  it('lãnh đạo mở được file chuyên viên nộp để duyệt, ở mọi đơn vị; đơn vị khác không mở được', async () => {
+    const cvB = await login(ctx.app, 'cvb');
+    const { Task } = await import('../src/models/Task.js');
+    const { Document } = await import('../src/models/index.js');
+    const pdf = Buffer.from('%PDF-1.4 thu');
+    for (const [ld, cv, who, other] of [[ldA, cvA, u.cvA, ldB], [ldB, cvB, u.cvB, ldA]]) {
+      const id = (await ld.post('/api/tasks').send({ title: 'Có file nộp', assignee: who.id, deadline: inDays(3), assignNow: true })).body.task.id;
+      const sub = await cv.post(`/api/tasks/${id}/submissions`).attach('files', pdf, { filename: 'bao-cao.pdf', contentType: 'application/pdf' });
+      assert.equal(sub.status, 201, JSON.stringify(sub.body));
+      const url = `/api/files/${(await ld.get(`/api/tasks/${id}`)).body.submissions[0].files[0].id}`;
+      const seen = await ld.get(url);
+      assert.equal(seen.status, 200, `lãnh đạo ${who.name}`);
+      assert.match(seen.headers['content-disposition'], /^inline/);
+      assert.equal((await cv.get(url)).status, 200);
+      assert.equal((await admin.get(url)).status, 200);
+      assert.equal((await other.get(url)).status, 404, 'đơn vị khác không được mở');
+
+      const doc = (await ld.post('/api/documents').send({ summary: 'Văn bản có file', deadline: inDays(5) })).body.document;
+      const up = await ld.post(`/api/documents/${doc.id}/files`).attach('files', pdf, { filename: 'vb.pdf', contentType: 'application/pdf' });
+      assert.equal(up.status, 201, JSON.stringify(up.body));
+      const docUrl = `/api/files/${up.body.files[0].id}`;
+      assert.equal((await ld.get(docUrl)).status, 200);
+      assert.equal((await other.get(docUrl)).status, 404, 'văn bản của đơn vị khác không được mở');
+      await ld.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat' });
+      await Promise.all([Task.deleteMany({ _id: id }), Document.deleteMany({ _id: doc.id })]); // các bài sau đếm từ 0
+    }
+  });
+
+  it('xem file Excel ngay trong phần mềm: đúng nội dung, cắt bớt bảng dài, file hỏng thì báo rõ', async () => {
+    const { default: ExcelJS } = await import('exceljs');
+    const { Task } = await import('../src/models/Task.js');
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Số liệu');
+    ws.addRow(['Ấp', 'Số hộ']);
+    ws.addRow(['Ấp 3', 125]);
+    const long = wb.addWorksheet('Dài');
+    for (let i = 0; i < 600; i++) long.addRow([i]);
+    const cvB = await login(ctx.app, 'cvb');
+    const id = (await ldB.post('/api/tasks').send({ title: 'Có Excel', assignee: u.cvB.id, deadline: inDays(3), assignNow: true })).body.task.id;
+    const sub = await cvB
+      .post(`/api/tasks/${id}/submissions`)
+      .attach('files', Buffer.from(await wb.xlsx.writeBuffer()), { filename: 'so-lieu.xlsx' })
+      .attach('files', Buffer.from('không phải excel'), { filename: 'hong.xlsx' })
+      .attach('files', Buffer.from('%PDF'), { filename: 'a.pdf' });
+    assert.equal(sub.status, 201, JSON.stringify(sub.body));
+    const [ok, bad, pdf] = sub.body.submission.files.map((f) => `/api/files/${f.id}?preview=1`);
+    const r = await ldB.get(ok);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.sheets[0].rows.map((x) => x.c.map((c) => c.t)), [['Ấp', 'Số hộ'], ['Ấp 3', '125']]);
+    assert.deepEqual([r.body.sheets[1].rows.length, r.body.sheets[1].cut], [500, true]);
+    assert.deepEqual([(await ldB.get(bad)).status, (await ldB.get(pdf)).status], [400, 400]);
+    assert.equal((await ldA.get(ok)).status, 404);
+    await Task.deleteMany({ _id: id });
+  });
+
   it('chỉ giao việc trong cùng đơn vị; danh sách, văn bản, danh mục tách riêng', async () => {
     assert.equal((await ldA.post('/api/tasks').send({ title: 'Sang đơn vị khác', assignee: u.cvB.id, deadline: inDays(3), assignNow: true })).status, 403);
     const t = await ldA.post('/api/tasks').send({ title: 'Việc của A', assignee: u.cvA.id, deadline: inDays(3), assignNow: true });

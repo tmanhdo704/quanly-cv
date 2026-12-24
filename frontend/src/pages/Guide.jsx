@@ -243,6 +243,10 @@ export default function Guide() {
               trả nhầm người thì phần mềm không tính lần bị trả cho người soạn.
             </li>
             <li>
+              Bấm <strong>tên file</strong> trong báo cáo để xem ngay, không phải tải về: PDF, ảnh, Word (.docx), Excel (.xlsx). File đời cũ (.doc, .xls), PowerPoint, file nén thì phải
+              tải về để mở.
+            </li>
+            <li>
               Chuyên viên bấm <strong>Đã xem</strong> (việc chỉ cần xem, không phải nộp gì) thì việc cũng vào Chờ phê duyệt. Đúng thì bấm <B primary>Duyệt: không phải nộp</B>: việc
               xong, vào mục Đã xem, không tính vào đánh giá. Không đúng thì chọn <strong>sản phẩm cần nộp</strong> (báo cáo, công văn, kế hoạch…) rồi bấm <B>Yêu cầu nộp</B>: việc trở về Đang
               thực hiện, không tính là bị trả.

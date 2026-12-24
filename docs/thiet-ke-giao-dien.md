@@ -54,6 +54,7 @@ Toàn bộ biến thiết kế nằm ở đầu `frontend/src/styles.css`. Khi t
     - nút ba gạch (thu gọn thành cột biểu tượng, trình duyệt nhớ lựa chọn) và logo kèm chữ (về trang chủ);
     - các nhóm Công việc / Theo dõi, đánh giá (quản trị; lãnh đạo chỉ thấy trên điện thoại) / Quản trị hệ thống / Tài khoản; nhóm Trợ giúp (Hướng dẫn, Liên hệ) nằm sát đáy.
     - Mục đang mở: viên thuốc xanh dương, chữ trắng.
+    - Rộng 216px (`--sidebar-w`), vừa đủ mục dài nhất.
   - **Trang cá nhân** kiểu Cài đặt: Giao diện, Đánh giá, Danh mục, Đổi mật khẩu, Nhận tin Zalo, Tiện ích DNIS.
   - Không hiện đồng hồ, ngày giờ. Ghi chú "bản thử nghiệm" nằm trong Hướng dẫn sử dụng (mục 1), không hiện trên khung.
   - Lề nội dung hẹp (`--page-pad-x`: 24px máy tính, 16px màn hình vừa, 12px điện thoại); khung nội dung rộng tối đa 1680px.
@@ -61,6 +62,7 @@ Toàn bộ biến thiết kế nằm ở đầu `frontend/src/styles.css`. Khi t
   - Điện thoại (≤ 720px): thanh điều hướng dưới đáy (Công việc, Cá nhân hoặc Thống kê, Thông báo, Thêm = mở menu đầy đủ).
   - Không có mục "Trang chủ" riêng: bấm logo để về trang chủ.
 - **Trang chủ:** một thẻ tóm tắt (vòng điểm quý + một câu "còn bao nhiêu việc", các con số bấm được để mở thẻ bên dưới) thay cho hàng ô số liệu; không lặp nút đã có ở thanh trên.
+- **Bảng đánh giá** (`KpiTable`): không kéo ngang; cột đầu được xuống dòng, màn hình ≤ 900px thì mỗi dòng thành một khối, số ghi kèm tên cột.
 - **Tab:** kiểu segmented — nền `--seg-track`, mục đang chọn là ô trắng.
 - **Chi tiết công việc:** thông tin chính trong một khung nền `--surface-2` (điện thoại: 2 cột); màn hình ≥ 1280px thì "Quá trình xử lý" thành cột bên phải, dính theo khi cuộn. Ô phê duyệt không lồng khung viền.
 - **Danh sách công việc:** mỗi việc một dòng: chấm trạng thái, tên việc, một dòng phụ (người thực hiện · hạn · khẩn/văn bản), nhãn trạng thái bên phải (điện thoại: xuống dưới). Các khung hẹp ở trang chủ dùng cùng kiểu dòng, trạng thái ghi bằng chữ trong dòng phụ.

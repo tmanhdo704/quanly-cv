@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { fileUrl } from '../api/client.js';
+import { fileKind } from '../fileKind.js';
 import { formatSize, STATUS_LABELS } from '../labels.js';
 import { IconAttach, IconClose, IconDownload, IconInbox } from './icons.jsx';
 
@@ -43,14 +44,31 @@ export function Field({ label, hint, children }) {
   );
 }
 
+const FileViewer = lazy(() => import('./FileViewer.jsx')); // chỉ tải khi bấm xem file
+
+/** Danh sách file đính kèm: bấm tên để xem ngay trong phần mềm; loại không xem được (.doc, .zip…) thì tải về. */
 export function FileList({ files, onRemove }) {
+  const [viewing, setViewing] = useState(null);
   if (!files?.length) return null;
+  const open = (e, f) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // mở thẻ mới như đường dẫn thường
+    e.preventDefault();
+    setViewing(f);
+  };
   return (
+    <>
     <ul className="files">
       {files.map((f) => (
         <li key={f.id}>
           <IconAttach size={16} />
-          <a href={fileUrl(f.id)} target="_blank" rel="noreferrer" className="file-name">
+          <a
+            href={fileUrl(f.id)}
+            target="_blank"
+            rel="noreferrer"
+            className="file-name"
+            title={fileKind(f.name) ? 'Bấm để xem' : 'Loại file này phải tải về để mở'}
+            onClick={fileKind(f.name) ? (e) => open(e, f) : undefined}
+          >
             {f.name}
           </a>
           <span className="muted small">{formatSize(f.size)}</span>
@@ -65,6 +83,12 @@ export function FileList({ files, onRemove }) {
         </li>
       ))}
     </ul>
+    {viewing && (
+      <Suspense fallback={null}>
+        <FileViewer file={viewing} onClose={() => setViewing(null)} />
+      </Suspense>
+    )}
+    </>
   );
 }
 
@@ -124,5 +148,28 @@ export function Modal({ title, onClose, children, wide = false }) {
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * Bảng đánh giá: màn hình hẹp thì mỗi dòng thành một khối xếp dọc (styles.css), mỗi ô ghi kèm tên cột.
+ * Tên cột lấy thẳng từ hàng tiêu đề nên không phải ghi lại ở từng ô.
+ */
+export function KpiTable({ className = '', children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const heads = [...ref.current.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    for (const tr of ref.current.querySelectorAll('tbody tr')) {
+      let col = 0;
+      for (const td of tr.cells) {
+        if (col > 0 && td.colSpan === 1 && heads[col]) td.dataset.label = heads[col];
+        col += td.colSpan;
+      }
+    }
+  });
+  return (
+    <table ref={ref} className={`kpi-table ${className}`}>
+      {children}
+    </table>
   );
 }

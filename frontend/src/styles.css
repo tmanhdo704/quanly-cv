@@ -61,7 +61,7 @@
   --sp-4: 16px;
   --sp-5: 24px;
   --sp-6: 32px;
-  --sidebar-w: 256px;
+  --sidebar-w: 216px; /* vừa đủ mục dài nhất: Hướng dẫn sử dụng */
   --sidebar-mini-w: 72px;
   --bottom-h: 64px;
   --topbar-h: 60px;
@@ -220,7 +220,7 @@ code {
 .sidebar-nav {
   flex: 1;
   overflow-y: auto;
-  padding: var(--sp-3) var(--sp-3) var(--sp-5);
+  padding: var(--sp-3) var(--sp-2) var(--sp-5);
   /* Không hiện thanh cuộn: mép dưới mờ dần để biết còn mục bên dưới. */
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
@@ -248,7 +248,7 @@ code {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 10px;
   min-height: 42px;
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
@@ -257,6 +257,9 @@ code {
   font-weight: 500;
   font-size: 0.9375rem;
   transition: background var(--t-fast), color var(--t-fast);
+}
+.nav-item > span {
+  white-space: nowrap;
 }
 .nav-item:hover {
   background: var(--side-hover);
@@ -1610,6 +1613,86 @@ a.stat:hover {
 .xp-table td.bd {
   border: 1px solid #555;
 }
+/* ───────────── Xem file đính kèm (FileViewer) ───────────── */
+.fv {
+  display: grid;
+  gap: var(--sp-3);
+}
+.fv-bar,
+.fv-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fv-bar > a {
+  margin-left: auto;
+}
+.fv-zoom span {
+  min-width: 3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.fv-body {
+  width: 100%;
+  height: calc(100vh - 13rem);
+  height: calc(100dvh - 13rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #e5e7eb; /* giấy trắng trên nền xám, giống nhau ở cả chế độ tối */
+}
+.fv-body[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.fv-page {
+  position: relative;
+  margin: 0 auto 12px;
+  background: #fff;
+}
+.fv-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fv-page-error {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  color: #b91c1c;
+}
+.fv-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+}
+.fv-text {
+  margin: 0;
+  padding: var(--sp-4);
+  background: #fff;
+  color: #111;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .modal-backdrop:has(.fv) {
+    padding: 0;
+  }
+  .modal:has(.fv) {
+    max-height: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-content: start;
+    border-radius: 0;
+  }
+  .modal > div.fv {
+    padding: var(--sp-3);
+  }
+  .fv-body {
+    height: calc(100dvh - 10rem);
+  }
+}
 .temp-pass {
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 1.5rem;
@@ -1783,7 +1866,7 @@ a.stat:hover {
     left: 0;
     top: 0;
     bottom: 0;
-    width: min(300px, 86vw);
+    width: min(256px, 86vw);
     transform: translateX(-100%);
     transition: transform 200ms ease-out;
   }
@@ -1932,9 +2015,77 @@ a.stat:hover {
   gap: 0 var(--sp-3);
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
-.kpi-table td:first-child,
-.kpi-table td.nowrap {
+/* Cột đầu được xuống dòng (chức danh, tên tiêu chí dài) để bảng vừa khung, không phải kéo ngang; riêng họ tên giữ một dòng. */
+.kpi-table th,
+.kpi-table td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.score-table td:first-child > strong,
+.kpi-table td.nowrap,
+.kpi-table td .btn {
   white-space: nowrap;
+}
+@media (max-width: 1240px) {
+  .kpi-table th,
+  .kpi-table td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+@media (max-width: 1080px) {
+  .kpi-table th,
+  .kpi-table td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+}
+/* Máy tính bảng, điện thoại: mỗi dòng một khối, cột đầu chiếm cả hàng, các số ghi kèm tên cột (KpiTable) */
+@media (max-width: 900px) {
+  .kpi-table,
+  .kpi-table tbody {
+    display: block;
+  }
+  .kpi-table thead {
+    display: none;
+  }
+  .kpi-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .kpi-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .kpi-table tr:is(.group-row, .subgroup-row) {
+    background: var(--surface-2);
+  }
+  .kpi-table.criteria-table td,
+  .kpi-table td {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .kpi-table td:is(:first-child, [colspan], :has(> input:not(.input-score))) {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .kpi-table td:empty {
+    display: none;
+  }
+  .kpi-table td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .kpi-table td[data-label='Phiếu']::before {
+    content: none;
+  }
 }
 
 /* ── Chấm KPI ── */
@@ -2299,11 +2450,6 @@ th.num {
   gap: var(--sp-2);
   margin: var(--sp-5) 0 var(--sp-1);
   font-size: 1rem;
-}
-@media (max-width: 720px) {
-  .score-table .col-detail {
-    display: none;
-  }
 }
 
 /* ───────────── Lịch công việc ───────────── */

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
+import { Empty, ErrorBox, Field, KpiTable, Loading, useAction, useApi } from '../components/ui.jsx';
 import {
   formatDate,
   formatDateTime,
@@ -227,7 +227,7 @@ function Scores() {
 function ScoreTable({ rows, selected, onSelect, me, type, value }) {
   return (
     <div className="table-wrap">
-      <table className="kpi-table score-table">
+      <KpiTable className="score-table">
         <thead>
           <tr>
             <th>Họ tên</th>
@@ -299,7 +299,7 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </KpiTable>
     </div>
   );
 }
@@ -384,7 +384,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
         <>
           <h3>Khối lượng chỉ đạo, kiểm tra (Phụ biểu 01C)</h3>
           <div className="table-wrap">
-            <table className="kpi-table">
+            <KpiTable>
               <thead>
                 <tr>
                   <th>Công chức</th>
@@ -415,7 +415,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                   <td />
                 </tr>
               </tbody>
-            </table>
+            </KpiTable>
           </div>
           {row.belowStandard?.length > 0 && <p className="muted small">Dưới 50 điểm: {row.belowStandard.join(', ')} → d = 50%.</p>}
         </>
@@ -429,7 +429,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
       </div>
       {list.length ? (
         <div className="table-wrap">
-          <table className="kpi-table">
+          <KpiTable>
             <thead>
               <tr>
                 <th className="col-task">Nhiệm vụ</th>
@@ -494,7 +494,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </KpiTable>
         </div>
       ) : (
         <Empty>Không có công việc nào có hạn trong kỳ này.</Empty>
@@ -549,7 +549,7 @@ function Assessment({ data, onSaved, formula }) {
       </div>
       <ErrorBox error={error} />
       <div className="table-wrap">
-        <table className="kpi-table criteria-table">
+        <KpiTable className="criteria-table">
           <thead>
             <tr>
               <th>Tiêu chí</th>
@@ -584,7 +584,7 @@ function Assessment({ data, onSaved, formula }) {
               <td />
             </tr>
           </tbody>
-        </table>
+        </KpiTable>
       </div>
 
       {canSelfAssess ? (
@@ -952,7 +952,7 @@ function YearView() {
                   )}
                 </h3>
                 <div className="table-wrap">
-                  <table className="kpi-table">
+                  <KpiTable>
                     <thead>
                       <tr>
                         <th>Họ tên</th>
@@ -972,7 +972,7 @@ function YearView() {
                         <YearRow key={r.userId} r={r} year={year} isTP={isTP} isMe={r.userId === user.id} onSaved={d.reload} />
                       ))}
                     </tbody>
-                  </table>
+                  </KpiTable>
                 </div>
               </div>
             );
