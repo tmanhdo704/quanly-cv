@@ -82,14 +82,12 @@ describe('Điểm chấm, việc đột xuất, chuyển giao', () => {
   it('chuyển giao: việc cũ huỷ nhưng tính vào khối lượng giao của người cũ; người mới nhận việc "nhận thêm"', async () => {
     const t = await ld.post('/api/tasks').send({ title: 'Báo cáo chuyển giao', assignee: u.an.id, deadline: inDays(4), level: 'N2', points: 110, assignNow: true });
     const id = t.body.task.id;
-    assert.equal((await ld.post(`/api/tasks/${id}/transfer`).send({ assignee: u.binh.id, reason: 'An nghỉ ốm' })).status, 409); // chưa tiếp nhận
-    await an.post(`/api/tasks/${id}/accept`);
     assert.equal((await ld.get(`/api/tasks/${id}`)).body.permissions.canTransfer, true);
     assert.equal((await an.post(`/api/tasks/${id}/transfer`).send({ assignee: u.binh.id, reason: 'Tự chuyển' })).status, 403);
     assert.equal((await ld.post(`/api/tasks/${id}/transfer`).send({ assignee: u.binh.id, reason: 'x' })).status, 400);
     const res = await ld.post(`/api/tasks/${id}/transfer`).send({ assignee: u.binh.id, reason: 'An nghỉ ốm dài ngày' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.deepEqual([res.body.task.status, res.body.task.unplanned, res.body.task.transferredFrom], ['giao', true, id]);
+    assert.deepEqual([res.body.task.status, res.body.task.unplanned, res.body.task.transferredFrom], ['dang_lam', true, id]);
     assert.deepEqual([res.body.from.status, res.body.from.transferredTo], ['huy', res.body.task.id]);
     // Đưa hạn về quá khứ để việc được tính trong kỳ.
     await Task.updateOne({ _id: id }, { deadline: new Date(Date.now() - 3600000) });

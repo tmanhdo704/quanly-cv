@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { KPI_EXCLUDED_STATUSES, ratingOf, STATUS } from '../constants.js';
+import { KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ratingOf, STATUS } from '../constants.js';
 import { Task } from '../models/Task.js';
 import { periodRange } from './kpi.js';
 import { unitFilter } from './units.js';
@@ -39,6 +39,7 @@ export async function orgSummary(year, doc, unitId) {
   const totals = orgTotals(doc.items);
   const { start, end } = periodRange('year', String(year));
   const tasks = await Task.find({
+    ...NOT_VIEW_ONLY,
     ...(unitId ? unitFilter(unitId) : {}),
     deadline: { $gte: start, $lt: new Date(Math.min(end.getTime(), Date.now())) },
     status: { $nin: KPI_EXCLUDED_STATUSES },

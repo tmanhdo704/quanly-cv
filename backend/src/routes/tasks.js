@@ -11,6 +11,8 @@ import {
   STATUS_VALUES,
   TERMINAL_STATUSES,
   UNASSIGNED_STATUSES,
+  VIEW_STATE,
+  WORKING_STATUSES,
 } from '../constants.js';
 import { uploadFilesChunked } from '../middleware/upload.js';
 import { CatalogItem, Comment, DnisDraft, KpiSnapshot, StoredFile, Submission } from '../models/index.js';
@@ -22,12 +24,13 @@ import { lateDays, countedMajor, qualityFactor } from '../services/kpi.js';
 import { getGroupPoints, unitOrDefault } from '../services/kpiStore.js';
 import { inUnit, unitFilter, unitIdOf, unitOfUser } from '../services/units.js';
 import { notify } from '../services/notify.js';
-import { cancelCoordinators, followsMain, NOT_COORDINATOR, reopenCoordinators, startCoordinator } from '../services/coordination.js';
+import { cancelCoordinators, followsMain, reopenCoordinators } from '../services/coordination.js';
 import { assertNotDnis, isDnisTask } from '../services/dnisGuard.js';
 import {
   COMMENT_STATUSES,
   canAssignTo,
   canManageTask,
+  canMarkViewed,
   canViewTask,
   can,
   usersWithPerm,
@@ -108,10 +111,12 @@ async function assertKpiOpen(task) {
   if (closed) throw conflict('Kỳ KPI chứa công việc này đã chốt, không sửa phân loại được nữa.');
 }
 
-async function assignTask(task, user, now) {
+/** Giao việc là tự nhận luôn: người được giao không phải bấm Tiếp nhận, việc vào thẳng Đang thực hiện. */
+async function assignTask(task, user, now, startNote = 'Tự nhận khi được giao') {
   if (!task.assignee) throw badRequest('Chọn người thực hiện trước khi giao việc.');
   if (task.deadline <= now) throw badRequest('Hạn xử lý phải sau thời điểm hiện tại.');
   transition(task, STATUS.GIAO, user, null, now);
+  transition(task, STATUS.DANG_LAM, { _id: task.assignee }, startNote, now);
   task.assignedAt = now;
   task.originalDeadline = task.deadline;
   await task.save();
@@ -134,6 +139,8 @@ const listSchema = z.object({
   origin: z.enum(['dnis', 'rieng']).optional(),
   // '1': chỉ việc người xem đã lưu trữ; '0': bỏ việc đã lưu trữ.
   archived: z.enum(['0', '1']).optional(),
+  // '1': chỉ việc đã duyệt là chỉ cần xem; '0': bỏ các việc đó.
+  viewed: z.enum(['0', '1']).optional(),
   scope: z.enum(['assigned', 'created', 'all']).optional(),
   // Vai trò của người thực hiện: xử lý chính (chủ trì) hay phối hợp.
   role: z.enum(['chu_tri', 'phoi_hop']).optional(),
@@ -162,13 +169,12 @@ router.get('/', async (req, res) => {
     if (statuses.length) and.push({ status: { $in: statuses } });
   }
   if (q.scope === 'assigned') and.push({ assignee: req.user._id });
-  // "Việc mới" (chờ tiếp nhận) không tính việc phối hợp: người phối hợp không phải tiếp nhận.
-  if (q.scope === 'assigned' && q.status === STATUS.GIAO) and.push(NOT_COORDINATOR);
   if (q.scope === 'created') and.push({ createdBy: req.user._id });
   if (q.assignee) and.push({ assignee: q.assignee });
   if (q.createdBy) and.push({ createdBy: q.createdBy });
   if (q.document) and.push({ document: q.document });
   if (q.origin) and.push(await originFilter(q.origin));
+  if (q.viewed) and.push({ viewState: q.viewed === '1' ? VIEW_STATE.DA_DUYET : { $ne: VIEW_STATE.DA_DUYET } });
   if (q.archived) and.push({ archivedBy: q.archived === '1' ? req.user._id : { $ne: req.user._id } });
   if (q.q) and.push({ title: { $regex: escapeRegex(q.q), $options: 'i' } });
   const from = q.from && parseDeadline(q.from);
@@ -293,8 +299,8 @@ async function resolvePoints({ level, points, catalogPoints }) {
 }
 
 /** Lưu công việc đã dựng; giao ngay (kèm thông báo) nếu assignNow. */
-export async function commitTask(task, user, assignNow, now = new Date()) {
-  if (assignNow) await assignTask(task, user, now);
+export async function commitTask(task, user, assignNow, now = new Date(), startNote) {
+  if (assignNow) await assignTask(task, user, now, startNote);
   else await task.save();
   return task;
 }
@@ -342,7 +348,6 @@ router.post('/', async (req, res) => {
   for (const t of coordTasks) {
     t.coordinationOf = task._id;
     await commitTask(t, req.user, data.assignNow, now);
-    await startCoordinator(t, now); // người phối hợp không phải tiếp nhận
   }
   res.status(201).json({ task: serializeTask(task, now), coordinationTasks: coordTasks.map((t) => serializeTask(t, now)) });
 });
@@ -579,7 +584,7 @@ router.patch('/:id', async (req, res) => {
   let reassignedFrom = null;
   const assigneeChanged = data.assignee !== undefined && !sameId(data.assignee, task.assignee);
   if (assigneeChanged) {
-    if (!earlyStage) throw conflict('Chỉ đổi người thực hiện được khi công việc chưa được tiếp nhận.');
+    if (!earlyStage) throw conflict('Việc đã giao thì không đổi người thực hiện ở đây: dùng Chuyển giao, hoặc huỷ rồi giao lại nếu giao nhầm.');
     if (data.assignee === null) {
       if (task.status === STATUS.GIAO) throw badRequest('Công việc đã giao phải có người nhận.');
       task.assignee = null;
@@ -646,7 +651,7 @@ router.post('/:id/returns', async (req, res) => {
     task.statusHistory.push({ from: task.status, to: STATUS.TRA_LAI, by: req.user._id, at: now, note: `Bị trả trên DNIS: ${data.note}`.slice(0, 2000) });
     task.status = STATUS.TRA_LAI;
     // Coi như chưa hoàn thành: đúng hạn hay chậm sẽ xét theo lần báo cáo lại được duyệt.
-    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay']) task[k] = undefined;
+    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'viewState']) task[k] = undefined;
   }
   await task.save();
   if (reopened && wasDone) await reopenCoordinators(task, req.user, now);
@@ -686,31 +691,14 @@ router.post('/:id/assign', async (req, res) => {
   res.json({ task: serializeTask(task) });
 });
 
-function assigneeAction(to, from, type, verb) {
-  return async (req, res) => {
-    const task = await findVisibleTask(req.params.id, req.user);
-    if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao mới thực hiện được.');
-    if (followsMain(task)) throw forbidden('Việc phối hợp không cần tiếp nhận: chỉ người chủ trì thực hiện, người phối hợp xem và nhận thông báo.');
-    await assertNotDnis(task);
-    if (task.status !== from) throw conflict('Trạng thái công việc đã thay đổi, vui lòng tải lại trang.');
-    transition(task, to, req.user);
-    await task.save();
-    await notify({ users: await reviewersOf(task), actor: req.user._id, type, task, message: `${req.user.name} ${verb} "${task.title}".` });
-    res.json({ task: serializeTask(task) });
-  };
-}
-
-// Tiếp nhận xong là đang thực hiện, không còn bước Bắt đầu thực hiện.
-router.post('/:id/accept', assigneeAction(STATUS.DANG_LAM, STATUS.GIAO, 'nhan_viec', 'đã tiếp nhận công việc'));
-
 // Chuyển giao: người đang làm không hoàn thành được, lãnh đạo giao cho người khác. Việc cũ vẫn tính vào khối lượng giao
 // của người cũ (không tính hoàn thành); việc mới là nhiệm vụ nhận thêm của người mới.
 router.post('/:id/transfer', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!canManageTask(req.user, task)) throw forbidden();
   await assertNotDnis(task);
-  if (![STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
-    throw conflict('Chỉ chuyển giao được việc đã tiếp nhận, đang làm hoặc bị trả lại. Việc chưa tiếp nhận thì đổi người thực hiện ở "Sửa thông tin".');
+  if (![...WORKING_STATUSES, STATUS.TRA_LAI].includes(task.status)) {
+    throw conflict('Chỉ chuyển giao được việc đang làm hoặc bị trả lại.');
   }
   const data = parse(
     z.object({
@@ -742,6 +730,7 @@ router.post('/:id/transfer', async (req, res) => {
     share: task.share,
     role: task.role,
     coordinationOf: task.coordinationOf,
+    requiredOutput: task.requiredOutput,
     unit: task.unit ?? unitIdOf(req.user),
     unplanned: true,
     transferredFrom: task._id,
@@ -752,7 +741,6 @@ router.post('/:id/transfer', async (req, res) => {
   task.cancelReason = `Chuyển giao cho ${assignee.name}: ${data.reason}`;
   task.transferredTo = copy._id;
   await assignTask(copy, req.user, now);
-  await startCoordinator(copy, now);
   await task.save();
   // Người phối hợp đi theo người chủ trì mới.
   await Task.updateMany({ coordinationOf: task._id }, { coordinationOf: copy._id });
@@ -817,12 +805,37 @@ router.post('/:id/archive', async (req, res) => {
   res.json({ ok: true, archived });
 });
 
+// ───────────────────────── Đã xem ─────────────────────────
+
+// Người thực hiện báo việc chỉ cần xem, không phải nộp gì. Lãnh đạo duyệt ở /submissions/:id/review: đồng ý thì xong,
+// không đồng ý thì phải chọn sản phẩm cần nộp. Làm được cả với việc từ DNIS (như báo cáo kết quả).
+router.post('/:id/viewed', async (req, res) => {
+  const task = await findVisibleTask(req.params.id, req.user);
+  if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao việc mới bấm Đã xem được.');
+  if (task.requiredOutput) throw conflict(`Lãnh đạo đã yêu cầu nộp: ${task.requiredOutput.kind}. Đồng chí gửi báo cáo kết quả.`);
+  if (!canMarkViewed(task)) throw conflict('Chỉ bấm Đã xem được với việc đang thực hiện do mình xử lý chính.');
+  const now = new Date();
+  await Submission.create({ task: task._id, submittedBy: req.user._id, viewOnly: true, content: 'Đã xem. Việc chỉ cần xem, không phải nộp sản phẩm.', submittedAt: now });
+  transition(task, STATUS.NOP, req.user, 'Đã xem: đề nghị không phải nộp sản phẩm', now);
+  task.viewState = VIEW_STATE.CHO_DUYET;
+  task.archivedBy.pull(req.user._id); // nếu lãnh đạo yêu cầu phải nộp thì việc phải hiện lại
+  await task.save();
+  await notify({
+    users: await reviewersOf(task),
+    actor: req.user._id,
+    type: 'da_xem',
+    task,
+    message: `${req.user.name} đã xem công việc "${task.title}", đề nghị xác nhận không phải nộp sản phẩm.`,
+  });
+  res.status(201).json({ task: serializeTask(task, now) });
+});
+
 // ───────────────────────── Nộp bài ─────────────────────────
 
 const requireCanSubmit = (user, task) => {
   if (!sameId(task.assignee, user._id)) throw forbidden('Chỉ người được giao việc mới báo cáo kết quả được.');
   if (followsMain(task)) throw conflict('Việc phối hợp không báo cáo riêng: tự hoàn thành khi việc chủ trì được duyệt.');
-  if (![STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(task.status)) {
+  if (![...WORKING_STATUSES, STATUS.TRA_LAI].includes(task.status)) {
     throw conflict('Chỉ báo cáo kết quả được khi công việc đang thực hiện hoặc bị trả lại để chỉnh sửa.');
   }
 };
@@ -871,7 +884,7 @@ router.post('/:id/comments', async (req, res) => {
     throw forbidden('Người phối hợp chỉ xem và nhận thông báo, không gửi ý kiến. Người chủ trì gửi ý kiến.');
   }
   await assertNotDnis(task);
-  if (!COMMENT_STATUSES.includes(task.status)) throw conflict('Việc đã tiếp nhận thì không còn trao đổi ý kiến.');
+  if (!COMMENT_STATUSES.includes(task.status)) throw conflict('Việc đã giao thì không còn trao đổi ý kiến.');
   const { content } = parse(z.object({ content: z.string().trim().min(1, 'Nhập nội dung').max(5000) }), req.body);
   const comment = await Comment.create({ task: task._id, author: req.user._id, content });
   await comment.populate('author', 'name role');

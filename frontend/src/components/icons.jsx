@@ -25,7 +25,6 @@ import {
   Library,
   LogOut,
   Menu,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Paperclip,
@@ -72,10 +71,8 @@ export const IconHouse = wrap(House);
 export const IconCatalog = wrap(Library);
 export const IconLogout = wrap(LogOut);
 export const IconMenu = wrap(Menu);
-export const IconMessage = wrap(MessageSquare);
 export const IconAttach = wrap(Paperclip);
 export const IconPlus = wrap(Plus);
-export const IconWatch = wrap(Eye);
 export const IconWaiting = wrap(Hourglass);
 export const IconAll = wrap(ListChecks);
 export const IconDeclined = wrap(UserX);
@@ -88,5 +85,6 @@ export const IconUsers = wrap(Users);
 export const IconUser = wrap(UserRound);
 export const IconClose = wrap(X);
 export const IconReject = wrap(XCircle);
+export const IconViewed = wrap(Eye);
 export const IconArchive = wrap(Archive);
 export const IconRestore = wrap(ArchiveRestore);

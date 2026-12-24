@@ -1,4 +1,4 @@
-import { KPI_EXCLUDED_STATUSES, ratingOf, RATINGS, ROLES, STATUS } from '../constants.js';
+import { KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ratingOf, RATINGS, ROLES, STATUS } from '../constants.js';
 import { KpiSnapshot, OrgAssessment, VcEvaluation, VcQuarter } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
@@ -35,6 +35,7 @@ export async function yearTasks(unitId, year, now = new Date()) {
 /** Công việc của đơn vị có hạn trong một kỳ (quý/năm), đã đến hạn hoặc đã xong. */
 export async function periodTasks(unitId, { start, end }, now = new Date()) {
   const tasks = await Task.find({
+    ...NOT_VIEW_ONLY,
     ...unitFilter(unitId),
     assignee: { $ne: null },
     deadline: { $gte: start, $lt: end },

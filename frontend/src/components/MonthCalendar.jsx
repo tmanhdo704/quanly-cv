@@ -14,13 +14,13 @@ const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 export const TASK_KINDS = {
   review: 'Chờ duyệt',
   doing: 'Đang làm',
-  new: 'Chờ nhận',
+  new: 'Dự thảo',
   done: 'Hoàn thành',
 };
 export function kindOf(t) {
   if (t.status === 'hoan_thanh') return 'done';
   if (t.status === 'nop') return 'review';
-  if (t.status === 'giao' || t.status === 'tao') return 'new';
+  if (t.status === 'tao') return 'new';
   return 'doing';
 }
 

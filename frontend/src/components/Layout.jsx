@@ -8,12 +8,12 @@ import { UNIT_KEY } from '../api/client.js';
 import {
   IconAll,
   IconArchive,
+  IconViewed,
   IconBell,
   IconUser,
   IconDone,
   IconInbox,
   IconWaiting,
-  IconWatch,
   IconCatalog,
   IconChart,
   IconStats,
@@ -90,13 +90,13 @@ function NavCount({ n, tone }) {
 }
 
 const VIEW_ICONS = {
-  moi: IconInbox,
   'dang-lam': IconTasks,
   'cho-duyet': IconWaiting,
   'hoan-thanh': IconDone,
-  'dang-xu-ly': IconWatch,
+  'dang-xu-ly': IconTasks,
   'cua-toi': IconInbox,
   'tat-ca': IconAll,
+  'da-xem': IconViewed,
   'luu-tru': IconArchive,
 };
 
@@ -172,7 +172,7 @@ export default function Layout() {
   };
   const location = useLocation();
   useEffect(() => setNavOpen(false), [location.pathname, location.search]);
-  // Số trên mục "Công việc" của thanh dưới (điện thoại): các mục cần chú ý (việc mới, chờ duyệt…).
+  // Số trên mục "Công việc" của thanh dưới (điện thoại): các mục cần chú ý (chờ duyệt…).
   const urgent = views.filter((v) => v.tone).reduce((s, v) => s + (viewCount(v, counts) ?? 0), 0);
 
   return (

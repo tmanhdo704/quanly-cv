@@ -1,4 +1,4 @@
-import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, TERMINAL_STATUSES } from '../constants.js';
+import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, TERMINAL_STATUSES, WORKING_STATUSES } from '../constants.js';
 import { Setting } from '../models/index.js';
 import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
@@ -77,8 +77,11 @@ export function taskVisibilityFilter(user) {
   return { ...unit, $or: [{ assignee: user._id }, { createdBy: user._id }] };
 }
 
-/** Trạng thái còn trao đổi ý kiến: chờ lãnh đạo duyệt đề nghị, hoặc chờ tiếp nhận. Đã nhận việc thì không trao đổi nữa. */
-export const COMMENT_STATUSES = ['de_nghi', 'giao'];
+/** Trạng thái còn trao đổi ý kiến: chờ lãnh đạo duyệt đề nghị. Giao việc là tự nhận, đã nhận thì không trao đổi nữa. */
+export const COMMENT_STATUSES = ['de_nghi'];
+
+/** Bấm "Đã xem" được khi việc đang làm, không phải việc phối hợp, và lãnh đạo chưa yêu cầu phải nộp sản phẩm. */
+export const canMarkViewed = (task) => WORKING_STATUSES.includes(task.status) && !(task.role === 'phoi_hop' && task.coordinationOf) && !task.requiredOutput;
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
 export function taskPermissions(user, task, { dnis = false } = {}) {
@@ -91,10 +94,10 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
   const perms = {
     canEdit: manage && open,
     canAssign: manage && can(user, 'giao_viec') && task.status === 'tao',
-    canAccept: isAssignee && !coordinator && task.status === 'giao',
-    // Gửi ý kiến cho người giao chỉ trước khi tiếp nhận (việc chưa hợp lý: hạn, nội dung, thiếu tài liệu…); nhận việc rồi thì hết trao đổi.
+    // Gửi ý kiến cho người giao chỉ khi đề nghị đang chờ duyệt; việc đã giao thì hết trao đổi.
     canAsk: isAssignee && !coordinator && COMMENT_STATUSES.includes(task.status),
-    canSubmit: isAssignee && !coordinator && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
+    canSubmit: isAssignee && !coordinator && [...WORKING_STATUSES, 'tra_lai'].includes(task.status),
+    canMarkViewed: isAssignee && canMarkViewed(task),
     canReview: manage && task.status === 'nop',
     // Duyệt / Không duyệt đề nghị ghi nhận việc (Không duyệt thay cho Huỷ).
     canDecideRequest: manage && request,
@@ -106,13 +109,13 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     // Xác nhận hạn tạm do phần mềm đặt (DNIS và văn bản không ghi hạn).
     canConfirmDeadline: manage && open && Boolean(task.deadlineTentative),
     // Chuyển giao cho người khác khi người đang làm không hoàn thành được (việc cũ vẫn tính vào khối lượng giao của họ).
-    canTransfer: manage && ['nhan', 'dang_lam', 'tra_lai'].includes(task.status),
+    canTransfer: manage && [...WORKING_STATUSES, 'tra_lai'].includes(task.status),
     // Người phối hợp không gửi ý kiến trao đổi.
     canComment: COMMENT_STATUSES.includes(task.status) && !(isAssignee && coordinator && !manage),
   };
   if (dnis) {
     // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
-    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canReview'].includes(k)) perms[k] = false;
+    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canMarkViewed', 'canReview'].includes(k)) perms[k] = false;
   }
   return { ...perms, dnis };
 }

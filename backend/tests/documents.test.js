@@ -72,7 +72,7 @@ describe('Văn bản đến → chia việc', () => {
     docId = res.body.document.id;
     assert.equal(res.body.document.progress.total, 3);
     assert.equal(res.body.document.docStatus, 'dang_xu_ly');
-    assert.ok(res.body.tasks.every((t) => t.status === 'giao' && t.document === docId));
+    assert.ok(res.body.tasks.every((t) => t.status === 'dang_lam' && t.document === docId));
     // Hạn riêng của dòng được giữ, dòng không có hạn lấy hạn chung.
     const byTitle = Object.fromEntries(res.body.tasks.map((t) => [t.title, t]));
     assert.notEqual(byTitle['Tổng hợp số liệu trẻ em'].deadline, byTitle['Xây dựng kế hoạch'].deadline);
@@ -94,7 +94,6 @@ describe('Văn bản đến → chia việc', () => {
   it('tiến độ văn bản cập nhật theo công việc con', async () => {
     const t = (await binh.get(`/api/tasks?document=${docId}`)).body.items[0];
     assert.equal(t.document.number, '125-CV/TU');
-    await binh.post(`/api/tasks/${t.id}/accept`);
     const sub = await binh.post(`/api/tasks/${t.id}/submissions`).field('content', 'Đã tổng hợp');
     let d = (await tp.get(`/api/documents/${docId}`)).body.document;
     assert.equal(d.progress.waitingReview, 1);

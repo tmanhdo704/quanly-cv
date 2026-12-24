@@ -41,7 +41,7 @@ export default function Login() {
             </li>
             <li>
               <IconAccept />
-              <span>Cán bộ tiếp nhận, báo cáo kết quả; lãnh đạo phê duyệt ngay trên hệ thống.</span>
+              <span>Cán bộ nhận việc, báo cáo kết quả; lãnh đạo phê duyệt ngay trên hệ thống.</span>
             </li>
             <li>
               <IconChart />

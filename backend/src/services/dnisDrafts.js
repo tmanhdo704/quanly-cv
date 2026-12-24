@@ -173,11 +173,8 @@ async function createAdvice(draft, leader, author) {
   const title = `Tham mưu: ${draft.summary || draft.number || 'dự thảo trên DNIS'}`.slice(0, 300);
   const t = await prepareTask(leader, { title, description: `Tự tạo từ DNIS: ${author.name} trình dự thảo ${draft.number || ''} (mã DNIS ${draft.dnisId}) không thuộc việc được giao nào.`.replace(/\s+/g, ' '), assignee: author._id, deadline: new Date(Date.now() + 7 * DAY_MS), level: 'N1', unplanned: true, assignNow: true });
   t.dnisRef = `draft|${draft.dnisId}`;
-  await commitTask(t, leader, true, new Date(first.getTime() - 1000));
-  // Đã soạn và trình rồi: không phải tiếp nhận, vào thẳng Đang thực hiện, chờ người soạn báo cáo kết quả.
-  t.statusHistory.push({ from: t.status, to: STATUS.DANG_LAM, by: author._id, at: first, note: 'Đã trình dự thảo trên DNIS' });
-  t.status = STATUS.DANG_LAM;
-  await t.save();
+  // Đã soạn và trình rồi: vào thẳng Đang thực hiện, chờ người soạn báo cáo kết quả.
+  await commitTask(t, leader, true, new Date(first.getTime() - 1000), 'Đã trình dự thảo trên DNIS');
   return t;
 }
 
@@ -238,7 +235,7 @@ async function onReturn(task, s, by, actor, label, now, map) {
     await task.save();
     return 0;
   }
-  const manualReview = (await Submission.find({ task: task._id, 'review.result': REVIEW_RESULT.TRA_LAI, 'review.dnisActId': null }).lean()).find((x) => Math.abs(x.review.at - s.at) < DAY_MS);
+  const manualReview = (await Submission.find({ task: task._id, viewOnly: { $ne: true }, 'review.result': REVIEW_RESULT.TRA_LAI, 'review.dnisActId': null }).lean()).find((x) => Math.abs(x.review.at - s.at) < DAY_MS);
   if (manualReview) {
     // Lãnh đạo đã trả lại trong phần mềm: cũng là lần này.
     await Submission.updateOne({ _id: manualReview._id }, { 'review.dnisActId': s.actId });

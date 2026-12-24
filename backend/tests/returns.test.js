@@ -28,9 +28,6 @@ async function newTask(extra = {}, who = 'an') {
 }
 const get = async (id) => (await tp.get(`/api/tasks/${id}`)).body;
 async function submit(id) {
-  const t = (await an.get(`/api/tasks/${id}`)).body.task;
-  if (t.status === 'giao') await an.post(`/api/tasks/${id}/accept`);
-  // Tiếp nhận là vào thẳng Đang thực hiện: không còn bước bắt đầu.
   assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Đã xong')).status, 201);
   return (await get(id)).submissions[0].id;
 }
@@ -46,7 +43,7 @@ describe('Ghi nhận mọi lần bị trả, chỉ trừ sai sót lớn', () => 
     assert.equal((await ret(id)).status, 201); // văn thư trả vì thể thức
     let t = await get(id);
     assert.deepEqual([t.task.returnCount, t.task.majorReturns, t.scoring.qualityPct], [1, 0, 100]);
-    assert.equal(t.task.status, 'giao'); // chỉ ghi nhận, không đổi trạng thái
+    assert.equal(t.task.status, 'dang_lam'); // chỉ ghi nhận, không đổi trạng thái
     assert.equal(t.task.dnisReturns[0].recordedBy.name, 'Trưởng phòng');
     assert.ok((await an.get('/api/notifications')).body.items.some((n) => /bị trả trên DNIS/.test(n.message)));
     const sid = await submit(id);
@@ -110,7 +107,6 @@ describe('Ghi nhận mọi lần bị trả, chỉ trừ sai sót lớn', () => 
     const { Task } = await import('../src/models/Task.js');
     const id2 = await newTask({ title: 'Việc làm lại' });
     // Đang làm: chỉ ghi nhận, không đổi trạng thái dù chọn làm lại
-    await an.post(`/api/tasks/${id2}/accept`);
     assert.equal((await ret(id2, { redo: true })).body.task.status, 'dang_lam');
     // Đã báo cáo, chờ duyệt
     await submit(id2);

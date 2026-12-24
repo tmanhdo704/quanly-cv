@@ -32,9 +32,6 @@ async function newGroup() {
   return { main, ph };
 }
 const get = async (id) => (await tp.get(`/api/tasks/${id}`)).body;
-async function work(agent, id) {
-  await agent.post(`/api/tasks/${id}/accept`);
-}
 async function submitAndApprove(id) {
   assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Đã xong')).status, 201);
   const sid = (await get(id)).submissions[0].id;
@@ -44,17 +41,14 @@ async function submitAndApprove(id) {
 describe('Việc phối hợp đi theo việc chủ trì', () => {
   it('người phối hợp không báo cáo riêng; chủ trì được duyệt thì phối hợp tự hoàn thành', async () => {
     const { main, ph } = await newGroup();
-    await work(an, main);
-    // Người phối hợp không tiếp nhận, không gửi ý kiến: việc vào thẳng Đang thực hiện, chỉ xem và nhận thông báo
+    // Người phối hợp không gửi ý kiến: việc vào thẳng Đang thực hiện, chỉ xem và nhận thông báo
     const b = (await binh.get(`/api/tasks/${ph}`)).body;
     assert.equal(b.task.status, 'dang_lam');
-    assert.deepEqual([b.permissions.canAccept, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [false, false, false, false]);
-    assert.equal((await binh.post(`/api/tasks/${ph}/accept`)).status, 403);
+    assert.deepEqual([b.permissions.canMarkViewed, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [false, false, false, false]);
+    assert.equal((await binh.post(`/api/tasks/${ph}/viewed`)).status, 409);
     assert.equal((await binh.post(`/api/tasks/${ph}/comments`).send({ content: 'Ý kiến' })).status, 403);
     assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
-    assert.equal((await binh.get('/api/sync')).body.counts.moi, 0);
-    assert.equal((await binh.get('/api/tasks?scope=assigned&status=giao')).body.items.length, 0);
-    // Chủ trì đã nhận việc thì cũng hết trao đổi ý kiến
+    // Giao là chủ trì đã nhận việc thì cũng hết trao đổi ý kiến
     assert.equal((await an.post(`/api/tasks/${main}/comments`).send({ content: 'Cần thêm số liệu' })).status, 409);
     assert.equal(b.permissions.canSubmit, false);
     assert.equal((await binh.post(`/api/tasks/${ph}/submissions`).field('content', 'Phần của tôi')).status, 409);
@@ -68,7 +62,6 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
 
   it('chủ trì bị trả lại sau khi duyệt thì phối hợp mở lại; duyệt lại thì hoàn thành lại', async () => {
     const { main, ph } = await newGroup();
-    await work(an, main);
     await submitAndApprove(main);
     assert.equal((await get(ph)).task.status, 'hoan_thanh');
     const r = await tp.post(`/api/tasks/${main}/returns`).send({ at: day(0), source: 'van_thu', note: 'Sai thể thức', major: false, redo: true });
@@ -86,7 +79,6 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     assert.equal((await get(g1.ph)).task.status, 'huy');
 
     const g2 = await newGroup();
-    await work(an, g2.main);
     const r = await tp.post(`/api/tasks/${g2.main}/transfer`).send({ assignee: u.cuong.id, reason: 'An nghỉ phép dài' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(String((await get(g2.ph)).task.coordinationOf), r.body.task.id);
@@ -114,7 +106,6 @@ describe('Lưu trữ việc', () => {
     const { main } = await newGroup();
     const doing = async (agent) => (await agent.get('/api/tasks?status=dang_lam,nhan,tra_lai,giao&archived=0')).body.items.map((t) => t.id);
     const stored = async (agent) => (await agent.get('/api/tasks?archived=1')).body.items.map((t) => t.id);
-    await work(an, main);
     const before = (await an.get('/api/sync')).body.counts['dang-lam'];
     assert.equal((await an.post(`/api/tasks/${main}/archive`).send({ archived: true })).status, 200);
     assert.ok(!(await doing(an)).includes(main));

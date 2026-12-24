@@ -2,7 +2,7 @@
 
 Web app để trưởng phòng giao việc, chuyên viên nhận việc và nộp bài, lãnh đạo duyệt hoặc trả lại. Đánh giá, xếp loại chất lượng theo Nghị định 335/2025/NĐ-CP (quý, năm) được tính bằng code từ dữ liệu công việc. Đây là **bản thử nghiệm (demo) cho Phòng Văn hóa – Xã hội**, chưa phải hệ thống chính thức của UBND xã.
 
-Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tiếp nhận / từ chối / xin ý kiến** → làm xong **báo cáo kết quả** → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí: **một project Vercel** (giao diện + API) và **MongoDB Atlas**.
+Quy trình chính: trưởng phòng nhận **văn bản đến** (ví dụ công văn của Thành uỷ) → **chia thành công việc** cho từng người → người được giao **tự nhận việc** → làm xong **báo cáo kết quả** (việc chỉ cần đọc thì bấm **Đã xem**) → lãnh đạo **phê duyệt** hoặc trả lại. Có hạn xử lý, gia hạn, trang chủ **tự cập nhật** (khoảng 20 giây), đánh giá KPI tháng/quý/năm. Chạy được hoàn toàn trên dịch vụ miễn phí: **một project Vercel** (giao diện + API) và **MongoDB Atlas**.
 
 | Thành phần | Công nghệ | Triển khai |
 |---|---|---|

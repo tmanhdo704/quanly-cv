@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import MonthCalendar, { dayKey, monthDays, todayKey } from '../components/MonthCalendar.jsx';
-import { RespondButtons } from '../components/TaskActions.jsx';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { daysUntil, levelOf, formatDate, formatDateTime, num, PRIORITY_LABELS, STATUS_LABELS } from '../labels.js';
 import { docLabel, DocStatus, Progress } from './Documents.jsx';
@@ -71,30 +70,6 @@ function TaskLine({ t, who = 'assignee', extra }) {
   );
 }
 
-/** Thẻ việc mới được giao, có nút phản hồi ngay. */
-function NewTaskCard({ t, onChanged }) {
-  return (
-    <div className={`new-task ${t.priority === 'khan' ? 'urgent' : ''}`}>
-      <div className="row-between">
-        <Link to={`/viec/${t.id}`}>
-          <strong>{t.title}</strong>
-        </Link>
-        {t.priority === 'khan' || t.priority === 'cao' ? (
-          <span className={`badge ${t.priority === 'khan' ? 'badge-danger' : 'status-nop'}`}>{PRIORITY_LABELS[t.priority]}</span>
-        ) : null}
-      </div>
-      <div className="task-meta">
-        <span>Người giao: {t.createdBy?.name}</span>
-        <DueText task={t} />
-        <LevelBadge level={levelOf(t)} />
-        <OriginBadge origin={t.origin} />
-        {t.catalog?.section && <span>{t.catalog.section}</span>}
-      </div>
-      <RespondButtons task={t} onChanged={onChanged} compact />
-    </div>
-  );
-}
-
 /** Ý kiến của người thực hiện gửi lãnh đạo (Gửi ý kiến). Không còn từ chối tiếp nhận, đề nghị gia hạn (bỏ 12/2026). */
 function Requests({ leader }) {
   if (!leader.messages.length) return <Empty>Không có ý kiến nào.</Empty>;
@@ -126,7 +101,6 @@ function Workload({ rows }) {
       <thead>
         <tr>
           <th>Họ tên</th>
-          <th>Chờ nhận</th>
           <th>Đang làm</th>
           <th>Chờ duyệt</th>
           <th title="Hoàn thành trong tháng này">Xong tháng</th>
@@ -138,7 +112,6 @@ function Workload({ rows }) {
             <td>
               <Link to={`/viec?tab=tat-ca&assignee=${r.userId}`}>{r.name}</Link>
             </td>
-            <td>{r.newTasks || <span className="muted">0</span>}</td>
             <td>{r.inProgress || <span className="muted">0</span>}</td>
             <td>{r.waitingReview || <span className="muted">0</span>}</td>
             <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
@@ -184,7 +157,7 @@ function Summary({ leader, mine, kpi, onTab }) {
   if (leader) {
     const requests = leader.messages.length;
     const pending = leader.toReview.length + requests;
-    const working = leader.workload.reduce((s, r) => s + r.newTasks + r.inProgress, 0);
+    const working = leader.workload.reduce((s, r) => s + r.inProgress, 0);
     title = pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
     parts = [
       { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
@@ -192,12 +165,11 @@ function Summary({ leader, mine, kpi, onTab }) {
       { n: working, text: 'đang thực hiện', tab: 'theo-nguoi', always: true },
     ];
   } else {
-    const todo = mine.newTasks.length + mine.inProgress.length;
-    const open = [...mine.newTasks, ...mine.inProgress].filter((t) => t.deadline);
+    const todo = mine.inProgress.length;
+    const open = mine.inProgress.filter((t) => t.deadline);
     const next = open.sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
     title = todo ? `Còn ${todo} việc cần làm` : 'Không còn việc nào cần làm';
     parts = [
-      { n: mine.newTasks.length, text: 'việc mới chờ nhận', tab: 'moi' },
       { n: mine.waitingReview.length, text: 'chờ phê duyệt', tab: 'cho-duyet' },
       ...(next ? [{ label: `việc gần nhất hạn ${formatDate(next.deadline)}`, tab: daysUntil(next.deadline) <= 2 ? 'chu-y' : 'dang-lam' }] : []),
     ];
@@ -297,13 +269,18 @@ function DraftInbox({ items, reload }) {
 }
 
 function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
-  const myNew = (t) => <NewTaskCard key={t.id} t={t} onChanged={reload} />;
   const myLine = (t) => (
     <TaskLine
       key={t.id}
       t={t}
       who="creator"
-      extra={t.status === 'tra_lai' ? <span className="danger small">Bị trả lại</span> : null}
+      extra={
+        t.status === 'tra_lai' ? (
+          <span className="danger small">Bị trả lại</span>
+        ) : t.requiredOutput ? (
+          <span className="warn small">Cần nộp: {t.requiredOutput.kind}</span>
+        ) : null
+      }
     />
   );
   if (leader) {
@@ -343,6 +320,8 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
               extra={
                 t.status === 'de_nghi' ? (
                   <span className="warn small">Đề nghị ghi nhận việc, gửi lúc {formatDateTime(t.lastChangeAt)}</span>
+                ) : t.viewState === 'cho_duyet' ? (
+                  <span className="warn small">Đã xem, đề nghị không phải nộp, gửi lúc {formatDateTime(t.lastChangeAt)}</span>
                 ) : (
                   <span className="muted small">Báo cáo lúc {formatDateTime(t.lastChangeAt)}</span>
                 )
@@ -361,26 +340,15 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
             {
               key: 'cua-toi',
               label: 'Việc của tôi',
-              count: mine.newTasks.length + mine.inProgress.length,
-              content: (
-                <>
-                  {mine.newTasks.length > 0 && <div className="new-tasks">{mine.newTasks.map(myNew)}</div>}
-                  {mine.inProgress.map(myLine)}
-                </>
-              ),
+              count: mine.inProgress.length,
+              content: mine.inProgress.map(myLine),
             },
           ]
         : []),
     ];
   }
-  const attention = mine.dueSoon.filter((t) => t.status !== 'giao');
+  const attention = mine.dueSoon;
   return [
-    {
-      key: 'moi',
-      label: 'Việc mới',
-      count: mine.newTasks.length,
-      content: mine.newTasks.length ? <div className="new-tasks">{mine.newTasks.map(myNew)}</div> : <Empty>Không có việc mới.</Empty>,
-    },
     { key: 'chu-y', label: 'Sắp đến hạn', count: attention.length, content: list(attention, (t) => <TaskLine key={t.id} t={t} who="creator" />, 'Không có việc sắp đến hạn.') },
     { key: 'dang-lam', label: 'Đang làm', count: mine.inProgress.length, content: list(mine.inProgress, myLine, 'Không có việc đang thực hiện.') },
     {
@@ -390,7 +358,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
       content: list(
         mine.waitingReview,
         (t) => (
-          <TaskLine key={t.id} t={t} who="creator" extra={t.status === 'de_nghi' ? <span className="muted small">Đề nghị ghi nhận việc, chờ lãnh đạo duyệt</span> : null} />
+          <TaskLine key={t.id} t={t} who="creator" extra={t.status === 'de_nghi' ? <span className="muted small">Đề nghị ghi nhận việc, chờ lãnh đạo duyệt</span> : t.viewState ? <span className="muted small">Đã xem, chờ lãnh đạo duyệt</span> : null} />
         ),
         'Không có việc chờ duyệt.',
       ),
@@ -442,7 +410,7 @@ export default function Dashboard() {
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   const { mine, leader, myKpi, teamKpi, period } = d.data;
-  const hasMine = mine.newTasks.length + mine.inProgress.length + mine.waitingReview.length > 0;
+  const hasMine = mine.inProgress.length + mine.waitingReview.length > 0;
   const tabs = workTabs({ leader, mine, reload, hasMine, drafts: drafts.data?.items ?? [] });
   const activeKey = tab && tabs.some((t) => t.key === tab) ? tab : (tabs.find((t) => t.count > 0) ?? tabs[0]).key;
   const active = tabs.find((t) => t.key === activeKey);

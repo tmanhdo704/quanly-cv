@@ -110,7 +110,7 @@ describe('Vòng đời công việc và phân quyền', () => {
   it('lãnh đạo giao việc cho chuyên viên; không giao cho tài khoản quản trị; tự giao cho mình phải có quyền tự ghi nhận', async () => {
     const ok = await pp.post('/api/tasks').send({ title: 'Việc của phó phòng giao', assignee: users.cv2.id, deadline: inDays(3), assignNow: true });
     assert.equal(ok.status, 201);
-    assert.equal(ok.body.task.status, 'giao');
+    assert.equal(ok.body.task.status, 'dang_lam'); // giao là tự nhận
     assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.pp.id, deadline: inDays(3), assignNow: true })).status, 403);
     assert.equal((await pp.post('/api/tasks').send({ title: 'X', assignee: users.admin.id, deadline: inDays(3), assignNow: true })).status, 403);
   });
@@ -131,7 +131,7 @@ describe('Vòng đời công việc và phân quyền', () => {
 
     const assigned = await tp.post(`/api/tasks/${taskId}/assign`).send({});
     assert.equal(assigned.status, 200);
-    assert.equal(assigned.body.task.status, 'giao');
+    assert.equal(assigned.body.task.status, 'dang_lam');
 
     const notes = await cv1.get('/api/notifications');
     assert.ok(notes.body.items.some((n) => n.type === 'giao_viec'));
@@ -145,11 +145,11 @@ describe('Vòng đời công việc và phân quyền', () => {
     assert.ok(list.body.items.every((t) => t.assignee.id === users.cv2.id));
   });
 
-  it('chỉ người được giao mới nhận việc; không nhảy cóc trạng thái', async () => {
-    assert.equal((await cv2.post(`/api/tasks/${taskId}/accept`)).status, 404);
-    assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 200);
-    assert.equal((await cv1.get(`/api/tasks/${taskId}`)).body.task.status, 'dang_lam'); // nhận là làm luôn
-    assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 409); // không nhận hai lần
+  it('giao là tự nhận: không còn đường tiếp nhận, lịch sử vẫn ghi đủ bước', async () => {
+    assert.equal((await cv1.post(`/api/tasks/${taskId}/accept`)).status, 404);
+    const t = (await cv1.get(`/api/tasks/${taskId}`)).body.task;
+    assert.deepEqual(t.statusHistory.map((h) => h.to), ['tao', 'giao', 'dang_lam']);
+    assert.equal(t.statusHistory.at(-1).by.name, t.assignee.name);
   });
 
   it('sau khi nhận không còn gửi ý kiến; lãnh đạo vẫn đổi hạn (lưu lịch sử, báo người làm)', async () => {
@@ -224,7 +224,7 @@ describe('Vòng đời công việc và phân quyền', () => {
   });
 
   it('trao đổi trong công việc', async () => {
-    // Việc đã tiếp nhận thì hết trao đổi; người không liên quan không thấy việc.
+    // Việc đã giao thì hết trao đổi; người không liên quan không thấy việc.
     assert.equal((await cv1.post(`/api/tasks/${taskId}/comments`).send({ content: 'Em cảm ơn anh' })).status, 409);
     assert.equal((await cv2.post(`/api/tasks/${taskId}/comments`).send({ content: 'Chen ngang' })).status, 404);
     assert.equal((await tp.get(`/api/tasks/${taskId}/comments`)).body.items.length, 0);
@@ -245,9 +245,8 @@ describe('Đã bỏ: gia hạn, từ chối tiếp nhận', () => {
     assert.equal((await cv2.post(`/api/tasks/${t.body.task.id}/decline`).send({ reason: 'Không thuộc phạm vi' })).status, 404);
     assert.equal((await pp.get('/api/extensions')).status, 404);
     const p = (await cv2.get(`/api/tasks/${t.body.task.id}`)).body.permissions;
-    assert.equal(p.canAccept, true);
-    assert.equal(p.canAsk, true);
-    assert.equal('canDecline' in p || 'canRequestExtension' in p, false);
+    assert.equal(p.canSubmit, true);
+    assert.equal('canAccept' in p || 'canDecline' in p || 'canRequestExtension' in p, false);
   });
 });
 

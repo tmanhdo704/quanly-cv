@@ -1,9 +1,8 @@
 import { Router } from 'express';
-import { ACTIVE_STATUSES, ROLES, STATUS } from '../constants.js';
+import { ACTIVE_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS, VIEW_STATE, WORKING_STATUSES } from '../constants.js';
 import { Document, Notification } from '../models/index.js';
 import { documentProgress, withProgress } from '../services/documents.js';
 import { Task } from '../models/Task.js';
-import { followsMain } from '../services/coordination.js';
 import { User } from '../models/User.js';
 import { currentPeriodValue, periodRange } from '../services/kpi.js';
 import { getKpi } from '../services/kpiStore.js';
@@ -21,7 +20,7 @@ import { serializeTask } from './tasks.js';
 const router = Router();
 
 const DAY = 86400000;
-const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document role coordinationOf archivedBy';
+const LIST_FIELDS = 'title status priority level difficulty selfReported deadline deadlineTentative originalDeadline assignee createdBy assignedAt completedAt statusHistory catalog.section document role coordinationOf archivedBy viewState requiredOutput';
 const lastChangeAt = (t) => t.statusHistory?.at(-1)?.at ?? t.updatedAt;
 // `viaDraft`: tập id việc có dự thảo DNIS đang theo dõi (xem services/origin.js), để ghi nguồn DNIS / việc riêng.
 const brief = (t, now, viaDraft) => {
@@ -50,12 +49,11 @@ async function mineSection(user, now, monthStart) {
   const active = shown.filter((t) => ACTIVE_STATUSES.includes(t.status));
 
   return {
-    newTasks: tasks.filter((t) => t.status === STATUS.GIAO && !followsMain(t)).map((t) => brief(t, now, viaDraft)),
-    inProgress: shown.filter((t) => [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI].includes(t.status) || (t.status === STATUS.GIAO && followsMain(t))).map((t) => brief(t, now, viaDraft)),
+    inProgress: shown.filter((t) => [...WORKING_STATUSES, STATUS.TRA_LAI].includes(t.status)).map((t) => brief(t, now, viaDraft)),
     // Chờ lãnh đạo: kết quả chờ phê duyệt và đề nghị ghi nhận việc chờ duyệt.
     waitingReview: tasks.filter((t) => [STATUS.NOP, STATUS.DE_NGHI].includes(t.status)).map((t) => brief(t, now, viaDraft)),
     dueSoon: active.filter((t) => t.deadline >= now && t.deadline.getTime() <= soon).map((t) => brief(t, now, viaDraft)),
-    completedThisMonth: tasks.filter((t) => t.status === STATUS.HOAN_THANH).length,
+    completedThisMonth: tasks.filter((t) => t.status === STATUS.HOAN_THANH && t.viewState !== VIEW_STATE.DA_DUYET).length,
   };
 }
 
@@ -77,9 +75,9 @@ async function leaderSection(user, now, monthStart) {
       .limit(10)
       .populate('task', 'title'),
     Task.find({ $and: [visible, { assignee: { $ne: null } }, { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP] } }] })
-      .select('assignee status deadline role coordinationOf')
+      .select('assignee status')
       .lean(),
-    Task.find({ $and: [visible, { status: STATUS.HOAN_THANH, approvedAt: { $gte: monthStart } }] })
+    Task.find({ $and: [visible, { status: STATUS.HOAN_THANH, approvedAt: { $gte: monthStart }, ...NOT_VIEW_ONLY }] })
       .select('assignee')
       .lean(),
   ]);
@@ -96,13 +94,12 @@ async function leaderSection(user, now, monthStart) {
     .sort({ name: 1 })
     .lean();
   const rows = new Map(
-    staff.map((u) => [String(u._id), { userId: String(u._id), name: u.name, role: u.role, newTasks: 0, inProgress: 0, waitingReview: 0, doneThisMonth: 0 }]),
+    staff.map((u) => [String(u._id), { userId: String(u._id), name: u.name, role: u.role, inProgress: 0, waitingReview: 0, doneThisMonth: 0 }]),
   );
   for (const t of workloadTasks) {
     const r = rows.get(String(t.assignee));
     if (!r) continue;
-    if (t.status === STATUS.GIAO && !followsMain(t)) r.newTasks++;
-    else if (t.status === STATUS.NOP) r.waitingReview++;
+    if (t.status === STATUS.NOP) r.waitingReview++;
     else r.inProgress++;
   }
   for (const t of doneThisMonth) {
@@ -124,7 +121,7 @@ async function leaderSection(user, now, monthStart) {
     toReview: toReview.map((t) => brief(t, now, viaDraft)),
     drafts: drafts.map((t) => brief(t, now, viaDraft)),
     messages,
-    workload: [...rows.values()].sort((a, b) => b.inProgress + b.newTasks - (a.inProgress + a.newTasks)),
+    workload: [...rows.values()].sort((a, b) => b.inProgress - a.inProgress),
   };
 }
 

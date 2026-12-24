@@ -498,9 +498,8 @@ describe('Tiện ích DNIS: mã kết nối và tự đồng bộ', () => {
     assert.equal(taskStats([late]).planned.onTime, 1);
     const set = { ...late, deadlineTentative: undefined };
     assert.deepEqual([taskDetail(set).late, taskStats([set]).planned.onTime], [true, 0]);
-    // Chuyên viên không tự xác nhận được; việc có nguồn DNIS không tiếp nhận, sửa trong phần mềm; lãnh đạo vẫn đặt lại được hạn tạm (DNIS không ghi hạn)
+    // Chuyên viên không tự xác nhận được; việc có nguồn DNIS không sửa trong phần mềm; lãnh đạo vẫn đặt lại được hạn tạm (DNIS không ghi hạn)
     const an = await login(ctx.app, 'an');
-    assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 403);
     assert.equal((await an.patch(`/api/tasks/${id}`).send({ confirmDeadline: true })).status, 403);
     assert.equal((await tp.patch(`/api/tasks/${id}`).send({ title: 'Đổi tên' })).status, 403);
     const r = await tp.patch(`/api/tasks/${id}`).send({ deadline: dayPlus(10) });

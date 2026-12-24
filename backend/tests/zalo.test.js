@@ -116,7 +116,7 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     failSend = true;
     const r = await assign('an');
     assert.equal(r.status, 201);
-    assert.equal((await an.get(`/api/tasks/${r.body.task.id}`)).body.task.status, 'giao');
+    assert.equal((await an.get(`/api/tasks/${r.body.task.id}`)).body.task.status, 'dang_lam');
     assert.equal((await an.post('/api/zalo/test')).status, 502);
   });
 
@@ -148,19 +148,23 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     assert.equal(sent.length, 0);
   });
 
-  it('mọi thông báo đều gửi Zalo: lãnh đạo nhận khi chuyên viên tiếp nhận, chuyên viên nhận khi có trao đổi, huỷ việc', async () => {
+  it('mọi thông báo đều gửi Zalo: lãnh đạo nhận khi chuyên viên đề nghị, bấm Đã xem; chuyên viên nhận khi có trao đổi, huỷ việc', async () => {
     const { code } = (await tp.post('/api/zalo/link-code')).body;
     await hook(code, 'chat-tp');
-    const id = (await assign('an', { title: 'Kiểm tra di tích' })).body.task.id;
+    const me = (await an.get('/api/auth/me')).body.user.id;
     sent = [];
-    assert.equal((await tp.post(`/api/tasks/${id}/comments`).send({ content: 'Nhớ chụp ảnh hiện trạng' })).status, 201);
+    const ask = (await an.post('/api/tasks').send({ title: 'Kiểm tra di tích', assignee: me, deadline: day(5) })).body.task.id;
+    assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']);
+    sent = [];
+    assert.equal((await tp.post(`/api/tasks/${ask}/comments`).send({ content: 'Nhớ chụp ảnh hiện trạng' })).status, 201);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);
     assert.match(sent[0].text, /Nhớ chụp ảnh hiện trạng/);
-    assert.ok(sent[0].text.includes(`/viec/${id}`));
+    assert.ok(sent[0].text.includes(`/viec/${ask}`));
+    const id = (await assign('an', { title: 'Kiểm tra di tích' })).body.task.id;
     sent = [];
-    assert.equal((await an.post(`/api/tasks/${id}/accept`)).status, 200);
+    assert.equal((await an.post(`/api/tasks/${id}/viewed`)).status, 201);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']); // người thao tác (An) không tự nhận
-    assert.match(sent[0].text, /An đã tiếp nhận công việc "Kiểm tra di tích"/);
+    assert.match(sent[0].text, /An đã xem công việc "Kiểm tra di tích"/);
     sent = [];
     assert.equal((await tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Không làm nữa' })).status, 200);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);

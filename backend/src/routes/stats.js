@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { KPI_EXCLUDED_STATUSES, ROLES, STATUS } from '../constants.js';
+import { KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS } from '../constants.js';
 import { requirePerm } from '../middleware/auth.js';
 import { Task } from '../models/Task.js';
 import { classifyTask, currentPeriodValue, OUTCOME } from '../services/kpi.js';
@@ -41,6 +41,7 @@ router.get('/', async (req, res) => {
   const byMonth = new Map(months.map((m) => [m.key, m]));
 
   const tasks = await Task.find({
+    ...NOT_VIEW_ONLY,
     ...unitFilter(unitIdOf(req.user)),
     assignee: { $ne: null },
     status: { $nin: KPI_EXCLUDED_STATUSES },

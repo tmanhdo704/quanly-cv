@@ -425,7 +425,7 @@ export const FORMULA_DESCRIPTION = {
   rules: [
     'Tổng điểm (thang 100) = tiêu chí chung (tối đa 30 điểm) + tiêu chí kết quả thực hiện nhiệm vụ (tối đa 70 điểm). Kỳ đánh giá là quý; điểm năm là trung bình cộng các quý.',
     'Tiêu chí chung (Phụ lục I): mỗi tiêu chí chấm từ điểm tối đa, chỉ trừ khi có minh chứng (văn bản nhắc nhở, biên bản, kết luận, phản ánh đã xác minh) theo bảng mức trừ.',
-    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ. Không tính việc chưa giao, bị từ chối tiếp nhận hoặc đã huỷ; việc chưa đến hạn mà chưa hoàn thành thì chưa tính.',
+    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ. Không tính việc chưa giao, đã huỷ hoặc chỉ cần xem (lãnh đạo đã duyệt "Đã xem"); việc chưa đến hạn mà chưa hoàn thành thì chưa tính.',
     'Khối lượng quy đổi = số lượng × hệ số × tỷ lệ tham gia. Hệ số = điểm chấm của sản phẩm ÷ 5 (theo Phụ lục III; việc ngoài danh mục do lãnh đạo chấm điểm theo nhóm N1–N5).',
     'Việc nhận thêm, đột xuất, phát sinh ngoài kế hoạch không cộng vào khối lượng giao nhưng được cộng vào khối lượng hoàn thành. Việc đã chuyển giao cho người khác vẫn tính vào khối lượng giao của người cũ.',
     'a – Số lượng = khối lượng hoàn thành ÷ khối lượng giao (tối đa 100%).',

@@ -31,7 +31,7 @@ describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trư�
       assert.equal((await admin.get(url)).status, 200, url);
     }
     assert.ok((await admin.get('/api/tasks')).body.items.some((t) => t.title === 'Việc A'));
-    // Sửa giúp trưởng phòng: đổi hạn khi người nhận chưa tiếp nhận.
+    // Sửa giúp trưởng phòng: đổi hạn việc vừa giao.
     const fix = await admin.patch(`/api/tasks/${created.body.task.id}`).send({ deadline: inDays(5) });
     assert.equal(fix.status, 200, JSON.stringify(fix.body));
     // Giao việc được, nhưng không ai giao việc cho admin.
@@ -39,7 +39,6 @@ describe('Quản trị hệ thống (admin = chuyên viên CNTT hỗ trợ trư�
     assert.equal((await ld.post('/api/tasks').send({ title: 'Cho admin', assignee: u.admin.id, deadline: inDays(3) })).status, 403);
     // Phê duyệt thay lãnh đạo.
     const t = created.body.task.id;
-    await an.post(`/api/tasks/${t}/accept`);
     const sub = await an.post(`/api/tasks/${t}/submissions`).field('content', 'Xong');
     const ok = await admin.post(`/api/submissions/${sub.body.submission.id}/review`).send({ result: 'dat' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));

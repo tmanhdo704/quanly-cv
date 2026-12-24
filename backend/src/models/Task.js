@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { DIFFICULTY_VALUES, LEVELS, PRIORITY_VALUES, STATUS, STATUS_VALUES } from '../constants.js';
+import { DIFFICULTY_VALUES, LEVELS, OUTPUT_KINDS, PRIORITY_VALUES, STATUS, STATUS_VALUES, VIEW_STATE } from '../constants.js';
 
 const { Schema } = mongoose;
 const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model });
@@ -35,6 +35,13 @@ const taskSchema = new Schema(
     assignee: ref('User'),
     // Người đã cất việc này vào Lưu trữ: chỉ ẩn khỏi danh sách đang làm của riêng họ, không đổi trạng thái, không ảnh hưởng đánh giá.
     archivedBy: [ref('User')],
+    // "Đã xem": cho_duyet = người thực hiện báo chỉ cần xem, chờ lãnh đạo duyệt; da_duyet = chắc chắn không phải nộp (không tính KPI).
+    viewState: { type: String, enum: Object.values(VIEW_STATE) },
+    // Lãnh đạo không duyệt "Đã xem": sản phẩm bắt buộc phải nộp.
+    requiredOutput: {
+      type: new Schema({ kind: { type: String, enum: OUTPUT_KINDS, required: true }, note: { type: String, maxlength: 2000 }, by: ref('User'), at: Date }, { _id: false }),
+      default: undefined,
+    },
     // Hạn hiện hành (đã cộng gia hạn được duyệt). Đây là hạn dùng để tính KPI.
     deadline: { type: Date, required: true },
     // Hạn phần mềm tạm đặt khi lãnh đạo chuyển trên DNIS mà không ghi hạn: chưa tính chậm tới khi lãnh đạo xác nhận hoặc đặt hạn.

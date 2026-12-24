@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { api } from '../api/client.js';
 import { ErrorBox, Field, Modal, useAction } from './ui.jsx';
-import { IconAccept, IconMessage } from './icons.jsx';
 
-// Đã bỏ "Từ chối tiếp nhận" và "Đề nghị gia hạn" (12/2026): việc đã giao là phải làm, hạn giao đủ dài.
-// Bỏ cả chức năng ở máy chủ; việc mới chỉ còn Tiếp nhận và Gửi ý kiến (việc từ DNIS vào thẳng Đang thực hiện, không cần Tiếp nhận).
-// Gửi ý kiến được cả sau khi đã nhận: thấy việc chưa hợp lý thì báo để lãnh đạo sửa (hạn, nội dung, người làm).
+// Giao việc là tự nhận: không có Tiếp nhận, Từ chối, Đề nghị gia hạn (bỏ 12/2026). Gửi ý kiến chỉ còn khi đề nghị ghi nhận việc đang chờ duyệt.
 
 /** Hộp thoại "Gửi ý kiến" tới người giao việc: ghi vào phần ý kiến trao đổi của công việc (người giao nhận thông báo). */
 export function RequestModal({ task, onClose, onDone }) {
@@ -48,45 +45,5 @@ export function RequestModal({ task, onClose, onDone }) {
         </div>
       </form>
     </Modal>
-  );
-}
-
-/** Nút phản hồi việc vừa được giao: Tiếp nhận / Gửi ý kiến. */
-export function RespondButtons({ task, onChanged, compact = false }) {
-  const [modal, setModal] = useState(null);
-  const [sent, setSent] = useState(false);
-  const { busy, error, run } = useAction();
-  // Người phối hợp không tiếp nhận, không gửi ý kiến: chỉ người chủ trì làm.
-  if (task.role === 'phoi_hop' && task.coordinationOf) return null;
-  const accept = () =>
-    run(async () => {
-      await api.post(`/tasks/${task.id}/accept`);
-      onChanged?.();
-    });
-  return (
-    <div className="respond">
-      <ErrorBox error={error} />
-      {sent && <div className="alert alert-ok small">Đã gửi ý kiến tới người giao việc.</div>}
-      <div className="row">
-        <button className={`btn btn-primary ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={accept}>
-          <IconAccept size={16} />
-          Tiếp nhận
-        </button>
-        <button className={`btn ${compact ? 'btn-small' : ''}`} disabled={busy} onClick={() => setModal('request')}>
-          <IconMessage size={16} />
-          Gửi ý kiến
-        </button>
-      </div>
-      {modal === 'request' && (
-        <RequestModal
-          task={task}
-          onClose={() => setModal(null)}
-          onDone={() => {
-            setSent(true);
-            onChanged?.();
-          }}
-        />
-      )}
-    </div>
   );
 }

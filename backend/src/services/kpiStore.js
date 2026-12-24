@@ -1,4 +1,4 @@
-import { KPI_EXCLUDED_STATUSES, ratingOf, RATING_LABELS, ROLES, STATUS } from '../constants.js';
+import { KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ratingOf, RATING_LABELS, ROLES, STATUS } from '../constants.js';
 import { Assessment, KpiSnapshot, Setting, Task, User, YearRating } from '../models/index.js';
 import { conflict, badRequest } from '../utils.js';
 import { loadUnits, unitFilter } from './units.js';
@@ -59,6 +59,7 @@ export async function assertQuarterOpen(periodKey, unitId) {
 export async function computeLiveKpi(period, now = new Date(), unitId = null) {
   const unit = await unitOrDefault(unitId);
   const tasks = await Task.find({
+    ...NOT_VIEW_ONLY,
     ...unitFilter(unit),
     assignee: { $ne: null },
     deadline: { $gte: period.start, $lt: period.end },

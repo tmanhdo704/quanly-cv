@@ -11,23 +11,10 @@ import { notify } from './notify.js';
 /** Việc phối hợp gắn với một việc chủ trì: không tự báo cáo, hoàn thành theo việc chủ trì. */
 export const followsMain = (task) => task.role === 'phoi_hop' && Boolean(task.coordinationOf);
 
-/** Bộ lọc Mongo loại việc phối hợp (không phải tiếp nhận). */
-export const NOT_COORDINATOR = { $nor: [{ role: 'phoi_hop', coordinationOf: { $ne: null } }] };
-
 const push = (t, to, by, at, note) => {
   t.statusHistory.push({ from: t.status, to, by: by._id, at, note });
   t.status = to;
 };
-
-/**
- * Người phối hợp không phải tiếp nhận hay gửi ý kiến (chỉ người chủ trì làm): việc vừa giao cho họ vào thẳng "Đang thực hiện",
- * họ chỉ nhận thông báo và xem. Giống việc nhận văn bản trên DNIS (services/dnisSync.js).
- */
-export async function startCoordinator(task, at = new Date()) {
-  if (!followsMain(task) || task.status !== STATUS.GIAO) return;
-  push(task, STATUS.DANG_LAM, { _id: task.assignee }, at, 'Việc phối hợp: không cần tiếp nhận');
-  await task.save();
-}
 
 /** Chủ trì vừa được duyệt: hoàn thành các việc phối hợp đang mở. Tiến độ theo chủ trì: chủ trì đúng hạn thì phối hợp cũng đúng hạn. */
 export async function completeCoordinators(main, actor, at = new Date()) {
@@ -37,6 +24,7 @@ export async function completeCoordinators(main, actor, at = new Date()) {
   for (const t of open) {
     push(t, STATUS.HOAN_THANH, actor, at, 'Tự hoàn thành theo việc chủ trì đã được duyệt');
     t.followedMain = true;
+    t.viewState = main.viewState; // chủ trì được duyệt "Đã xem" thì phần phối hợp cũng chỉ xem
     t.completedAt = mainLate ? main.completedAt : new Date(Math.min(main.completedAt, t.deadline));
     if (main.objectiveDelay) t.objectiveDelay = main.objectiveDelay;
     t.quantityDone = t.quantity ?? 1;
@@ -52,7 +40,7 @@ export async function reopenCoordinators(main, actor, at = new Date()) {
   const done = await Task.find({ coordinationOf: main._id, status: STATUS.HOAN_THANH, followedMain: true });
   for (const t of done) {
     push(t, STATUS.DANG_LAM, actor, at, 'Việc chủ trì bị trả lại, chờ chủ trì hoàn thành lại');
-    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'followedMain']) t[k] = undefined;
+    for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'followedMain', 'viewState']) t[k] = undefined;
     await t.save();
   }
 }

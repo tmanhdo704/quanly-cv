@@ -16,10 +16,10 @@ import {
 } from '../labels.js';
 import { RequestModal } from '../components/TaskActions.jsx';
 import { ContinuousField, PointsFields, pointsPayload, UnplannedField } from '../components/KpiFields.jsx';
-import { coefOf, num, TASK_ROLE_LABELS } from '../labels.js';
+import { coefOf, num, OUTPUT_KINDS, OUTPUT_OTHER, TASK_ROLE_LABELS, VIEWED_CONFIRM } from '../labels.js';
 import { ComplexityBadge } from './Catalog.jsx';
 import { useAssignableUsers } from './TaskNew.jsx';
-import { IconAccept, IconAttach, IconBack, IconCheck } from '../components/icons.jsx';
+import { IconAttach, IconBack, IconCheck, IconViewed } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 
 export default function TaskDetail() {
@@ -68,7 +68,7 @@ export default function TaskDetail() {
             <StatusBadge status={task.status} />
           </span>
         </div>
-        {dnis ? <DnisNote /> : <RoleNote task={task} />}
+        {!dnis && <RoleNote task={task} />}
         {task.document && (
           <p className="doc-link">
             Thuộc văn bản:{' '}
@@ -124,6 +124,13 @@ export default function TaskDetail() {
             </div>
           )}
         </dl>
+        {task.viewState === 'da_duyet' && <div className="alert alert-info">Lãnh đạo đã duyệt: việc chỉ cần xem, không phải nộp sản phẩm, không tính vào đánh giá.</div>}
+        {task.requiredOutput && !['hoan_thanh', 'huy'].includes(task.status) && (
+          <div className="alert alert-info">
+            Lãnh đạo yêu cầu nộp: <strong>{task.requiredOutput.kind}</strong>
+            {task.requiredOutput.note && ` – ${task.requiredOutput.note}`}
+          </div>
+        )}
         {task.transferredTo && (
           <div className="alert alert-info">
             Công việc đã được chuyển giao: <Link to={`/viec/${task.transferredTo}`}>xem việc của người nhận</Link>. Việc này vẫn tính vào khối lượng giao của{' '}
@@ -172,7 +179,7 @@ export default function TaskDetail() {
               scoring={scoring}
               canReview={p.canReview && i === 0 && !s.review?.result}
               onDone={reload}
-              index={submissions.length - i}
+              index={submissions.slice(i).filter((x) => !x.viewOnly).length}
             />
           ))
         ) : (
@@ -226,11 +233,6 @@ function Coordinators({ items, currentId }) {
       </ul>
     </section>
   );
-}
-
-/** Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị trạng thái do tiện ích đồng bộ. */
-function DnisNote() {
-  return <div className="alert alert-info small">Việc từ DNIS: trình ký trên DNIS chưa phải là hoàn thành. Làm xong phải gửi báo cáo kết quả ở đây và chờ lãnh đạo phê duyệt.</div>;
 }
 
 /** Ghi chú ngắn về vai trò của người xem (chỉ giữ những gì không có ở huy hiệu trạng thái). */
@@ -289,7 +291,7 @@ function Actions({ task, p, onChange }) {
       onChange();
     });
 
-  const any = p.canDecideRequest || p.canAssign || p.canAccept || p.canEdit || p.canCancel || p.canAsk || p.canClassify;
+  const any = p.canDecideRequest || p.canAssign || p.canMarkViewed || p.canEdit || p.canCancel || p.canAsk || p.canClassify;
   if (!any) return null;
   return (
     <div className="subsection">
@@ -306,10 +308,10 @@ function Actions({ task, p, onChange }) {
             </button>
           </>
         )}
-        {p.canAccept && (
-          <button className="btn btn-primary" disabled={busy} onClick={() => act('accept')}>
-            <IconAccept size={16} />
-            Tiếp nhận
+        {p.canMarkViewed && (
+          <button className="btn" disabled={busy} onClick={() => window.confirm(VIEWED_CONFIRM) && act('viewed')} title="Việc chỉ cần xem, không phải nộp gì; lãnh đạo duyệt">
+            <IconViewed size={16} />
+            Đã xem (không phải nộp)
           </button>
         )}
         {p.canAsk && (
@@ -501,7 +503,7 @@ function KpiMeta({ task }) {
   const points = vc ? null : (task.points ?? task.catalog?.points);
   const qty = task.quantity ?? 1;
   const share = task.share ?? 100;
-  const late = task.status === 'hoan_thanh' && !task.deadlineTentative && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
+  const late = task.status === 'hoan_thanh' && !task.viewState && !task.deadlineTentative && task.completedAt && new Date(task.completedAt) > new Date(task.deadline);
   return (
     <>
       {!vc && (
@@ -841,7 +843,7 @@ function ReturnsSection({ task, submissions, p, onChange }) {
   const rows = [
     ...submissions
       // Lần trả tiện ích tự ghi đã có ở dòng DNIS bên dưới: không hiện hai lần.
-      .filter((s) => s.review?.result === 'tra_lai' && !(s.review.dnisActId && (task.dnisReturns ?? []).some((r) => r.actId === s.review.dnisActId)))
+      .filter((s) => !s.viewOnly && s.review?.result === 'tra_lai' && !(s.review.dnisActId && (task.dnisReturns ?? []).some((r) => r.actId === s.review.dnisActId)))
       .map((s) => ({ key: s.id, at: s.review.at, where: 'Trả trong phần mềm', by: s.review.by?.name, note: s.review.comment, major: s.review.majorError })),
     ...(task.dnisReturns ?? []).map((r) => ({ key: r.id ?? r._id, at: r.at, where: `DNIS: ${RETURN_SOURCES[r.source]}`, by: r.auto ? 'Tiện ích tự' : r.recordedBy?.name, note: r.note, major: r.major, auto: r.auto, dnis: true })),
   ].sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -1019,6 +1021,56 @@ function SubmitForm({ task, onDone }) {
   );
 }
 
+/** Lãnh đạo xem xét "Đã xem": đồng ý không phải nộp, hoặc chọn sản phẩm bắt buộc phải nộp. */
+function ViewedReview({ s, onDone }) {
+  const [kind, setKind] = useState('');
+  const [note, setNote] = useState('');
+  const { busy, error, run } = useAction();
+  const review = (body) =>
+    run(async () => {
+      await api.post(`/submissions/${s.id}/review`, body);
+      onDone();
+    });
+  const needNote = kind === OUTPUT_OTHER;
+  return (
+    <div className="review-box">
+      <ErrorBox error={error} />
+      <div className="row">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => review({ result: 'dat' })}>
+          <IconCheck size={16} />
+          Duyệt: không phải nộp
+        </button>
+      </div>
+      <fieldset className="fieldset">
+        <legend>Nếu phải nộp sản phẩm</legend>
+        <div className="grid-2">
+          <Field label="Cần nộp *">
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">— Chọn —</option>
+              {OUTPUT_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={needNote ? 'Ghi rõ cần nộp gì *' : 'Ghi chú thêm'}>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          </Field>
+        </div>
+        <button
+          type="button"
+          className="btn btn-danger-outline"
+          disabled={busy || !kind || (needNote && !note.trim())}
+          onClick={() => review({ result: 'tra_lai', requiredOutput: kind, comment: note.trim() || undefined })}
+        >
+          Yêu cầu nộp
+        </button>
+      </fieldset>
+    </div>
+  );
+}
+
 function Submission({ s, task, scoring, canReview, onDone, index }) {
   const [comment, setComment] = useState('');
   const [objective, setObjective] = useState({ on: false, note: '' });
@@ -1038,11 +1090,11 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
   return (
     <div className="submission">
       <div className="submission-head">
-        <strong>Lần báo cáo {index}</strong>
+        <strong>{s.viewOnly ? 'Đã xem' : `Lần báo cáo ${index}`}</strong>
         <span className="muted small">
           {s.submittedBy?.name} · {formatDateTime(s.submittedAt)}
         </span>
-        {r?.result && <span className={`badge ${r.result === 'dat' ? 'status-hoan_thanh' : 'status-tra_lai'}`}>{r.result === 'dat' ? 'Đã phê duyệt' : 'Trả lại chỉnh sửa'}</span>}
+        {r?.result && <span className={`badge ${r.result === 'dat' ? 'status-hoan_thanh' : 'status-tra_lai'}`}>{s.viewOnly ? (r.result === 'dat' ? 'Không phải nộp' : 'Phải nộp sản phẩm') : r.result === 'dat' ? 'Đã phê duyệt' : 'Trả lại chỉnh sửa'}</span>}
         {r?.result === 'tra_lai' && r.majorError != null && (
           <span className="badge outcome-chua_den_han">{r.majorError ? 'Sai sót lớn (trừ 25% chất lượng)' : 'Chỉnh sửa nhỏ (không trừ)'}</span>
         )}
@@ -1057,7 +1109,8 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
           {r.comment || <span className="muted">(không có nhận xét)</span>}
         </p>
       )}
-      {canReview && (
+      {canReview && s.viewOnly && <ViewedReview s={s} onDone={onDone} />}
+      {canReview && !s.viewOnly && (
         <div className="review-box">
           <ErrorBox error={error} />
           <Field label="Ý kiến của người duyệt">

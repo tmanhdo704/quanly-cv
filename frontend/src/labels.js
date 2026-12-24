@@ -7,7 +7,7 @@ export const ROLE_LABELS = {
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
   de_nghi: 'Chờ duyệt đề nghị',
-  giao: 'Chờ tiếp nhận',
+  giao: 'Đã giao',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',
   nop: 'Chờ phê duyệt',
@@ -54,6 +54,18 @@ export const OUTCOME_LABELS = {
 };
 
 export const ACTIVE_STATUSES = ['giao', 'nhan', 'dang_lam', 'tra_lai'];
+// Đang làm, chưa báo cáo ("giao", "nhan" chỉ còn ở việc cũ).
+export const WORKING_STATUSES = ['giao', 'nhan', 'dang_lam'];
+
+// Sản phẩm lãnh đạo chọn khi việc không phải chỉ xem (cùng danh sách ở backend/src/constants.js). "Khác" thì phải ghi rõ.
+export const OUTPUT_OTHER = 'Khác';
+export const OUTPUT_KINDS = ['Báo cáo', 'Công văn', 'Kế hoạch', 'Tờ trình', 'Quyết định', 'Thông báo', 'Hướng dẫn', 'Chương trình', 'Phương án', 'Đề án', 'Biên bản', 'Giấy mời', OUTPUT_OTHER];
+
+/** Người đang xem bấm "Đã xem" được: việc mình xử lý chính, đang làm, lãnh đạo chưa yêu cầu phải nộp (máy chủ kiểm tra lại). */
+export const canMarkViewed = (t, userId) =>
+  t.assignee?.id === userId && WORKING_STATUSES.includes(t.status) && !(t.role === 'phoi_hop' && t.coordinationOf) && !t.requiredOutput;
+
+export const VIEWED_CONFIRM = 'Việc này chỉ cần xem, không phải nộp gì? Lãnh đạo sẽ xem và duyệt.';
 
 // Mô tả ngắn mức độ (không kèm mã) để hiện trong danh mục.
 /** Tên một mục danh mục: công việc chi tiết; mục chỉ có nhiệm vụ (nhập từ báo cáo) thì lấy tên nhiệm vụ. */

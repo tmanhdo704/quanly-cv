@@ -83,9 +83,9 @@ describe('Số đếm trên thanh bên', () => {
     const t = await ld.post('/api/tasks').send({ title: 'Việc mới cho An', assignee: u.an.id, deadline: inDays(4), assignNow: true });
     assert.equal(t.status, 201);
     const mine = (await an.get('/api/sync')).body.counts;
-    const list = await an.get('/api/tasks?status=giao&scope=assigned');
-    assert.equal(mine.moi, list.body.total);
-    assert.ok(mine.moi >= 1);
+    const list = await an.get('/api/tasks?status=giao,nhan,dang_lam,tra_lai&scope=assigned&archived=0');
+    assert.equal(mine['dang-lam'], list.body.total);
+    assert.ok(mine['dang-lam'] >= 1);
     assert.equal(mine['cho-duyet'], undefined); // chuyên viên không có số của lãnh đạo
     const lead = (await ld.get('/api/sync')).body.counts;
     assert.equal(lead['dang-xu-ly'], (await ld.get('/api/tasks?status=giao,nhan,dang_lam,tra_lai,tao&limit=1')).body.total);

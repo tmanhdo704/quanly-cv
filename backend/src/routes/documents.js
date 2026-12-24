@@ -16,7 +16,7 @@ import { commitTask, prepareTask, serializeTask } from './tasks.js';
 
 /**
  * Văn bản đến: trưởng phòng/phó phòng nhập văn bản (ví dụ của Thành uỷ) rồi chia thành nhiều công việc
- * cho từng người trong cùng một lần. Mỗi công việc vẫn đi đủ vòng: tiếp nhận → thực hiện → báo cáo → phê duyệt.
+ * cho từng người trong cùng một lần. Mỗi công việc vẫn đi đủ vòng: thực hiện → báo cáo → phê duyệt.
  */
 const router = Router();
 

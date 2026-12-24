@@ -23,12 +23,10 @@ const SECTIONS = [
 const STATUS_ROWS = [
   ['tao', 'Lãnh đạo đã soạn công việc nhưng chưa giao.'],
   ['de_nghi', 'Chuyên viên đề nghị ghi nhận việc lãnh đạo giao trực tiếp, chờ lãnh đạo duyệt. Chưa tính vào đánh giá.'],
-  ['giao', 'Đã giao, chờ người thực hiện bấm Tiếp nhận.'],
-  ['nhan', 'Việc cũ đã nhận (từ trước khi bỏ bước Bắt đầu thực hiện), coi như đang thực hiện.'],
-  ['dang_lam', 'Đang thực hiện.'],
-  ['nop', 'Đã gửi báo cáo kết quả trên Rõ Việc, chờ lãnh đạo phê duyệt.'],
+  ['dang_lam', 'Đang thực hiện. Lãnh đạo giao là việc vào thẳng trạng thái này, không phải bấm tiếp nhận.'],
+  ['nop', 'Đã gửi báo cáo kết quả, hoặc đã bấm Đã xem, chờ lãnh đạo phê duyệt.'],
   ['tra_lai', 'Lãnh đạo trả lại báo cáo, người thực hiện sửa rồi báo cáo lại.'],
-  ['hoan_thanh', 'Lãnh đạo đã Phê duyệt báo cáo kết quả trên Rõ Việc.'],
+  ['hoan_thanh', 'Lãnh đạo đã Phê duyệt báo cáo kết quả trên Rõ Việc, hoặc đã duyệt là việc chỉ cần xem (mục Đã xem, không tính vào đánh giá).'],
   ['huy', 'Đã huỷ, không tính vào đánh giá (việc đã chuyển giao vẫn tính vào khối lượng giao của người cũ).'],
 ];
 
@@ -104,8 +102,8 @@ export default function Guide() {
             <li>Xem tiến độ, thống kê, đánh giá, xếp loại; chấm tiêu chí chung.</li>
           </ul>
           <p className="alert alert-info">
-            Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Thấy việc chưa hợp lý thì bấm{' '}
-            <B>Gửi ý kiến</B> (cả sau khi đã nhận); lãnh đạo sửa hạn, nội dung hoặc chuyển giao.
+            Việc đã giao là phải làm, hạn giao đủ dài: phần mềm <strong>không có</strong> từ chối tiếp nhận, đề nghị gia hạn hay mục quá hạn. Thấy việc chưa hợp lý thì báo trực tiếp lãnh đạo để{' '}
+            sửa hạn, nội dung hoặc chuyển giao.
           </p>
         </section>
 
@@ -126,7 +124,7 @@ export default function Guide() {
             </li>
             <li>
               <strong>Menu bên trái</strong> của lãnh đạo: Văn bản đến, Giao nhiệm vụ, Chờ phê duyệt, Đang thực hiện, Tất cả công việc; Thống kê (bên trong có Đánh giá,
-              xếp loại), Danh mục. Của chuyên viên: nút <B primary>Ghi nhận việc</B> ở đầu menu; Việc mới, Đang làm, Chờ phê duyệt, Đã hoàn thành; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
+              xếp loại), Danh mục. Của chuyên viên: nút <B primary>Ghi nhận việc</B> ở đầu menu; Đang làm, Chờ phê duyệt, Đã hoàn thành, Đã xem, Lưu trữ; Đánh giá của tôi. Số màu vàng là việc cần mình xử lý.
             </li>
             <li>
               <strong>Trang chủ</strong>: câu tóm tắt còn bao nhiêu việc, lịch tháng (mỗi việc nằm ở ngày hạn xử lý), các thẻ việc cần xử lý. Lãnh đạo: thẻ đầu tiên là
@@ -239,6 +237,11 @@ export default function Guide() {
               <strong>chưa trừ điểm</strong>. Nhắc văn thư: khi Trả chuyên viên trên DNIS phải <strong>đổi đúng người soạn</strong> (DNIS chọn sẵn người đầu danh sách);
               trả nhầm người thì phần mềm không tính lần bị trả cho người soạn.
             </li>
+            <li>
+              Chuyên viên bấm <strong>Đã xem</strong> (việc chỉ cần xem, không phải nộp gì) thì việc cũng vào Chờ phê duyệt. Đúng thì bấm <B primary>Duyệt: không phải nộp</B>: việc
+              xong, vào mục Đã xem, không tính vào đánh giá. Không đúng thì chọn <strong>sản phẩm cần nộp</strong> (báo cáo, công văn, kế hoạch…) rồi bấm <B>Yêu cầu nộp</B>: việc trở về Đang
+              thực hiện, không tính là bị trả.
+            </li>
           </ul>
 
           <h3>3.4. Giao nhiệm vụ không có văn bản trên DNIS</h3>
@@ -305,7 +308,7 @@ export default function Guide() {
           <h3>4.1. Việc có văn bản trên DNIS</h3>
           <ol className="steps">
             <li>
-              Lãnh đạo chuyển văn bản trên DNIS: phần mềm tự ghi việc cho đồng chí. Không phải bấm Tiếp nhận trong phần mềm.
+              Lãnh đạo chuyển văn bản trên DNIS: phần mềm tự ghi việc cho đồng chí ở mục <strong>Đang làm</strong>.
             </li>
             <li>
               Soạn dự thảo văn bản đi trên DNIS. Khi soạn, ở mục <strong>Văn bản liên quan</strong> bấm <strong>+ Thêm</strong> và chọn văn bản đến được giao (hoặc soạn
@@ -342,11 +345,17 @@ export default function Guide() {
 
           <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Hiện ở Trang chủ, thẻ <strong>Việc mới</strong> (có thông báo). Bấm <B primary>Tiếp nhận</B>; thấy việc chưa hợp lý thì bấm <B>Gửi ý kiến</B> (chỉ gửi được trước khi tiếp nhận). Chỉ người chủ trì làm việc này; người phối hợp chỉ nhận thông báo và xem. Việc từ DNIS xử lý trên DNIS, Rõ Việc chỉ hiển thị. Làm xong thì báo cáo kết
+            Việc vào thẳng mục <strong>Đang làm</strong> (có thông báo), không phải bấm tiếp nhận. Người phối hợp chỉ nhận thông báo và xem. Làm xong thì báo cáo kết
             quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
 
-          <h3>4.4. Đánh giá</h3>
+          <h3>4.4. Việc chỉ cần xem</h3>
+          <p>
+            Việc chỉ cần đọc để biết, không phải nộp gì: ở mục Đang làm bấm nút <strong>Đã xem</strong> (trên nút Lưu trữ, đầu dòng). Lãnh đạo duyệt thì việc xong, nằm ở mục{' '}
+            <strong>Đã xem</strong> và không tính vào đánh giá. Lãnh đạo thấy phải nộp thì việc trở lại Đang làm, ghi rõ <strong>cần nộp</strong> văn bản gì; khi đó gửi báo cáo kết quả như thường.
+          </p>
+
+          <h3>4.5. Đánh giá</h3>
           <p>
             Vào <Link to="/kpi">Đánh giá của tôi</Link> để xem điểm từng quý, tự chấm và tự nhận xét <strong>tiêu chí chung</strong>.
           </p>
@@ -427,7 +436,7 @@ export default function Guide() {
               </tbody>
             </table>
           </div>
-          <p className="muted small">Trình tự thông thường: Chờ tiếp nhận → Đã tiếp nhận → Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → trình lại). Việc từ văn bản trên DNIS và việc phối hợp vào thẳng Đang thực hiện. Việc chuyên viên đề nghị: Chờ duyệt đề nghị → Đang thực hiện (lãnh đạo duyệt) hoặc Đã huỷ (không duyệt).</p>
+          <p className="muted small">Trình tự thông thường: Đang thực hiện → Chờ phê duyệt → Hoàn thành (hoặc Trả lại → báo cáo lại). Việc chuyên viên đề nghị: Chờ duyệt đề nghị → Đang thực hiện (lãnh đạo duyệt) hoặc Đã huỷ (không duyệt).</p>
         </section>
 
         <section className="card" id="kpi">
@@ -481,8 +490,8 @@ export default function Guide() {
             </dd>
             <dt>Việc phối hợp của tôi sao không có chỗ báo cáo kết quả?</dt>
             <dd>Người phối hợp không báo cáo riêng: việc tự hoàn thành khi việc chủ trì được duyệt. Phần của mình thì gửi cho người chủ trì.</dd>
-            <dt>Tôi lỡ bấm Tiếp nhận nhưng việc không phải của tôi?</dt>
-            <dd>Bấm Gửi ý kiến hoặc ghi ở mục Ý kiến trao đổi; lãnh đạo chuyển giao hoặc huỷ.</dd>
+            <dt>Việc giao nhầm cho tôi thì sao?</dt>
+            <dd>Báo trực tiếp lãnh đạo: giao nhầm thì lãnh đạo huỷ rồi giao lại cho đúng người (việc đã huỷ không tính vào đánh giá).</dd>
             <dt>Vì sao tôi không thấy công việc của người khác?</dt>
             <dd>Chuyên viên chỉ thấy việc được giao cho mình. Lãnh đạo thấy toàn bộ công việc của phòng.</dd>
           </dl>

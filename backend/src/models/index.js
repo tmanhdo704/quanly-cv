@@ -29,6 +29,7 @@ const submissionSchema = new Schema(
     content: { type: String, trim: true, maxlength: 20000, default: '' },
     files: [ref('StoredFile')],
     submittedAt: { type: Date, required: true },
+    viewOnly: Boolean, // không phải báo cáo: người thực hiện bấm "Đã xem", xin không phải nộp sản phẩm
     // Lần trình ký trên DNIS mà tiện ích đã ghi thành báo cáo này (mã dòng lịch sử): để không ghi trùng.
     dnisActId: String,
     review: {

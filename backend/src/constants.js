@@ -74,7 +74,7 @@ export const STAFF_TYPE_LABELS = { cong_chuc: 'Công chức, viên chức', hop_
 
 export const TASK_ROLES = { chu_tri: 'Chủ trì', phoi_hop: 'Phối hợp' };
 
-// Vòng đời: Tạo → Giao → Nhận → Đang làm → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).
+// Vòng đời: Tạo → Giao (tự nhận, vào thẳng Đang làm) → Nộp → (Duyệt đạt → Hoàn thành) hoặc (Trả lại → Nộp lại).
 // Không có từ chối tiếp nhận, không có gia hạn (bỏ 12/2026): việc đã giao là phải làm, hạn giao đủ dài.
 // Chuyên viên tự đề nghị ghi nhận việc (lãnh đạo giao trực tiếp, không có trên DNIS): Chờ duyệt đề nghị → (Duyệt → Đang làm) hoặc (Không duyệt → Huỷ).
 export const STATUS = Object.freeze({
@@ -92,7 +92,7 @@ export const STATUS_VALUES = Object.values(STATUS);
 export const STATUS_LABELS = {
   tao: 'Dự thảo',
   de_nghi: 'Chờ duyệt đề nghị',
-  giao: 'Chờ tiếp nhận',
+  giao: 'Đã giao',
   nhan: 'Đã tiếp nhận',
   dang_lam: 'Đang thực hiện',
   nop: 'Chờ phê duyệt',
@@ -104,7 +104,9 @@ export const STATUS_LABELS = {
 // Các trạng thái mà người nhận đang chịu trách nhiệm xử lý (dùng để nhắc hạn).
 export const ACTIVE_STATUSES = [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI];
 export const TERMINAL_STATUSES = [STATUS.HOAN_THANH, STATUS.HUY];
-// Lãnh đạo còn được sửa hạn, đổi người nhận trực tiếp ở các trạng thái này (chưa ai nhận việc).
+// Đang làm, chưa báo cáo. Giao là tự nhận nên việc mới luôn ở "dang_lam"; "giao", "nhan" chỉ còn ở việc cũ, coi như đang làm.
+export const WORKING_STATUSES = [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM];
+// Lãnh đạo còn được sửa hạn, đổi người nhận trực tiếp ở các trạng thái này.
 export const UNASSIGNED_STATUSES = [STATUS.TAO, STATUS.GIAO];
 // Không tính vào KPI: chưa giao, đề nghị chưa được duyệt, đã huỷ.
 export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.DE_NGHI, STATUS.HUY];
@@ -112,11 +114,11 @@ export const KPI_EXCLUDED_STATUSES = [STATUS.TAO, STATUS.DE_NGHI, STATUS.HUY];
 export const TRANSITIONS = {
   tao: ['giao', 'huy'],
   de_nghi: ['dang_lam', 'huy'],
-  // Tiếp nhận là vào thẳng Đang thực hiện (bỏ bước "Bắt đầu thực hiện" 12/2026). "nhan" chỉ còn ở việc cũ: coi như đang thực hiện.
-  giao: ['dang_lam', 'huy'],
+  // Giao là tự nhận, vào thẳng Đang thực hiện (bỏ bước Tiếp nhận 12/2026). "giao", "nhan" chỉ còn ở việc cũ: coi như đang thực hiện.
+  giao: ['dang_lam', 'nop', 'huy'],
   nhan: ['dang_lam', 'nop', 'huy'],
   dang_lam: ['nop', 'huy'],
-  nop: ['hoan_thanh', 'tra_lai', 'huy'],
+  nop: ['hoan_thanh', 'tra_lai', 'dang_lam', 'huy'], // về dang_lam: xin "Đã xem" nhưng lãnh đạo yêu cầu phải nộp sản phẩm
   tra_lai: ['nop', 'huy'],
   hoan_thanh: [],
   huy: [],
@@ -129,5 +131,13 @@ export const PRIORITY_LABELS = { thap: 'Thấp', trung_binh: 'Trung bình', cao:
 export const DIFFICULTY_VALUES = ['de', 'trung_binh', 'kho'];
 export const DIFFICULTY_LABELS = { de: 'Dễ', trung_binh: 'Trung bình', kho: 'Khó' };
 export const DIFFICULTY_TO_LEVEL = { de: 'N1', trung_binh: 'N2', kho: 'N3' };
+
+// "Đã xem": người thực hiện báo việc chỉ cần xem, không phải nộp gì; lãnh đạo duyệt mới là chắc chắn không phải nộp.
+export const VIEW_STATE = Object.freeze({ CHO_DUYET: 'cho_duyet', DA_DUYET: 'da_duyet' });
+// Việc chỉ xem không có sản phẩm nên không tính KPI, thống kê (giống văn bản "Chỉ để biết").
+export const NOT_VIEW_ONLY = { viewState: { $ne: VIEW_STATE.DA_DUYET } };
+// Sản phẩm lãnh đạo chọn khi việc không phải chỉ xem (cùng danh sách ở frontend/src/labels.js). "Khác" thì phải ghi rõ.
+export const OUTPUT_OTHER = 'Khác';
+export const OUTPUT_KINDS = ['Báo cáo', 'Công văn', 'Kế hoạch', 'Tờ trình', 'Quyết định', 'Thông báo', 'Hướng dẫn', 'Chương trình', 'Phương án', 'Đề án', 'Biên bản', 'Giấy mời', OUTPUT_OTHER];
 
 export const REVIEW_RESULT = Object.freeze({ DAT: 'dat', TRA_LAI: 'tra_lai' });

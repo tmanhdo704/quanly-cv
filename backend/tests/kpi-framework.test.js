@@ -70,7 +70,6 @@ describe('Giao việc, chấm điểm khi duyệt và bảng KPI', () => {
   });
 
   it('phê duyệt: ghi số lượng hoàn thành; xem trước chất lượng, tiến độ tự tính', async () => {
-    await an.post(`/api/tasks/${mainId}/accept`);
     const sub = await an.post(`/api/tasks/${mainId}/submissions`).field('content', 'Xong 1/2');
     const preview = await ld.get(`/api/tasks/${mainId}`);
     assert.deepEqual([preview.body.scoring.majorReturns, preview.body.scoring.qualityPct, preview.body.scoring.late], [0, 100, false]);

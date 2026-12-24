@@ -1,6 +1,5 @@
-import { ACTIVE_STATUSES, STATUS } from '../constants.js';
+import { ACTIVE_STATUSES, STATUS, WORKING_STATUSES } from '../constants.js';
 import { Task } from '../models/Task.js';
-import { NOT_COORDINATOR } from './coordination.js';
 import { countPendingDocuments } from './documents.js';
 import { can, isLeader, taskVisibilityFilter } from './permissions.js';
 import { unitFilter, unitIdOf } from './units.js';
@@ -15,12 +14,11 @@ export async function navCounts(user) {
   const mine = (filter) => count({ assignee: user._id, ...filter });
 
   const shown = { archivedBy: { $ne: user._id } }; // mục đang làm không tính việc đã lưu trữ
-  const [moi, dangLam, choDuyetCuaToi] = await Promise.all([
-    mine({ status: STATUS.GIAO, ...NOT_COORDINATOR }), // người phối hợp không phải tiếp nhận
-    mine({ status: { $in: [STATUS.NHAN, STATUS.DANG_LAM, STATUS.TRA_LAI] }, ...shown }),
+  const [dangLam, choDuyetCuaToi] = await Promise.all([
+    mine({ status: { $in: [...WORKING_STATUSES, STATUS.TRA_LAI] }, ...shown }),
     mine({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
   ]);
-  const out = { moi, 'dang-lam': dangLam, 'cho-duyet-cua-toi': choDuyetCuaToi };
+  const out = { 'dang-lam': dangLam, 'cho-duyet-cua-toi': choDuyetCuaToi };
 
   if (isLeader(user) || can(user, 'xem_toan_phong')) {
     const seesAllDocs = can(user, 'nhap_van_ban') || can(user, 'xem_toan_phong');

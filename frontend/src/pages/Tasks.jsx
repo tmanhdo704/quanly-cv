@@ -4,23 +4,27 @@ import { api, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
-import { ACTIVE_STATUSES, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, TASK_ROLE_LABELS, timingOf } from '../labels.js';
+import { ACTIVE_STATUSES, canMarkViewed, daysUntil, formatDate, levelOf, PRIORITY_LABELS, STATUS_LABELS, TASK_ROLE_LABELS, timingOf, VIEWED_CONFIRM, WORKING_STATUSES } from '../labels.js';
 import { defaultView, viewsFor } from '../taskViews.js';
-import { IconArchive, IconPlus, IconRestore } from '../components/icons.jsx';
+import { IconArchive, IconPlus, IconRestore, IconViewed } from '../components/icons.jsx';
 import { LevelBadge, OriginBadge, RoleBadge } from '../components/LevelBadge.jsx';
 
 const PAGE = 100;
 
 function DeadlineCell({ task }) {
   const open = ACTIVE_STATUSES.includes(task.status);
-  const t = timingOf(task);
+  const viewed = task.viewState === 'da_duyet'; // chỉ xem: không xét đúng hạn hay trễ
+  const t = viewed ? null : timingOf(task);
   return (
     <span className="deadline">
       Hạn {formatDate(task.deadline)} {task.deadlineTentative && open && <span className="muted small">(tạm)</span>}
       {t && <Done task={task} t={t} />}
+      {viewed && ` · Xem ${formatDate(task.completedAt)}`}
     </span>
   );
 }
+
+const VIEW_LABELS = { cho_duyet: 'Đã xem, chờ duyệt', da_duyet: 'Chỉ xem' };
 
 /** Nhãn bên phải: việc chưa xong ghi còn lại / quá hạn bao nhiêu ngày; trạng thái chỉ ghi khi khác "đang làm" bình thường. */
 function SideBadges({ task }) {
@@ -33,7 +37,8 @@ function SideBadges({ task }) {
   return (
     <span className="task-side">
       {due}
-      {!['nhan', 'dang_lam'].includes(task.status) && <span className={`badge dot status-${task.status}`}>{STATUS_LABELS[task.status] ?? task.status}</span>}
+      {open && task.requiredOutput && <span className="timing timing-gap">Cần nộp: {task.requiredOutput.kind}</span>}
+      {!WORKING_STATUSES.includes(task.status) && <span className={`badge dot status-${task.status}`}>{VIEW_LABELS[task.viewState] ?? STATUS_LABELS[task.status] ?? task.status}</span>}
     </span>
   );
 }
@@ -56,7 +61,7 @@ const ORIGINS = [
   { key: 'rieng', label: 'Việc riêng' },
 ];
 
-const LEGACY = { 'dang-xu-ly': 'dang-lam', 'toi-giao': 'tat-ca' };
+const LEGACY = { moi: 'dang-lam', 'dang-xu-ly': 'dang-lam', 'toi-giao': 'tat-ca' };
 
 export default function Tasks() {
   const { isLeader, user, can } = useAuth();
@@ -81,18 +86,24 @@ export default function Tasks() {
   );
   useOnDataChange(list.reload);
 
-  const [archiveError, setArchiveError] = useState(null);
+  const [rowError, setRowError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const restoring = view.key === 'luu-tru';
-  const archive = async (t) => {
-    setArchiveError(null);
+  const rowAction = async (t, path, body) => {
+    setRowError(null);
+    setBusyId(t.id);
     try {
-      await api.post(`/tasks/${t.id}/archive`, { archived: !restoring });
+      await api.post(`/tasks/${t.id}/${path}`, body);
       list.reload();
       window.dispatchEvent(new Event('counts:refresh'));
     } catch (e) {
-      setArchiveError(e);
+      setRowError(e);
+    } finally {
+      setBusyId(null);
     }
   };
+  const archive = (t) => rowAction(t, 'archive', { archived: !restoring });
+  const markViewed = (t) => window.confirm(`${t.title}\n\n${VIEWED_CONFIRM}`) && rowAction(t, 'viewed');
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -193,7 +204,7 @@ export default function Tasks() {
         )}
       </form>
 
-      <ErrorBox error={list.error || archiveError} />
+      <ErrorBox error={list.error || rowError} />
       {list.loading && !list.data ? (
         <Loading />
       ) : list.data?.items.length ? (
@@ -201,15 +212,23 @@ export default function Tasks() {
           {list.data.items.map((t) => (
             <li key={t.id} className={view.archive ? 'has-archive' : undefined}>
               {view.archive && (
-                <button
-                  type="button"
-                  className="archive-btn"
-                  onClick={() => archive(t)}
-                  title={restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}
-                  aria-label={`${restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}: ${t.title}`}
-                >
-                  {restoring ? <IconRestore size={16} /> : <IconArchive size={16} />}
-                </button>
+                <span className="row-tools">
+                  {!restoring && canMarkViewed(t, user.id) && (
+                    <button type="button" className="archive-btn" disabled={busyId === t.id} onClick={() => markViewed(t)} title="Đã xem (không phải nộp)" aria-label={`Đã xem, không phải nộp: ${t.title}`}>
+                      <IconViewed size={16} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="archive-btn"
+                    disabled={busyId === t.id}
+                    onClick={() => archive(t)}
+                    title={restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}
+                    aria-label={`${restoring ? 'Bỏ lưu trữ' : 'Lưu trữ'}: ${t.title}`}
+                  >
+                    {restoring ? <IconRestore size={16} /> : <IconArchive size={16} />}
+                  </button>
+                </span>
               )}
               <Link to={`/viec/${t.id}`} className="task-item">
                 {!view.archive && <span className={`task-dot status-${t.status}`} aria-hidden="true" />}
@@ -230,7 +249,7 @@ export default function Tasks() {
           ))}
         </ul>
       ) : (
-        <Empty>{filtered ? 'Không có công việc nào khớp tìm kiếm.' : restoring ? 'Chưa lưu trữ công việc nào.' : 'Không có công việc nào.'}</Empty>
+        <Empty>{filtered ? 'Không có công việc nào khớp tìm kiếm.' : restoring ? 'Chưa lưu trữ công việc nào.' : view.key === 'da-xem' ? 'Chưa có việc nào được duyệt là chỉ cần xem.' : 'Không có công việc nào.'}</Empty>
       )}
       {list.data && list.data.total > list.data.items.length && (
         <div className="row">
