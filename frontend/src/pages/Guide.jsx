@@ -329,7 +329,7 @@ export default function Guide() {
           </ol>
           <p>
             Được giao <strong>phối hợp</strong>: làm phần của mình và gửi cho người chủ trì (người xử lý chính). Đồng chí không phải trình, không phải báo cáo: việc phối hợp
-            tự hoàn thành khi việc chủ trì được duyệt; chủ trì bị trả lại thì việc phối hợp mở lại.
+            tự hoàn thành khi việc chủ trì được duyệt; chủ trì bị trả lại thì việc phối hợp mở lại. Chỉ cần xem, không phải làm phần nào thì bấm <strong>Đã xem</strong> (mục 4.4).
           </p>
 
           <h3>4.2. Việc lãnh đạo giao trực tiếp, việc đột xuất (không có trên DNIS)</h3>
@@ -350,7 +350,7 @@ export default function Guide() {
 
           <h3>4.3. Nhiệm vụ lãnh đạo giao trong phần mềm</h3>
           <p>
-            Việc vào thẳng mục <strong>Đang làm</strong> (có thông báo), không phải bấm tiếp nhận. Người phối hợp chỉ nhận thông báo và xem. Làm xong thì báo cáo kết
+            Việc vào thẳng mục <strong>Đang làm</strong> (có thông báo), không phải bấm tiếp nhận. Người phối hợp không phải báo cáo, chỉ cần xem thì bấm <strong>Đã xem</strong>. Làm xong thì báo cáo kết
             quả như việc đột xuất. Bị trả lại thì đọc ý kiến, sửa rồi gửi lại ở mục Báo cáo lại kết quả.
           </p>
 
@@ -358,6 +358,7 @@ export default function Guide() {
           <p>
             Việc chỉ cần đọc để biết, không phải nộp gì: ở mục Đang làm bấm nút <strong>Đã xem</strong> (trên nút Lưu trữ, đầu dòng). Lãnh đạo duyệt thì việc xong, nằm ở mục{' '}
             <strong>Đã xem</strong> và không tính vào đánh giá. Lãnh đạo thấy phải nộp thì việc trở lại Đang làm, ghi rõ <strong>cần nộp</strong> văn bản gì; khi đó gửi báo cáo kết quả như thường.
+            Việc <strong>phối hợp</strong> cũng bấm được; nếu lãnh đạo yêu cầu nộp thì gửi cho người xử lý chính, việc hoàn thành theo người xử lý chính.
           </p>
 
           <h3>4.5. Đánh giá</h3>
@@ -494,7 +495,7 @@ export default function Guide() {
               kết quả được phê duyệt. Đề nghị chưa duyệt hoặc không được duyệt thì không tính.
             </dd>
             <dt>Việc phối hợp của tôi sao không có chỗ báo cáo kết quả?</dt>
-            <dd>Người phối hợp không báo cáo riêng: việc tự hoàn thành khi việc chủ trì được duyệt. Phần của mình thì gửi cho người chủ trì.</dd>
+            <dd>Người phối hợp không báo cáo riêng: việc tự hoàn thành khi việc chủ trì được duyệt. Phần của mình thì gửi cho người chủ trì. Chỉ cần xem thì bấm Đã xem.</dd>
             <dt>Việc giao nhầm cho tôi thì sao?</dt>
             <dd>Báo trực tiếp lãnh đạo: giao nhầm thì lãnh đạo huỷ rồi giao lại cho đúng người (việc đã huỷ không tính vào đánh giá).</dd>
             <dt>Vì sao tôi không thấy công việc của người khác?</dt>

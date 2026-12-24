@@ -835,8 +835,8 @@ router.post('/:id/archive', async (req, res) => {
 router.post('/:id/viewed', async (req, res) => {
   const task = await findVisibleTask(req.params.id, req.user);
   if (!sameId(task.assignee, req.user._id)) throw forbidden('Chỉ người được giao việc mới bấm Đã xem được.');
-  if (task.requiredOutput) throw conflict(`Lãnh đạo đã yêu cầu nộp: ${task.requiredOutput.kind}. Đồng chí gửi báo cáo kết quả.`);
-  if (!canMarkViewed(task)) throw conflict('Chỉ bấm Đã xem được với việc đang thực hiện do mình xử lý chính.');
+  if (task.requiredOutput) throw conflict(`Lãnh đạo đã yêu cầu nộp: ${task.requiredOutput.kind}. Đồng chí ${followsMain(task) ? 'gửi cho người xử lý chính' : 'gửi báo cáo kết quả'}.`);
+  if (!canMarkViewed(task)) throw conflict('Chỉ bấm Đã xem được với việc đang thực hiện.');
   const now = new Date();
   await Submission.create({ task: task._id, submittedBy: req.user._id, viewOnly: true, content: 'Đã xem. Việc chỉ cần xem, không phải nộp sản phẩm.', submittedAt: now });
   transition(task, STATUS.NOP, req.user, 'Đã xem: đề nghị không phải nộp sản phẩm', now);

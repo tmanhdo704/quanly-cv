@@ -61,9 +61,9 @@ export const WORKING_STATUSES = ['giao', 'nhan', 'dang_lam'];
 export const OUTPUT_OTHER = 'Khác';
 export const OUTPUT_KINDS = ['Báo cáo', 'Công văn', 'Kế hoạch', 'Tờ trình', 'Quyết định', 'Thông báo', 'Hướng dẫn', 'Chương trình', 'Phương án', 'Đề án', 'Biên bản', 'Giấy mời', OUTPUT_OTHER];
 
-/** Người đang xem bấm "Đã xem" được: việc mình xử lý chính, đang làm, lãnh đạo chưa yêu cầu phải nộp (máy chủ kiểm tra lại). */
+/** Người đang xem bấm "Đã xem" được: việc của mình (xử lý chính hay phối hợp), đang làm, lãnh đạo chưa yêu cầu phải nộp (máy chủ kiểm tra lại). */
 export const canMarkViewed = (t, userId) =>
-  t.assignee?.id === userId && WORKING_STATUSES.includes(t.status) && !(t.role === 'phoi_hop' && t.coordinationOf) && !t.requiredOutput;
+  t.assignee?.id === userId && WORKING_STATUSES.includes(t.status) && !t.requiredOutput;
 
 export const VIEWED_CONFIRM = 'Việc này chỉ cần xem, không phải nộp gì? Lãnh đạo sẽ xem và duyệt.';
 

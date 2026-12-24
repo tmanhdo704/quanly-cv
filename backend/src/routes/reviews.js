@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { OUTPUT_KINDS, OUTPUT_OTHER, REVIEW_RESULT, STATUS, VIEW_STATE } from '../constants.js';
 import { Submission } from '../models/index.js';
 import { Task } from '../models/Task.js';
-import { completeCoordinators } from '../services/coordination.js';
+import { completeCoordinators, followsMain } from '../services/coordination.js';
 import { notify } from '../services/notify.js';
 import { canApproveTask, canViewTask } from '../services/permissions.js';
 import { transition } from '../services/workflow.js';
@@ -71,7 +71,7 @@ submissionsRouter.post('/:id/review', async (req, res) => {
   }
 
   const now = new Date();
-  const demandText = demand ? `Cần nộp: ${data.requiredOutput}${data.comment ? ` – ${data.comment}` : ''}` : null;
+  const demandText = demand ? `Cần nộp${followsMain(task) ? ' cho người xử lý chính' : ''}: ${data.requiredOutput}${data.comment ? ` – ${data.comment}` : ''}` : null;
   submission.review = {
     result: data.result,
     comment: demandText ?? data.comment,
@@ -108,5 +108,13 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     task,
     message: reviewMessage({ task, submission, data, demandText }).slice(0, 1000),
   });
+  // Người phối hợp phải nộp nhưng việc chủ trì đã xong từ trước: hoàn thành theo chủ trì luôn, không để treo.
+  if (demand && followsMain(task)) {
+    const main = await Task.findById(task.coordinationOf);
+    if (main?.status === STATUS.HOAN_THANH) {
+      await completeCoordinators(main, req.user, now);
+      return res.json({ submission, task: serializeTask(await Task.findById(task._id), now) });
+    }
+  }
   res.json({ submission, task: serializeTask(task, now) });
 });

@@ -87,8 +87,8 @@ export function taskVisibilityFilter(user) {
 /** Trạng thái còn trao đổi ý kiến: chờ lãnh đạo duyệt đề nghị. Giao việc là tự nhận, đã nhận thì không trao đổi nữa. */
 export const COMMENT_STATUSES = ['de_nghi'];
 
-/** Bấm "Đã xem" được khi việc đang làm, không phải việc phối hợp, và lãnh đạo chưa yêu cầu phải nộp sản phẩm. */
-export const canMarkViewed = (task) => WORKING_STATUSES.includes(task.status) && !(task.role === 'phoi_hop' && task.coordinationOf) && !task.requiredOutput;
+/** Bấm "Đã xem" được khi việc đang làm (xử lý chính hay phối hợp) và lãnh đạo chưa yêu cầu phải nộp sản phẩm. */
+export const canMarkViewed = (task) => WORKING_STATUSES.includes(task.status) && !task.requiredOutput;
 
 /** Các quyền thao tác, gửi kèm chi tiết công việc để giao diện hiện đúng nút. Backend vẫn kiểm tra lại. */
 export function taskPermissions(user, task, { dnis = false } = {}) {
@@ -97,7 +97,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
   const isAssignee = sameId(task.assignee, user._id);
   const open = !TERMINAL_STATUSES.includes(task.status);
   const request = task.status === 'de_nghi'; // chuyên viên đề nghị ghi nhận việc, chờ lãnh đạo duyệt
-  // Người phối hợp không nhận việc, không gửi ý kiến, không báo cáo: chỉ nhận thông báo và xem. Chỉ người chủ trì làm.
+  // Người phối hợp không nhận việc, không gửi ý kiến, không báo cáo: chỉ nhận thông báo và bấm Đã xem. Chỉ người chủ trì báo cáo.
   const coordinator = task.role === 'phoi_hop' && Boolean(task.coordinationOf);
   const perms = {
     canEdit: manage && open,

@@ -44,8 +44,7 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     // Người phối hợp không gửi ý kiến: việc vào thẳng Đang thực hiện, chỉ xem và nhận thông báo
     const b = (await binh.get(`/api/tasks/${ph}`)).body;
     assert.equal(b.task.status, 'dang_lam');
-    assert.deepEqual([b.permissions.canMarkViewed, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [false, false, false, false]);
-    assert.equal((await binh.post(`/api/tasks/${ph}/viewed`)).status, 409);
+    assert.deepEqual([b.permissions.canMarkViewed, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [true, false, false, false]);
     assert.equal((await binh.post(`/api/tasks/${ph}/comments`).send({ content: 'Ý kiến' })).status, 403);
     assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
     // Giao là chủ trì đã nhận việc thì cũng hết trao đổi ý kiến

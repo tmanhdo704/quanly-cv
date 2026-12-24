@@ -121,7 +121,7 @@ export default function TaskDetail() {
         {task.viewState === 'da_duyet' && <div className="alert alert-info">Lãnh đạo đã duyệt: việc chỉ cần xem, không phải nộp sản phẩm, không tính vào đánh giá.</div>}
         {task.requiredOutput && !['hoan_thanh', 'huy'].includes(task.status) && (
           <div className="alert alert-info">
-            Lãnh đạo yêu cầu nộp: <strong>{task.requiredOutput.kind}</strong>
+            Lãnh đạo yêu cầu nộp{task.role === 'phoi_hop' && task.coordinationOf ? ' cho người xử lý chính' : ''}: <strong>{task.requiredOutput.kind}</strong>
             {task.requiredOutput.note && ` – ${task.requiredOutput.note}`}
           </div>
         )}
@@ -234,7 +234,7 @@ function RoleNote({ task }) {
   const { user } = useAuth();
   const isAssignee = task.assignee?.id === user.id;
   if (isAssignee && task.role === 'phoi_hop' && task.coordinationOf && ['dang_lam', 'tra_lai', 'nop'].includes(task.status)) {
-    return <div className="alert alert-info small">Đồng chí phối hợp việc này.</div>;
+    return <div className="alert alert-info small">Đồng chí phối hợp việc này.{task.status === 'dang_lam' && !task.requiredOutput && ' Chỉ cần xem, không phải làm gì thì bấm Đã xem.'}</div>;
   }
   return null;
 }

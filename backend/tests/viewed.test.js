@@ -100,6 +100,57 @@ describe('Đã xem', () => {
     assert.deepEqual([t.status, t.viewState], ['hoan_thanh', 'da_duyet']);
   });
 
+  const group = async () => {
+    const id = await give({ coordinators: [{ user: u.binh.id, share: 30 }] });
+    return { id, ph: (await get(id)).coordination[0].id };
+  };
+  const finish = async (id) => {
+    assert.equal((await an.post(`/api/tasks/${id}/submissions`).field('content', 'Xong')).status, 201);
+    assert.equal((await review(id, { result: 'dat' })).status, 200);
+  };
+  const state = async (id) => {
+    const { task: t } = await get(id);
+    return [t.status, t.viewState];
+  };
+
+  it('người phối hợp bấm Đã xem: lãnh đạo duyệt là xong phần mình, việc chủ trì không đổi', async () => {
+    const { id, ph } = await group();
+    assert.equal((await an.post(`/api/tasks/${ph}/viewed`)).status, 404); // không phải người phối hợp
+    assert.equal((await binh.post(`/api/tasks/${ph}/viewed`)).status, 201);
+    assert.deepEqual(await state(ph), ['nop', 'cho_duyet']);
+    assert.equal((await review(ph, { result: 'dat' })).status, 200);
+    assert.deepEqual(await state(ph), ['hoan_thanh', 'da_duyet']);
+    assert.deepEqual(await state(id), ['dang_lam', undefined]);
+    await finish(id);
+    assert.deepEqual(await state(ph), ['hoan_thanh', 'da_duyet']); // chủ trì xong sau không đổi phần đã xem
+  });
+
+  it('người phối hợp phải nộp: nộp cho người xử lý chính, hoàn thành theo chủ trì', async () => {
+    const { id, ph } = await group();
+    await binh.post(`/api/tasks/${ph}/viewed`);
+    assert.equal((await review(ph, { result: 'tra_lai', requiredOutput: 'Báo cáo' })).status, 200);
+    const d = await get(ph, binh);
+    assert.deepEqual([d.task.status, d.permissions.canMarkViewed, d.permissions.canSubmit], ['dang_lam', false, false]);
+    assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /Cần nộp cho người xử lý chính: Báo cáo/.test(n.message)));
+    await finish(id);
+    assert.deepEqual(await state(ph), ['hoan_thanh', undefined]);
+  });
+
+  it('chủ trì xong trước: phần phối hợp đã bấm Đã xem vẫn chờ lãnh đạo quyết định, không bị treo', async () => {
+    const a = await group();
+    await binh.post(`/api/tasks/${a.ph}/viewed`);
+    await finish(a.id);
+    assert.deepEqual(await state(a.ph), ['nop', 'cho_duyet']);
+    assert.equal((await review(a.ph, { result: 'dat' })).status, 200);
+    assert.deepEqual(await state(a.ph), ['hoan_thanh', 'da_duyet']);
+    const b = await group();
+    await binh.post(`/api/tasks/${b.ph}/viewed`);
+    await finish(b.id);
+    const r = await review(b.ph, { result: 'tra_lai', requiredOutput: 'Báo cáo' });
+    assert.deepEqual([r.status, r.body.task.status], [200, 'hoan_thanh']);
+    assert.deepEqual(await state(b.ph), ['hoan_thanh', undefined]);
+  });
+
   it('việc từ DNIS và việc cũ còn ở trạng thái "giao" cũng bấm được', async () => {
     const dnis = await give();
     await Task.updateOne({ _id: dnis }, { dnisRef: `x${dnis}|an.dnis` });

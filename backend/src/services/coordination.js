@@ -1,10 +1,11 @@
-import { STATUS } from '../constants.js';
+import { STATUS, VIEW_STATE } from '../constants.js';
 import { Task } from '../models/Task.js';
 import { notify } from './notify.js';
 
 /**
  * Việc phối hợp đi theo việc chủ trì: người chủ trì chịu trách nhiệm, người phối hợp không báo cáo riêng.
  * Chủ trì được duyệt thì các việc phối hợp tự hoàn thành; chủ trì bị trả lại thì mở lại; chủ trì huỷ thì huỷ theo.
+ * Người phối hợp chỉ cần xem thì bấm "Đã xem", lãnh đạo duyệt riêng, không phải chờ chủ trì.
  * Gọi sau khi đã lưu việc chủ trì.
  */
 
@@ -22,6 +23,8 @@ export async function completeCoordinators(main, actor, at = new Date()) {
   const open = await Task.find({ coordinationOf: main._id, status: { $in: [STATUS.GIAO, STATUS.NHAN, STATUS.DANG_LAM, STATUS.NOP, STATUS.TRA_LAI] } });
   const mainLate = !main.deadlineTentative && main.completedAt > main.deadline && !main.objectiveDelay;
   for (const t of open) {
+    // Người phối hợp đã bấm "Đã xem", lãnh đạo chưa duyệt: vẫn chờ lãnh đạo quyết định, không tự tính là có làm.
+    if (t.viewState === VIEW_STATE.CHO_DUYET && main.viewState !== VIEW_STATE.DA_DUYET) continue;
     push(t, STATUS.HOAN_THANH, actor, at, 'Tự hoàn thành theo việc chủ trì đã được duyệt');
     t.followedMain = true;
     t.viewState = main.viewState; // chủ trì được duyệt "Đã xem" thì phần phối hợp cũng chỉ xem
@@ -52,6 +55,7 @@ export async function cancelCoordinators(main, actor, reason, at = new Date()) {
     const note = `Việc chủ trì đã huỷ: ${reason}`.slice(0, 2000);
     push(t, STATUS.HUY, actor, at, note);
     t.cancelReason = note;
+    t.viewState = undefined;
     await t.save();
     await notify({ users: [t.assignee], actor: actor._id, type: 'huy_viec', task: t, message: `Việc phối hợp "${t.title}" đã huỷ theo việc chủ trì: ${reason}` });
   }
