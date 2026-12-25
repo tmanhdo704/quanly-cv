@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS, STAFF_TYPE_LABELS } from '../labels.js';
 import ChangePassword from './ChangePassword.jsx';
@@ -77,8 +76,8 @@ function ThemePicker() {
 /** Trang cá nhân kiểu Cài đặt: thông tin tài khoản và các mục ít dùng hằng ngày (giao diện, đánh giá, danh mục, mật khẩu). */
 export default function Profile() {
   const { user, can, isLeader } = useAuth();
-  const zalo = useApi(() => api.get('/zalo'), []);
-  const dnis = useApi(() => api.get('/dnis-token'), []);
+  const zalo = useApi('/zalo');
+  const dnis = useApi('/dnis-token');
   const rows = [
     ['Tên đăng nhập', user.username],
     ['Chức vụ', user.position],

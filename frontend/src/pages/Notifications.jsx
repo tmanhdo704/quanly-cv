@@ -6,7 +6,7 @@ import { formatDateTime } from '../labels.js';
 
 export default function Notifications() {
   const navigate = useNavigate();
-  const list = useApi(() => api.get('/notifications'), []);
+  const list = useApi('/notifications');
   const changed = () => window.dispatchEvent(new Event('notifications:changed'));
 
   const open = async (n) => {

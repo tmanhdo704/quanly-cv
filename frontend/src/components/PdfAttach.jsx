@@ -11,7 +11,7 @@ const docOption = (d) => `${d.number || '(không số)'} – ${d.summary.slice(0
  * lưu chữ đọc được làm "nội dung văn bản" (để đề xuất giao việc, tìm hạn).
  */
 export default function PdfAttach({ refreshKey }) {
-  const docs = useApi(() => api.get('/documents'), [refreshKey]);
+  const docs = useApi('/documents', { version: refreshKey });
   const [rows, setRows] = useState([]); // { key, file, text, docId, how, reading }
   const [over, setOver] = useState(false);
   const [done, setDone] = useState(null);

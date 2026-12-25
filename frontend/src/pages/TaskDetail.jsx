@@ -25,8 +25,8 @@ import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 export default function TaskDetail() {
   const { id } = useParams();
   const location = useLocation();
-  const detail = useApi(() => api.get(`/tasks/${id}`), [id]);
-  const comments = useApi(() => api.get(`/tasks/${id}/comments`), [id]);
+  const detail = useApi(`/tasks/${id}`);
+  const comments = useApi(`/tasks/${id}/comments`);
   useOnDataChange(() => {
     detail.reload();
     comments.reload();

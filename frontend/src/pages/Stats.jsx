@@ -1,5 +1,5 @@
 import { Link, NavLink, useSearchParams } from 'react-router-dom';
-import { api, qs } from '../api/client.js';
+import { qs } from '../api/client.js';
 import { BarList, ChartCard, DataTable, LineChart, StackedBars } from '../components/charts.jsx';
 import { IconChart, IconDone, IconTasks } from '../components/icons.jsx';
 import { ErrorBox, Loading, useApi } from '../components/ui.jsx';
@@ -56,7 +56,7 @@ export default function Stats() {
   const year = Number(params.get('year')) || thisYear();
   const quarter = Number(params.get('q')) || thisQuarter();
   const value = period === 'quarter' ? `${year}-Q${quarter}` : String(year);
-  const stats = useApi(() => api.get(`/stats${qs({ period, value })}`), [period, value]);
+  const stats = useApi(`/stats${qs({ period, value })}`);
   const { user } = useAuth();
   // Đơn vị viên chức xếp loại theo phiếu năm: không hiện điểm theo công thức công chức.
   const vc = user?.unit?.kind === 'vien_chuc';
@@ -110,7 +110,7 @@ export default function Stats() {
       {stats.loading && !d ? (
         <Loading />
       ) : d ? (
-        <div className={stats.loading ? 'refetching' : ''}>
+        <div className={stats.switching ? 'refetching' : ''}>
           <p className="muted small">
             {d.period.label}{d.closed ? ' · số liệu đã chốt' : ''} · {d.summary.staff} chuyên viên
             {d.summary.leaders ? `, ${d.summary.leaders} lãnh đạo có việc được giao` : ''}

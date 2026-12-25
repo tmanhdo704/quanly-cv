@@ -1,3 +1,5 @@
+import { forgetAll, forgetOne } from './cache.js';
+
 export class ApiError extends Error {
   constructor(status, message, details) {
     super(message);
@@ -63,13 +65,23 @@ async function once(method, url, body) {
 async function request(method, url, body, { onWaking } = {}) {
   const retry = method === 'GET';
   const deadline = Date.now() + 90_000;
+  // Ghi xong thì xoá dữ liệu ghi nhớ; tải mảnh file không đổi gì, đọc thông báo chỉ đổi danh sách thông báo.
+  const forget = () => {
+    if (retry || url.startsWith('/uploads')) return;
+    if (url.startsWith('/notifications')) forgetOne('/notifications');
+    else forgetAll();
+  };
   for (;;) {
     try {
       const data = await once(method, url, body);
+      forget();
       // Thao tác ghi (giao, tiếp nhận, phê duyệt…) xong thì cập nhật ngay số đếm trên thanh bên.
       if (!retry && !url.startsWith('/auth/') && !url.startsWith('/uploads')) window.dispatchEvent(new Event('counts:refresh'));
       return data;
     } catch (err) {
+      // Lỗi giữa chừng vẫn có thể đã ghi được một phần.
+      forget();
+      if (err.status === 401) forgetAll();
       if (err.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event('auth:expired'));
       if (err.status === 428) window.dispatchEvent(new Event('auth:must-change-password'));
       if (!retry || !WAKE_STATUSES.has(err.status) || Date.now() > deadline) {

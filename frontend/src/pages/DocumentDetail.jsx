@@ -265,7 +265,7 @@ function RemoveDocument({ doc, cancelled }) {
 
 export default function DocumentDetail() {
   const { id } = useParams();
-  const d = useApi(() => api.get(`/documents/${id}`), [id]);
+  const d = useApi(`/documents/${id}`);
   useOnDataChange(d.reload);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;

@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { can, getPermissionMatrix, permsFor } from '../services/permissions.js';
-import { resolveUnit } from '../services/units.js';
+import { loadUnits, resolveUnit } from '../services/units.js';
 import { forbidden, HttpError } from '../utils.js';
 
 export const COOKIE_NAME = 'qlcv_token';
@@ -37,12 +37,13 @@ export async function requireAuth(req, _res, next) {
     throw new HttpError(401, 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
   }
 
-  const user = await User.findById(payload.sub);
+  // Ba thứ cần cho mọi yêu cầu, hỏi cùng lúc để không phải chờ lần lượt (danh sách đơn vị có ghi nhớ ngắn).
+  const [user, matrix] = await Promise.all([User.findById(payload.sub), getPermissionMatrix(), loadUnits()]);
   if (!user || !user.active || user.tokenVersion !== payload.v) {
     throw new HttpError(401, 'Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại.');
   }
   // Nạp quyền theo nhóm (admin cấu hình) để các route kiểm tra bằng can(user, 'quyền').
-  user.$locals.perms = permsFor(user.role, await getPermissionMatrix());
+  user.$locals.perms = permsFor(user.role, matrix);
   // Đơn vị đang làm việc: của tài khoản, hoặc (quản trị hệ thống) đơn vị chọn ở thanh đầu trang.
   user.$locals.unit = await resolveUnit(user, req.get('x-unit'));
   req.user = user;

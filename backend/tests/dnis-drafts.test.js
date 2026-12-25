@@ -46,6 +46,11 @@ before(async () => {
 });
 after(async () => ctx?.teardown());
 
+/** Quý chứa hạn của việc: việc được tính vào quý này (cuối quý thì hạn mặc định đã sang quý sau). */
+const quarterOf = (task) => {
+  const [y, m] = vnDay(task.deadline).split('-').map(Number);
+  return `${y}-Q${Math.ceil(m / 3)}`;
+};
 const today = () => fmt(new Date()).slice(0, 10);
 /** Văn bản đến lãnh đạo chuyển cho một người lúc `min` phút trước → việc trong phần mềm. */
 async function assigned(dnisId, number, who, min) {
@@ -113,7 +118,7 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     // Chi tiết việc có các mốc; bảng điểm đếm đủ 2 lần bị trả, chất lượng chưa trừ
     const detail = (await tp.get(`/api/tasks/${t._id}`)).body;
     assert.equal(detail.drafts[0].steps.length, 8);
-    const k = (await tp.get('/api/kpi?period=quarter')).body.rows.find((x) => x.name === 'An');
+    const k = (await tp.get(`/api/kpi?period=quarter&value=${quarterOf(t)}`)).body.rows.find((x) => x.name === 'An');
     assert.deepEqual([k.returns, k.majorReturns], [2, 0]);
   });
 
@@ -219,7 +224,7 @@ describe('Dự thảo trên DNIS → các mốc của công việc', () => {
     const sent = await cuong.post(`/api/tasks/${d.task}/submissions`).field('content', 'Đã xong');
     assert.equal(sent.status, 201, JSON.stringify(sent.body));
     assert.equal((await tp.post(`/api/submissions/${sent.body.submission.id}/review`).send({ result: 'dat' })).status, 200);
-    const k = (await tp.get('/api/kpi?period=quarter')).body.rows.find((x) => x.name === 'Cường');
+    const k = (await tp.get(`/api/kpi?period=quarter&value=${quarterOf(done)}`)).body.rows.find((x) => x.name === 'Cường');
     assert.ok(k.klExtra > 0, 'được cộng vào khối lượng nhận thêm');
     // Người có nhiều việc: lãnh đạo bấm "Là tham mưu"
     await sync().post('/drafts', { rows: [{ dnisId: '9011', summary: 'Phiếu trình tham mưu' }] });

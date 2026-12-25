@@ -128,8 +128,8 @@ function Scores() {
   const value = params.get('value') || currentValue(type);
   const [selected, setSelected] = useState(params.get('user') || null);
 
-  const kpi = useApi(() => api.get(`/kpi${qs({ period: type, value })}`), [type, value]);
-  const formula = useApi(() => api.get('/kpi/formula'), []);
+  const kpi = useApi(`/kpi${qs({ period: type, value })}`);
+  const formula = useApi('/kpi/formula');
   const { busy, error, run } = useAction();
 
   const rows = kpi.data?.rows ?? [];
@@ -305,7 +305,7 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
 }
 
 function UserDetail({ userId, type, value, onChanged, formula }) {
-  const d = useApi(() => api.get(`/kpi/users/${userId}${qs({ period: type, value })}`), [userId, type, value]);
+  const d = useApi(`/kpi/users/${userId}${qs({ period: type, value })}`);
   const [showAll, setShowAll] = useState(false);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
@@ -915,7 +915,7 @@ function YearView() {
   const { user, can } = useAuth();
   const isTP = can('chot_kpi');
   const [year, setYear] = useState(Number(currentValue('year')));
-  const d = useApi(() => api.get(`/kpi/year/${year}`), [year]);
+  const d = useApi(`/kpi/year/${year}`);
   const thisYear = Number(currentValue('year'));
   const years = [];
   for (let y = thisYear; y >= 2025; y--) years.push(y);

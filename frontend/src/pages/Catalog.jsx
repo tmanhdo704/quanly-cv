@@ -97,7 +97,7 @@ const FREQUENCY_SUGGESTIONS = ['1 lần/năm', '2 lần/năm', '4 lần/năm', '
 /** Form thêm/sửa một mục danh mục (trưởng phòng). */
 function CatalogForm({ initial, meta, allItems, onClose, onSaved }) {
   const isNew = !initial?.id;
-  const users = useApi(() => api.get('/users?scope=unit'), []);
+  const users = useApi('/users?scope=unit');
   const [form, setForm] = useState({
     section: initial?.section ?? '',
     task: initial?.task ?? '',
@@ -263,11 +263,8 @@ export default function Catalog() {
   const performer = params.get('performer') || '';
   const complexity = params.get('complexity') || '';
 
-  const meta = useApi(() => api.get('/catalog/meta'), []);
-  const list = useApi(
-    () => api.get(`/catalog${qs({ q: params.get('q'), section, group, performer, complexity })}`),
-    [params.toString()],
-  );
+  const meta = useApi('/catalog/meta');
+  const list = useApi(`/catalog${qs({ q: params.get('q'), section, group, performer, complexity })}`);
   const reload = () => {
     meta.reload();
     list.reload();

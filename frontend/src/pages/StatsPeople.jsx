@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, qs } from '../api/client.js';
+import { qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { ACTIVE_STATUSES } from '../labels.js';
@@ -16,7 +16,7 @@ const GROUPS = [
 ];
 
 function PersonTasks({ person, group, onGroup }) {
-  const list = useApi(() => api.get(`/tasks${qs({ ...group.params, assignee: person.userId, limit: 500 })}`), [person.userId, group.key]);
+  const list = useApi(`/tasks${qs({ ...group.params, assignee: person.userId, limit: 500 })}`, { scope: `${person.userId}|${group.key}` });
   useOnDataChange(list.reload);
   return (
     <section>
@@ -61,7 +61,7 @@ function PersonTasks({ person, group, onGroup }) {
 export default function StatsPeople() {
   const { user, can } = useAuth();
   const [params, setParams] = useSearchParams();
-  const people = useApi(() => api.get('/stats/people'), []);
+  const people = useApi('/stats/people');
   useOnDataChange(people.reload);
   const items = people.data?.items ?? [];
   const person = items.find((p) => p.userId === params.get('nguoi'));

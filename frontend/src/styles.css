@@ -4180,3 +4180,67 @@ details.card > summary { cursor: pointer; }
 .people-groups {
   margin-bottom: var(--sp-3);
 }
+
+/* "Đang tải…" chỉ hiện khi phải chờ thật (quá 1/4 giây), để chuyển mục nhanh không bị nháy chữ. */
+.loading-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  animation: loading-in 0.15s 0.25s both;
+}
+
+.spinner {
+  flex-shrink: 0;
+  width: 1.375em;
+  height: 1.375em;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.refresh-hint {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--card-shadow);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  animation: loading-in 0.15s 0.4s both;
+}
+
+/* Điện thoại: nằm trên thanh điều hướng dưới đáy. */
+@media (max-width: 720px) {
+  .refresh-hint {
+    right: 12px;
+    bottom: calc(var(--bottom-h) + 12px + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Máy đặt "giảm chuyển động": vẫn quay (để biết máy đang chạy) nhưng chậm. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: spin 2s linear infinite !important;
+  }
+}
+
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { ROLE_LABELS } from '../labels.js';
 import { useLiveSync } from '../live.js';
 import { UNIT_KEY } from '../api/client.js';
+import { RefreshHint } from './ui.jsx';
 import {
   IconAll,
   IconArchive,
@@ -311,6 +312,7 @@ export default function Layout() {
         <main id="noi-dung" className="container" tabIndex={-1}>
           <Outlet />
         </main>
+        <RefreshHint />
       </div>
 
       {/* Điện thoại: thanh điều hướng dưới đáy (3 mục chính + "Thêm" mở menu đầy đủ); về trang chủ bằng logo ở thanh trên. */}

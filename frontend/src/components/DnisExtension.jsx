@@ -8,7 +8,7 @@ import { ErrorBox, useAction, useApi } from './ui.jsx';
  * Tiện ích chạy trên máy lãnh đạo/văn thư khi đang mở DNIS: tự đưa văn bản đến và việc lãnh đạo chuyển sang phần mềm.
  */
 export default function DnisExtension() {
-  const status = useApi(() => api.get('/dnis-token'), []);
+  const status = useApi('/dnis-token');
   const [token, setToken] = useState('');
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();

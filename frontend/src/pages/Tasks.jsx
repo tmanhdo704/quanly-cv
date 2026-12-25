@@ -80,12 +80,12 @@ export default function Tasks() {
   // Mục đang làm của cả phòng: chọn người bằng hàng nút kèm số việc; các mục khác dùng ô chọn.
   const byPerson = showAssignee && Boolean(view.byPerson);
 
-  const users = useApi(() => (isLeader ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [isLeader]);
+  const users = useApi(isLeader && '/users?scope=unit');
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [view.key, params.toString()]);
   const list = useApi(
-    () => api.get(`/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, role: role || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, people: byPerson ? '1' : undefined, limit })}`),
-    [view.key, params.toString(), limit],
+    `/tasks${qs({ ...view.params, q: params.get('q'), origin: origin || undefined, role: role || undefined, timing: timing || undefined, assignee: showAssignee ? assignee || undefined : undefined, people: byPerson ? '1' : undefined, limit })}`,
+    { scope: view.key },
   );
   useOnDataChange(list.reload);
 
@@ -262,8 +262,8 @@ export default function Tasks() {
             Đang hiển thị {list.data.items.length}/{list.data.total} công việc.
           </span>
           {limit < 500 && (
-            <button className="btn btn-small" disabled={list.loading} onClick={() => setLimit((l) => Math.min(500, l + PAGE))}>
-              {list.loading ? 'Đang tải…' : 'Xem thêm 100 công việc'}
+            <button className="btn btn-small" disabled={list.switching} onClick={() => setLimit((l) => Math.min(500, l + PAGE))}>
+              {list.switching ? 'Đang tải…' : 'Xem thêm 100 công việc'}
             </button>
           )}
         </div>

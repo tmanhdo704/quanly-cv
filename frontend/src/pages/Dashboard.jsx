@@ -371,7 +371,7 @@ function workTabs({ leader, mine, reload, hasMine, drafts = [] }) {
  */
 export default function Dashboard() {
   const { user, can } = useAuth();
-  const d = useApi(() => api.get('/dashboard'), []);
+  const d = useApi('/dashboard');
   const team = can('xem_toan_phong');
   const today = todayKey();
   const [ym, setYm] = useState(today.slice(0, 7));
@@ -380,21 +380,17 @@ export default function Dashboard() {
   const [tab, setTab] = useState(null);
   const days = monthDays(ym);
   const cal = useApi(
-    () =>
-      api.get(
-        `/tasks${qs({
-          from: days[0].key,
-          to: days.at(-1).key,
-          limit: 500,
-          status: CAL_STATUSES,
-          ...(person === 'toi' ? { assignee: user.id } : person ? { assignee: person } : {}),
-        })}`,
-      ),
-    [ym, person],
+    `/tasks${qs({
+      from: days[0].key,
+      to: days.at(-1).key,
+      limit: 500,
+      status: CAL_STATUSES,
+      ...(person === 'toi' ? { assignee: user.id } : person ? { assignee: person } : {}),
+    })}`,
   );
-  const users = useApi(() => (team ? api.get('/users?scope=unit') : Promise.resolve({ items: [] })), [team]);
+  const users = useApi(team && '/users?scope=unit');
   const leaderView = can('nhap_van_ban') || can('phe_duyet');
-  const drafts = useApi(() => (leaderView ? api.get('/dnis-drafts') : Promise.resolve({ items: [] })), [leaderView]);
+  const drafts = useApi(leaderView && '/dnis-drafts');
   const reloadAll = () => {
     d.reload();
     cal.reload();

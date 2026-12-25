@@ -4,7 +4,7 @@ import { ErrorBox, Loading, useAction, useApi } from '../components/ui.jsx';
 
 /** Bảng phân quyền theo nhóm (chỉ admin): bật/tắt từng chức năng cho Lãnh đạo và Chuyên viên. */
 export default function Permissions() {
-  const data = useApi(() => api.get('/permissions'), []);
+  const data = useApi('/permissions');
   const [matrix, setMatrix] = useState(null);
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();

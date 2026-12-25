@@ -13,7 +13,7 @@ const ratingOf = (t) => (t >= 90 ? 'htxs' : t >= 70 ? 'htt' : t >= 50 ? 'ht' : '
 
 export default function OrgAssessment() {
   const [year, setYear] = useState(thisYear());
-  const d = useApi(() => api.get(`/kpi/org/${year}`), [year]);
+  const d = useApi(`/kpi/org/${year}`);
   const years = [];
   for (let y = thisYear(); y >= 2025; y--) years.push(y);
   return (

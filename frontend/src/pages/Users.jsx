@@ -140,8 +140,8 @@ function UserForm({ initial, units, defaultUnit, onClose, onSaved }) {
 
 export default function Users() {
   const { user: me, refresh } = useAuth();
-  const list = useApi(() => api.get('/users'), []);
-  const unitsApi = useApi(() => api.get('/units'), []);
+  const list = useApi('/users');
+  const unitsApi = useApi('/units');
   const units = unitsApi.data?.items ?? [];
   const [unitFilter, setUnitFilter] = useState('');
   const [editing, setEditing] = useState(null); // null | 'new' | user

@@ -72,7 +72,7 @@ function VcScores() {
   const [params, setParams] = useSearchParams();
   const value = /^\d{4}-Q[1-4]$/.test(params.get('value') ?? '') ? params.get('value') : currentValue('quarter');
   const [selected, setSelected] = useState(params.get('user') || null);
-  const d = useApi(() => api.get(`/kpi/vc-q/${value}`), [value]);
+  const d = useApi(`/kpi/vc-q/${value}`);
   const { busy, error, run } = useAction();
   const rows = d.data?.rows ?? [];
   useEffect(() => {
@@ -216,7 +216,7 @@ function VcScoreTable({ rows, selected, onSelect, me, value }) {
 // ───────────────────────── Phiếu quý một người (Phụ lục II/III) ─────────────────────────
 
 function VcQuarterSheet({ value, userId, onSaved }) {
-  const d = useApi(() => api.get(`/kpi/vc-q/${value}/${userId}`), [value, userId]);
+  const d = useApi(`/kpi/vc-q/${value}/${userId}`);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   return <VcSheetForm data={d.data} value={value} key={d.data.updatedAt ?? 'new'} onSaved={() => (d.reload(), onSaved())} />;
@@ -401,7 +401,7 @@ function VcYearView() {
   const { user, can } = useAuth();
   const isTP = can('chot_kpi');
   const [year, setYear] = useState(thisYear());
-  const d = useApi(() => api.get(`/kpi/vc/${year}`), [year]);
+  const d = useApi(`/kpi/vc/${year}`);
   return (
     <>
       <YearSelect year={year} onChange={setYear} />
@@ -628,7 +628,7 @@ function VcOrgTab() {
 // ───────────────────────── Tập thể đơn vị (Phụ lục I) ─────────────────────────
 
 function VcOrg({ year }) {
-  const d = useApi(() => api.get(`/kpi/vc-org/${year}`), [year]);
+  const d = useApi(`/kpi/vc-org/${year}`);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   return <VcOrgForm data={d.data} year={year} key={d.data.doc.updatedAt ?? 'new'} onSaved={d.reload} />;

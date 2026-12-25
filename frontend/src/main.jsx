@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
+import { Spinner } from './components/ui.jsx';
 import Catalog from './pages/Catalog.jsx';
 import ChangePassword from './pages/ChangePassword.jsx';
 import Profile, { ProfileSection } from './pages/Profile.jsx';
@@ -31,7 +32,10 @@ function Splash() {
   return (
     <div className="splash">
       <img src="/logo.png" alt="" width="48" height="48" />
-      <p>{waking ? 'Máy chủ đang khởi động, vui lòng đợi khoảng 1 phút…' : 'Đang tải…'}</p>
+      <p className="loading-text">
+        <Spinner />
+        {waking ? 'Máy chủ đang khởi động, vui lòng đợi khoảng 1 phút…' : 'Đang tải…'}
+      </p>
     </div>
   );
 }

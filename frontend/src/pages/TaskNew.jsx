@@ -13,7 +13,7 @@ import { ComplexityBadge } from './Catalog.jsx';
  */
 export function useAssignableUsers({ withSelf = false } = {}) {
   const { user } = useAuth();
-  const users = useApi(() => api.get('/users?scope=unit'), []);
+  const users = useApi('/users?scope=unit');
   const items = (users.data?.items ?? []).filter((u) => u.id !== user.id && u.role !== 'admin' && u.active !== false);
   if (withSelf && user.role !== 'admin') items.unshift({ id: user.id, name: 'Tôi tự làm' });
   return { items, loading: users.loading, error: users.error };
@@ -67,7 +67,7 @@ export default function TaskNew() {
   const canSelf = can('tu_ghi_nhan');
   const [selfMode, setSelfMode] = useState(canSelf && (!canAssign || params.get('self') === '1'));
   const catalogId = params.get('catalog');
-  const catalog = useApi(() => (catalogId ? api.get(`/catalog/${catalogId}`) : Promise.resolve(null)), [catalogId]);
+  const catalog = useApi(catalogId && `/catalog/${catalogId}`);
   const item = catalog.data?.item;
   const [matched, setMatched] = useState(false);
   const [form, setForm] = useState({

@@ -58,7 +58,7 @@ export default function Documents() {
   const search = params.get('q') || '';
   const [q, setQ] = useState(search);
   const status = params.get('status') ?? tabs[0][0];
-  const list = useApi(() => api.get(`/documents${qs({ q: search || undefined, status: status || undefined })}`), [search, status]);
+  const list = useApi(`/documents${qs({ q: search || undefined, status: status || undefined })}`);
   useOnDataChange(list.reload);
   const update = (patch) => {
     const next = new URLSearchParams(params);

@@ -8,7 +8,7 @@ import { ErrorBox, useAction, useApi } from './ui.jsx';
  * Kết nối xong, mọi thông báo của phần mềm (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...) bot đều nhắn Zalo kèm link mở việc.
  */
 export default function ZaloConnect() {
-  const status = useApi(() => api.get('/zalo'), []);
+  const status = useApi('/zalo');
   const [notice, setNotice] = useState('');
   const { busy, error, run } = useAction();
   const s = status.data;
