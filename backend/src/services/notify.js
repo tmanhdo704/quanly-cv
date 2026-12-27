@@ -1,3 +1,4 @@
+import { later } from '../background.js';
 import { Notification } from '../models/index.js';
 import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
@@ -25,6 +26,11 @@ export async function notify({ users, type, task, message, actor, dedupeKey }) {
       ...(dedupeKey ? { dedupeKey: `${dedupeKey}:${id}` } : {}),
     });
   }
+  return deliver(docs);
+}
+
+/** Ghi các thông báo đã dựng (một lệnh) rồi gửi Zalo. Trả về số thông báo thực sự được tạo. */
+async function deliver(docs) {
   if (!docs.length) return 0;
 
   let created = docs.length;
@@ -40,21 +46,28 @@ export async function notify({ users, type, task, message, actor, dedupeKey }) {
     fresh = docs.filter((d) => keys.has(d.dedupeKey));
   }
 
-  await deliverExternal(fresh);
+  later(deliverExternal(fresh));
   return created;
 }
+
+/** Nhiều thông báo khác nhau trong một lần (nhắc hạn hằng ngày): items = [{ user, type, task, message, dedupeKey }]. */
+export const notifyMany = (items) =>
+  deliver(items.filter((x) => x.user).map(({ user, task, dedupeKey, ...x }) => ({ ...x, user: String(user), task: task?._id ?? task, ...(dedupeKey ? { dedupeKey: `${dedupeKey}:${user}` } : {}) })));
+
+const ZALO_PARALLEL = 10;
 
 /** Mọi thông báo đều gửi thêm qua Zalo cho người đã kết nối. Lỗi gửi không ảnh hưởng thao tác chính. */
 async function deliverExternal(docs) {
   if (!docs.length) return;
   const users = await User.find({ _id: { $in: docs.map((d) => d.user) }, active: true, 'zalo.chatId': { $type: 'string' } }).select('+zalo');
   if (!users.length) return;
-  const byId = new Map(docs.map((d) => [d.user, d]));
-  await Promise.allSettled(
-    users.map((u) => {
-      const d = byId.get(String(u._id));
+  const chatOf = new Map(users.map((u) => [String(u._id), u.zalo.chatId]));
+  const queue = docs.filter((d) => chatOf.has(d.user));
+  const worker = async () => {
+    for (let d = queue.shift(); d; d = queue.shift()) {
       const link = taskLink(d.task);
-      return sendZalo(u.zalo.chatId, `${d.message}${link ? `\nXem chi tiết: ${link}` : ''}`);
-    }),
-  );
+      await sendZalo(chatOf.get(d.user), `${d.message}${link ? `\nXem chi tiết: ${link}` : ''}`); // tự nuốt lỗi
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(ZALO_PARALLEL, queue.length) }, worker));
 }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, attachFiles, fileUrl } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { emptyRow, rowsError, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
-import { ErrorBox, FileList, Loading, StatusBadge, useAction, useApi } from '../components/ui.jsx';
-import { formatDate, formatDateTime } from '../labels.js';
+import { ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
+import { formatDate, formatDateTime, toDateInput } from '../labels.js';
 import { useOnDataChange } from '../live.js';
 import { DocStatus, Progress } from './Documents.jsx';
 import { isPdf, MAX_CONTENT, pdfToText } from '../pdfText.js';
@@ -50,6 +50,60 @@ function ReadContent({ doc, onChange }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** Sửa thông tin văn bản đã nhập (nhập tay hoặc nhập nhầm). */
+function EditDocument({ doc, onClose, onSaved }) {
+  const day = (d) => (d ? toDateInput(d) : '');
+  const [form, setForm] = useState({
+    summary: doc.summary ?? '',
+    number: doc.number ?? '',
+    issuer: doc.issuer ?? '',
+    issuedDate: day(doc.issuedDate),
+    receivedDate: day(doc.receivedDate),
+    deadline: day(doc.deadline),
+  });
+  const { busy, error, run } = useAction();
+  const field = (k, label, props = {}) => (
+    <Field label={label}>
+      <input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} />
+    </Field>
+  );
+  return (
+    <Modal title="Sửa thông tin văn bản" onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== (/(Date|deadline)$/.test(k) ? day(doc[k]) : (doc[k] ?? ''))));
+            if (Object.keys(changed).length) await api.patch(`/documents/${doc.id}`, changed);
+            onSaved();
+          });
+        }}
+      >
+        <ErrorBox error={error} />
+        <Field label="Trích yếu *">
+          <textarea rows={3} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} required maxLength={1000} />
+        </Field>
+        <div className="grid-2">
+          {field('number', 'Số, ký hiệu', { maxLength: 100 })}
+          {field('issuer', 'Cơ quan ban hành', { maxLength: 300 })}
+          {field('issuedDate', 'Ngày văn bản', { type: 'date' })}
+          {field('receivedDate', 'Ngày đến', { type: 'date' })}
+          {field('deadline', 'Hạn xử lý văn bản', { type: 'date' })}
+        </div>
+        <p className="muted small">Các việc đã giao từ văn bản này giữ nguyên tên và hạn; cần đổi thì sửa ở từng việc.</p>
+        <div className="row">
+          <button className="btn btn-primary" disabled={busy || !form.summary.trim()}>
+            Lưu
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            Huỷ
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -265,15 +319,25 @@ function RemoveDocument({ doc, cancelled }) {
 
 export default function DocumentDetail() {
   const { id } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const d = useApi(`/documents/${id}`);
+  const [editing, setEditing] = useState(false);
+  // Lời báo từ trang trước chỉ hiện một lần: tải lại trang thì không còn.
+  const [flash] = useState(location.state?.flash);
+  useEffect(() => {
+    if (location.state?.flash) navigate({ search: location.search }, { replace: true, state: null });
+  }, [location, navigate]);
   useOnDataChange(d.reload);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
   const { document: doc, tasks, permissions } = d.data;
+  const editable = permissions.canManage && doc.source !== 'dnis'; // văn bản từ DNIS thì thông tin theo DNIS
   const removable = permissions.canManage && tasks.every((t) => t.status === 'huy');
 
   return (
     <div>
+      {flash && <div className="alert alert-error">{flash}</div>}
       <div className="card">
         <div className="detail-head">
           <h1>{doc.summary}</h1>
@@ -322,10 +386,25 @@ export default function DocumentDetail() {
             </dd>
           </div>
         </dl>
-        {removable && (
+        {(editable || removable) && (
           <div className="row">
-            <RemoveDocument doc={doc} cancelled={tasks.length} />
+            {editable && (
+              <button type="button" className="btn" onClick={() => setEditing(true)}>
+                Sửa thông tin
+              </button>
+            )}
+            {removable && <RemoveDocument doc={doc} cancelled={tasks.length} />}
           </div>
+        )}
+        {editing && (
+          <EditDocument
+            doc={doc}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              d.reload();
+            }}
+          />
         )}
         {doc.direction && (
           <div className="review-note">

@@ -9,7 +9,7 @@ import { askFromMessage, doneFromMessage, FILL_MSG, fillBookmarkletHref } from '
 const target = () => (import.meta.env.DEV ? '*' : DNIS_ORIGIN);
 
 /**
- * Trang mở bằng nút "Điền theo Quản lý" trên màn hình Chuyển xử lý của DNIS: tìm văn bản, lấy việc đã chia,
+ * Trang mở bằng nút "Điền theo Rõ Việc" trên màn hình Chuyển xử lý của DNIS: tìm văn bản, lấy việc đã chia,
  * gửi bản điền về DNIS. Mở trực tiếp (không từ DNIS) thì là trang hướng dẫn cài nút.
  */
 export default function DnisFill() {
@@ -125,18 +125,18 @@ export default function DnisFill() {
   );
 }
 
-/** Hướng dẫn cài nút "Điền theo Quản lý". */
+/** Hướng dẫn cài nút "Điền theo Rõ Việc". */
 export function FillHelp() {
   const href = fillBookmarkletHref(window.location.origin);
   return (
     <div className="bookmarklet-help">
-      <h2>Cài nút “Điền theo Quản lý” (một lần)</h2>
+      <h2>Cài nút “Điền theo Rõ Việc” (một lần)</h2>
       <ol className="muted">
         <li>
           Hiện thanh dấu trang: <strong>Ctrl+Shift+B</strong> (⌘⇧B trên Mac).
         </li>
         <li>
-          Kéo nút này thả lên thanh dấu trang: <BookmarkletLink href={href} label="Điền theo Quản lý" />
+          Kéo nút này thả lên thanh dấu trang: <BookmarkletLink href={href} label="Điền theo Rõ Việc" />
         </li>
       </ol>
       <p className="muted small">

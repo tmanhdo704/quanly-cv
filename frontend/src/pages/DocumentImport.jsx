@@ -48,7 +48,7 @@ export default function DocumentImport() {
     );
   };
 
-  // Trang được mở bằng nút "Gửi sang Quản lý" trên DNIS: báo sẵn sàng cho trang DNIS, nhận các dòng bảng.
+  // Trang được mở bằng nút "Gửi sang Rõ Việc" trên DNIS: báo sẵn sàng cho trang DNIS, nhận các dòng bảng.
   const previewRef = useRef(preview);
   previewRef.current = preview;
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function DocumentImport() {
       const nFiles = parsed.filter((r) => r.dnisFiles.length).length;
       previewRef.current(
         parsed,
-        'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý", hoặc dán như cách dưới đây.',
+        'Trang DNIS vừa gửi không có dòng văn bản nào đọc được. Hãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Rõ Việc", hoặc dán như cách dưới đây.',
         nFiles
           ? `Đã nhận danh sách từ DNIS, ${nFiles} văn bản có file đính kèm. Kiểm tra bảng xem trước rồi bấm Nhập: phần mềm sẽ đọc chữ trong file từ DNIS (không lưu file). Giữ trang DNIS mở trong lúc nhập.`
           : 'Đã nhận danh sách từ DNIS (không thấy link file trong bảng, file vẫn tải rồi kéo thả ở mục 2). Kiểm tra bảng xem trước rồi bấm Nhập.',
@@ -253,7 +253,7 @@ export default function DocumentImport() {
   );
 }
 
-/** Hướng dẫn cài nút "Gửi sang Quản lý" lên thanh dấu trang của trình duyệt. */
+/** Hướng dẫn cài nút "Gửi sang Rõ Việc" lên thanh dấu trang của trình duyệt. */
 function BookmarkletHelp() {
   const linkRef = useRef(null);
   const [copied, setCopied] = useState(false);
@@ -273,7 +273,7 @@ function BookmarkletHelp() {
   return (
     <details className="bookmarklet-help">
       <summary>
-        <strong>Cách nhanh: nút “Gửi sang Quản lý” trên DNIS</strong> (cài một lần)
+        <strong>Cách nhanh: nút “Gửi sang Rõ Việc” trên DNIS</strong> (cài một lần)
       </summary>
       <ol className="muted">
         <li>
@@ -289,15 +289,15 @@ function BookmarkletHelp() {
               window.alert('Hãy kéo nút này lên thanh dấu trang (không bấm ở đây). Sau đó bấm nút đó khi đang ở trang DNIS.');
             }}
           >
-            Gửi sang Quản lý
+            Gửi sang Rõ Việc
           </a>
         </li>
         <li>
-          Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>, bấm nút <strong>Gửi sang Quản lý</strong> trên thanh dấu trang. Trang này
+          Từ nay: đăng nhập DNIS như thường, mở danh sách <strong>Văn bản Cá nhân chờ xử lý</strong>, bấm nút <strong>Gửi sang Rõ Việc</strong> trên thanh dấu trang. Trang này
           sẽ tự mở với danh sách đã điền sẵn, chỉ việc kiểm tra rồi bấm Nhập.
         </li>
         <li>
-          Giao việc xong, dùng thêm nút <Link to="/van-ban/dien-dnis">Điền theo Quản lý</Link> để DNIS tự tích người xử lý ở màn hình Chuyển xử lý.
+          Giao việc xong, dùng thêm nút <Link to="/van-ban/dien-dnis">Điền theo Rõ Việc</Link> để DNIS tự tích người xử lý ở màn hình Chuyển xử lý.
         </li>
       </ol>
       <p className="muted small">

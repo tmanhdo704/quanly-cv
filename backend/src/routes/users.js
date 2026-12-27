@@ -2,15 +2,18 @@ import bcrypt from 'bcryptjs';
 import { dnisKey } from '../services/dnisLog.js';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLE_VALUES, ROLES, STAFF_TYPES } from '../constants.js';
+import { ACTIVE_STATUSES, ROLE_VALUES, ROLES, STAFF_TYPES, STATUS } from '../constants.js';
 import { requireRole } from '../middleware/auth.js';
 import { env } from '../config/env.js';
+import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { BCRYPT_ROUNDS, initialPassword, passwordSchema, usernameSchema } from '../services/accounts.js';
 import { isAdmin } from '../services/permissions.js';
 import { badRequest, conflict, notFound, objectId, parse, sameId } from '../utils.js';
 import { Unit } from '../models/index.js';
 import { clearUnitCache, loadUnits, unitFilter, unitIdOf } from '../services/units.js';
+
+const OPEN_STATUSES = [...ACTIVE_STATUSES, STATUS.NOP, STATUS.DE_NGHI];
 
 const router = Router();
 // Quản lý tài khoản: chỉ admin.
@@ -102,7 +105,7 @@ const updateSchema = z.object({
 router.patch('/:id', onlyAdmin, async (req, res) => {
   const id = parse(objectId, req.params.id);
   const data = parse(updateSchema, req.body);
-  const user = await User.findById(id);
+  const user = await User.findById(id).select('+dnisSync');
   if (!user) throw notFound('Không tìm thấy người dùng.');
   await assertNotLastAdmin(user, data);
 
@@ -113,7 +116,13 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
 
   if (data.unit !== undefined || data.role !== undefined) {
     const unit = await checkUnit(role, data.unit !== undefined ? data.unit : user.unit);
-    if (!sameId(unit, user.unit)) user.tokenVersion += 1; // đổi đơn vị: đăng nhập lại để nạp đúng dữ liệu
+    if (!sameId(unit, user.unit) && !(unit && user.unit == null && sameId(unit, (await loadUnits()).defaultId))) {
+      // Việc nằm lại đơn vị cũ: người đã chuyển đi không mở được, lãnh đạo cũ không thấy họ trong danh sách.
+      const open = await Task.countDocuments({ assignee: user._id, status: { $in: OPEN_STATUSES } });
+      if (open) throw conflict(`${user.name} còn ${open} việc chưa xong ở đơn vị hiện tại. Đề nghị lãnh đạo chuyển giao hoặc hoàn thành các việc này trước khi đổi đơn vị.`);
+      user.tokenVersion += 1; // đổi đơn vị: đăng nhập lại để nạp đúng dữ liệu
+      user.dnisSync = undefined;
+    }
     user.unit = unit ?? undefined;
   }
   const roleChanged = role !== user.role;
@@ -127,7 +136,10 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
   }
   if (data.dnisUsername !== undefined) user.dnisUsername = data.dnisUsername || undefined;
   // Khoá tài khoản hoặc đổi vai trò thì các phiên đang đăng nhập phải đăng nhập lại.
-  if (roleChanged || deactivated) user.tokenVersion += 1;
+  if (roleChanged || deactivated) {
+    user.tokenVersion += 1;
+    user.dnisSync = undefined; // mã kết nối tiện ích DNIS cũng hết hiệu lực
+  }
   await user.save();
 
   res.json({ user });
@@ -135,12 +147,13 @@ router.patch('/:id', onlyAdmin, async (req, res) => {
 
 router.post('/:id/reset-password', onlyAdmin, async (req, res) => {
   const id = parse(objectId, req.params.id);
-  const user = await User.findById(id);
+  const user = await User.findById(id).select('+dnisSync');
   if (!user) throw notFound('Không tìm thấy người dùng.');
   const password = initialPassword();
   user.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   user.mustChangePassword = env.forcePasswordChange;
   user.tokenVersion += 1;
+  user.dnisSync = undefined; // cấp lại mật khẩu thường do nghi lộ: huỷ luôn mã kết nối tiện ích DNIS
   await user.save();
   res.json({ temporaryPassword: password });
 });

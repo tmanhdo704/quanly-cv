@@ -202,7 +202,7 @@ export function computeGeneral(deductions = []) {
 
 /** Kiểm tra một dòng mức trừ: hành vi có trong bảng và tiêu chí được chọn phù hợp với hành vi. */
 export function validateDeduction(d) {
-  const rule = DEDUCTION_RULE_MAP[d.rule];
+  const rule = Object.hasOwn(DEDUCTION_RULE_MAP, d.rule) ? DEDUCTION_RULE_MAP[d.rule] : null;
   if (!rule) return 'Hành vi trừ điểm không có trong bảng mức trừ.';
   if (!rule.criteria.includes(d.criterion)) return `Hành vi này chỉ trừ ở tiêu chí ${rule.criteria.join(', ')}.`;
   return null;

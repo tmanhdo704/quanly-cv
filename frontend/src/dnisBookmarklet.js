@@ -1,5 +1,5 @@
 /**
- * Nút "Gửi sang Quản lý" (bookmarklet) dùng trên DNIS.
+ * Nút "Gửi sang Rõ Việc" (bookmarklet) dùng trên DNIS.
  *
  * Người dùng tự đăng nhập DNIS (tự gõ captcha), mở danh sách Văn bản đến rồi bấm nút trên thanh dấu trang.
  * Đoạn mã chạy trong trang DNIS đang mở: đọc chữ trong các dòng bảng (kể cả bảng nằm trong khung/iframe)
@@ -119,7 +119,7 @@ function dnisSend(APP, PATH, M) {
   };
   walk(window);
   if (!rows.length) {
-    alert('Không thấy bảng văn bản trên trang này.\nHãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Quản lý".');
+    alert('Không thấy bảng văn bản trên trang này.\nHãy mở danh sách "Văn bản đến" trên DNIS rồi bấm lại nút "Gửi sang Rõ Việc".');
     return;
   }
   window.__qlcvDnis = { type: M.ROWS, v: 3, rows: rows.slice(0, 500), files: files.slice(0, 500) };
@@ -312,7 +312,7 @@ export function fetchDnisFiles(opener, ids, onResult, { ackMs = 15000, perIdMs =
       clearTimeout(timer);
       const why = acked
         ? 'Không nhận được file (trang DNIS đã đóng hoặc mất kết nối)'
-        : 'Trang DNIS không phản hồi. Hãy tải lại trang DNIS (F5), bấm lại nút "Gửi sang Quản lý" rồi bấm Nhập để lấy file';
+        : 'Trang DNIS không phản hồi. Hãy tải lại trang DNIS (F5), bấm lại nút "Gửi sang Rõ Việc" rồi bấm Nhập để lấy file';
       for (const id of waiting) onResult(id, [], [why]);
       resolve();
     };

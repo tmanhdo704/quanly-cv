@@ -70,6 +70,8 @@ export default function Tasks() {
   const raw = params.get('tab') || defaultView(isLeader);
   const view = views.find((v) => v.key === raw) ?? views.find((v) => v.key === (isLeader ? raw : LEGACY[raw])) ?? views.find((v) => v.key === defaultView(isLeader));
   const [q, setQ] = useState(params.get('q') || '');
+  // Đổi mục thì ô tìm theo đúng bộ lọc đang áp dụng, không giữ chữ của mục trước.
+  useEffect(() => setQ(params.get('q') || ''), [params.get('q'), view.key]);
   const assignee = params.get('assignee') || '';
   const timing = view.timing && ['dung_han', 'tre_han'].includes(params.get('han')) ? params.get('han') : '';
   const origin = ORIGINS.some((o) => o.key && o.key === params.get('nguon')) ? params.get('nguon') : '';
@@ -91,14 +93,17 @@ export default function Tasks() {
 
   const [rowError, setRowError] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  // Vừa lưu trữ: báo tên việc và cho hoàn tác, phòng bấm nhầm.
+  const [moved, setMoved] = useState(null);
+  useEffect(() => setMoved(null), [view.key]);
   const restoring = view.key === 'luu-tru';
   const rowAction = async (t, path, body) => {
     setRowError(null);
     setBusyId(t.id);
     try {
       await api.post(`/tasks/${t.id}/${path}`, body);
+      if (path === 'archive') setMoved({ t, archived: body.archived });
       list.reload();
-      window.dispatchEvent(new Event('counts:refresh'));
     } catch (e) {
       setRowError(e);
     } finally {
@@ -197,7 +202,7 @@ export default function Tasks() {
           update({ q: q.trim() });
         }}
       >
-        <input type="search" placeholder="Tìm theo tên công việc…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" aria-label="Tìm theo tên công việc" placeholder="Tìm theo tên công việc…" value={q} onChange={(e) => setQ(e.target.value)} />
         {showAssignee && !byPerson && (
           <select value={assignee} onChange={(e) => update({ assignee: e.target.value })} aria-label="Lọc theo người thực hiện">
             <option value="">Mọi người thực hiện</option>
@@ -224,6 +229,24 @@ export default function Tasks() {
       </form>
 
       <ErrorBox error={list.error || rowError} />
+      {moved && (
+        <div className="alert alert-info row-between" role="status">
+          <span>
+            {moved.archived ? 'Đã chuyển vào Lưu trữ' : 'Đã bỏ lưu trữ'}: <strong>{moved.t.title}</strong>
+          </span>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busyId === moved.t.id}
+            onClick={async () => {
+              await rowAction(moved.t, 'archive', { archived: !moved.archived });
+              setMoved(null);
+            }}
+          >
+            Hoàn tác
+          </button>
+        </div>
+      )}
       {list.loading && !list.data ? (
         <Loading />
       ) : list.data?.items.length ? (

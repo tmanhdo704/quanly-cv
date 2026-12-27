@@ -1,22 +1,40 @@
 import { useEffect, useState } from 'react';
+import { cacheGeneration, recall, remember } from '../api/cache.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { DEFAULT_LEVEL_POINTS, LEVEL_LABELS, LEVEL_MAX_POINTS, LEVELS } from '../labels.js';
 import { Field } from './ui.jsx';
 
 /** Điểm gợi ý theo nhóm do lãnh đạo đặt ở trang Đánh giá (mặc định 50/110/220/320/420). */
-let cached = null;
+const FORMULA = '/kpi/formula';
+let asking = null; // lượt hỏi đang chạy: trang và ô nhập cùng cần thì chỉ hỏi máy chủ một lần
+
+function askFormula() {
+  const known = recall(FORMULA);
+  if (known) return Promise.resolve(known);
+  const gen = cacheGeneration();
+  asking ??= api
+    .get(FORMULA)
+    .then((f) => {
+      remember(FORMULA, f, gen);
+      return f;
+    })
+    .finally(() => {
+      asking = null;
+    });
+  return asking;
+}
+
 export function useGroupPoints() {
-  const [points, setPoints] = useState(cached ?? DEFAULT_LEVEL_POINTS);
+  const [points, setPoints] = useState(() => recall(FORMULA)?.groupPoints ?? DEFAULT_LEVEL_POINTS);
   useEffect(() => {
-    if (cached) return;
-    api
-      .get('/kpi/formula')
-      .then((f) => {
-        cached = f.groupPoints;
-        setPoints(f.groupPoints);
-      })
+    let alive = true;
+    askFormula()
+      .then((f) => alive && setPoints(f.groupPoints))
       .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
   return points;
 }

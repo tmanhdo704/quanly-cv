@@ -1,5 +1,6 @@
 import path from 'node:path';
 import multer from 'multer';
+import { later } from '../background.js';
 import { env } from '../config/env.js';
 import { PendingUpload, UploadChunk } from '../models/index.js';
 import { badRequest } from '../utils.js';
@@ -25,7 +26,7 @@ export function uploadFiles(field = 'files') {
       file.originalname = fixFileName(file.originalname);
       const ext = path.extname(file.originalname).toLowerCase();
       if (!ALLOWED_EXT.has(ext)) {
-        return cb(badRequest(`Không nhận loại file ${ext || '(không có đuôi)'}.`));
+        return cb(badRequest(`Không nhận loại file ${ext || '(không có đuôi)'}.${['.heic', '.heif'].includes(ext) ? ' Ảnh chụp từ iPhone: đổi sang JPG hoặc chụp màn hình ảnh rồi gửi.' : ''}`));
       }
       cb(null, true);
     },
@@ -52,6 +53,8 @@ const idList = (value) => {
 };
 
 export async function assembleUploads(req, res, next) {
+  const empty = (req.files ?? []).find((f) => !f.size);
+  if (empty) throw badRequest(`File "${empty.originalname}" không có nội dung (0 byte). Kiểm tra lại file rồi chọn lại.`);
   const ids = [...new Set(idList(req.body?.uploadIds))];
   if (!ids.length) return next();
   if (ids.some((id) => !/^[a-f0-9]{24}$/i.test(id))) throw badRequest('Mã file tải lên không hợp lệ.');
@@ -71,7 +74,7 @@ export async function assembleUploads(req, res, next) {
   // Gửi thành công thì dọn mảnh tạm; lỗi thì để người dùng thử lại (tự hết hạn sau 2 giờ).
   res.on('finish', () => {
     if (res.statusCode >= 400) return;
-    Promise.allSettled([PendingUpload.deleteMany({ _id: { $in: ids } }), UploadChunk.deleteMany({ upload: { $in: ids } })]);
+    later(Promise.all([PendingUpload.deleteMany({ _id: { $in: ids } }), UploadChunk.deleteMany({ upload: { $in: ids } })]));
   });
   next();
 }

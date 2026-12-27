@@ -98,7 +98,7 @@ export default function StatsPeople() {
             <PersonTasks person={person} group={group} onGroup={(k) => go(person.userId, k)} />
           ) : (
             <div className="table-wrap">
-              <table className="data-table people-table">
+              <table className="data-table responsive people-table">
                 <thead>
                   <tr>
                     <th>Họ tên</th>
@@ -111,13 +111,13 @@ export default function StatsPeople() {
                 <tbody>
                   {items.map((p) => (
                     <tr key={p.userId}>
-                      <td>
+                      <td className="col-title">
                         <Link to={qs({ nguoi: p.userId })}>{nameOf(p)}</Link>
                       </td>
-                      <td className="num">{cell(p, GROUPS[0])}</td>
-                      <td className="num">{p.late ? <span className="danger">{p.late}</span> : <span className="muted">0</span>}</td>
-                      <td className="num">{cell(p, GROUPS[1])}</td>
-                      <td className="num">{cell(p, GROUPS[2])}</td>
+                      <td className="num" data-label="Đang làm">{cell(p, GROUPS[0])}</td>
+                      <td className="num" data-label="Trễ hạn, chưa xong">{p.late ? <span className="danger">{p.late}</span> : <span className="muted">0</span>}</td>
+                      <td className="num" data-label="Chờ duyệt">{cell(p, GROUPS[1])}</td>
+                      <td className="num" data-label="Đã hoàn thành">{cell(p, GROUPS[2])}</td>
                     </tr>
                   ))}
                 </tbody>

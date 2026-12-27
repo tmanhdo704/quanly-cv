@@ -113,7 +113,7 @@ function Workload({ rows }) {
             </td>
             <td>{r.inProgress ? <Link to={`/viec?tab=dang-xu-ly&assignee=${r.userId}`}>{r.inProgress}</Link> : <span className="muted">0</span>}</td>
             <td>{r.waitingReview ? <Link to={`/viec?tab=cho-duyet&assignee=${r.userId}`}>{r.waitingReview}</Link> : <span className="muted">0</span>}</td>
-            <td>{r.doneThisMonth ? <Link to={`/viec?tab=hoan-thanh&assignee=${r.userId}`}>{r.doneThisMonth}</Link> : <span className="muted">0</span>}</td>
+            <td>{r.doneThisMonth || <span className="muted">0</span>}</td>
           </tr>
         ))}
       </tbody>
@@ -155,10 +155,12 @@ function Summary({ leader, mine, kpi, onTab, isAdmin }) {
   let parts;
   if (leader) {
     const requests = leader.messages.length;
-    const pending = leader.toReview.length + requests;
+    const newDocs = leader.documentsWaiting;
+    const pending = leader.toReview.length + requests + newDocs;
     const working = leader.workload.reduce((s, r) => s + r.inProgress, 0);
     title = isAdmin ? `Đơn vị đang có ${working} việc thực hiện` : pending ? `Có ${pending} việc chờ anh/chị xử lý` : 'Không có việc nào chờ xử lý';
     parts = [
+      { n: newDocs, text: 'văn bản chờ giao', tab: 'van-ban' },
       { n: leader.toReview.length, text: 'chờ phê duyệt', tab: 'duyet' },
       { n: requests, text: 'ý kiến', tab: 'de-nghi' },
       { n: working, text: 'đang thực hiện', tab: 'theo-nguoi', always: true },
@@ -170,7 +172,7 @@ function Summary({ leader, mine, kpi, onTab, isAdmin }) {
     title = todo ? `Còn ${todo} việc cần làm` : 'Không còn việc nào cần làm';
     parts = [
       { n: mine.waitingReview.length, text: 'chờ phê duyệt', tab: 'cho-duyet' },
-      ...(next ? [{ label: `việc gần nhất hạn ${formatDate(next.deadline)}`, tab: daysUntil(next.deadline) <= 2 ? 'chu-y' : 'dang-lam' }] : []),
+      ...(next ? [{ label: `việc gần nhất hạn ${formatDate(next.deadline)}`, tab: mine.dueSoon.some((t) => t.id === next.id) ? 'chu-y' : 'dang-lam' }] : []),
     ];
   }
   const shown = parts.filter((p) => p.label || p.n || p.always);
@@ -397,10 +399,7 @@ export default function Dashboard() {
     drafts.reload();
   };
   useOnDataChange(reloadAll);
-  const reload = () => {
-    reloadAll();
-    window.dispatchEvent(new Event('notifications:changed'));
-  };
+  const reload = reloadAll; // số đếm trên menu: client.js tự hỏi lại sau mỗi lần ghi
 
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;

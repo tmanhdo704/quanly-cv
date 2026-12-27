@@ -4,10 +4,10 @@ import { ACTIVE_STATUSES, KPI_EXCLUDED_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS, V
 import { requirePerm } from '../middleware/auth.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { classifyTask, currentPeriodValue, OUTCOME } from '../services/kpi.js';
-import { getKpi } from '../services/kpiStore.js';
+import { classifyTask, currentPeriodValue, OUTCOME, periodRange } from '../services/kpi.js';
+import { computeLiveKpi, getKpi } from '../services/kpiStore.js';
 import { parse, VN_OFFSET_MS } from '../utils.js';
-import { unitFilter, unitIdOf } from '../services/units.js';
+import { unitFilter, unitIdOf, unitOfUser } from '../services/units.js';
 
 /**
  * Số liệu cho trang Thống kê (biểu đồ) của lãnh đạo, trong một lần gọi.
@@ -28,7 +28,12 @@ const round = (n, f = 10) => Math.round(n * f) / f;
 router.get('/', async (req, res) => {
   const { period, value } = parse(querySchema, req.query);
   const now = new Date();
-  const kpi = await getKpi(period, value ?? currentPeriodValue(period, now), now, unitIdOf(req.user));
+  const key = value ?? currentPeriodValue(period, now);
+  // Bản chốt của đơn vị viên chức chỉ có điểm theo phiếu, không có số việc: thống kê luôn đếm trực tiếp.
+  const kpi =
+    unitOfUser(req.user)?.kind === 'vien_chuc'
+      ? { period: periodRange(period, key), closed: false, ...(await computeLiveKpi(periodRange(period, key), now, unitIdOf(req.user))) }
+      : await getKpi(period, key, now, unitIdOf(req.user));
   const { start, end } = kpi.period;
 
   // Các tháng trong kỳ.
@@ -48,7 +53,7 @@ router.get('/', async (req, res) => {
     status: { $nin: KPI_EXCLUDED_STATUSES },
     $or: [{ assignedAt: { $gte: start, $lt: end } }, { completedAt: { $gte: start, $lt: end } }, { deadline: { $gte: start, $lt: end } }],
   })
-    .select('status deadline assignedAt completedAt catalog.section')
+    .select('status deadline deadlineTentative assignedAt completedAt catalog.section')
     .lean();
 
   const sections = new Map();

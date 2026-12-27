@@ -120,3 +120,11 @@ export async function saveUploadedFiles(files, { user, task, document, kind }) {
     throw err;
   }
 }
+
+/** Xoá hẳn các file (bản ghi và nội dung trên kho). */
+export async function removeFiles(files) {
+  if (!files?.length) return;
+  const storage = await getStorage();
+  await Promise.all(files.map((f) => storage.remove(f.key)));
+  await StoredFile.deleteMany({ _id: { $in: files.map((f) => f._id) } });
+}

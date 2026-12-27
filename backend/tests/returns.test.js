@@ -32,7 +32,9 @@ async function submit(id) {
   return (await get(id)).submissions[0].id;
 }
 const review = (sid, body) => tp.post(`/api/submissions/${sid}/review`).send(body);
-const row = async (name) => (await tp.get('/api/kpi?period=quarter')).body.rows.find((r) => r.name === name);
+// Quý chứa hạn của việc thử (hạn 5 ngày tới): cuối quý thì hạn đã sang quý sau.
+const dueQuarter = `${day(5).slice(0, 4)}-Q${Math.ceil(Number(day(5).slice(5, 7)) / 3)}`;
+const row = async (name) => (await tp.get(`/api/kpi?period=quarter&value=${dueQuarter}`)).body.rows.find((r) => r.name === name);
 const ret = (id, body = {}) => tp.post(`/api/tasks/${id}/returns`).send({ at: day(0), source: 'van_thu', note: 'Sai thể thức', major: false, ...body });
 
 describe('Ghi nhận mọi lần bị trả, chỉ trừ sai sót lớn', () => {

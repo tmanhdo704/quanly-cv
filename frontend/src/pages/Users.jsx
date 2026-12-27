@@ -279,7 +279,7 @@ function UnitsCard({ units, onChange }) {
       </div>
       <ErrorBox error={error} />
       <div className="table-wrap">
-        <table className="data-table">
+        <table className="data-table responsive">
           <thead>
             <tr>
               <th>Tên cơ quan, đơn vị</th>
@@ -293,16 +293,16 @@ function UnitsCard({ units, onChange }) {
           <tbody>
             {units.map((u) => (
               <tr key={u.id}>
-                <td>
+                <td className="col-title">
                   <strong>{u.name}</strong>
                   {u.agency && <div className="muted small">{u.agency}</div>}
                 </td>
-                <td>
+                <td data-label="Mã">
                   <code>{u.code}</code>
                 </td>
-                <td>{u.kind === 'vien_chuc' ? 'Viên chức (NĐ 233)' : 'Công chức (NĐ 335)'}</td>
-                <td className="num">{u.users}</td>
-                <td>{u.active ? <span className="badge status-hoan_thanh">Đang sử dụng</span> : <span className="badge outcome-chua_den_han">Tạm ẩn</span>}</td>
+                <td data-label="Loại đánh giá">{u.kind === 'vien_chuc' ? 'Viên chức (NĐ 233)' : 'Công chức (NĐ 335)'}</td>
+                <td className="num" data-label="Tài khoản">{u.users}</td>
+                <td data-label="Trạng thái">{u.active ? <span className="badge status-hoan_thanh">Đang sử dụng</span> : <span className="badge outcome-chua_den_han">Tạm ẩn</span>}</td>
                 <td className="nowrap">
                   <button className="btn btn-small" onClick={() => setEditing(u)}>
                     Sửa

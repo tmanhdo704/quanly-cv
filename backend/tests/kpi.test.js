@@ -142,11 +142,11 @@ describe('Chấm theo Hướng dẫn của UBND xã: a, b, c; lãnh đạo; hợ
   it('công chức: a, b, c, điểm kết quả = (a + b + c)/3 × 70, tổng = chung + kết quả', () => {
     const r = row('an');
     assert.deepEqual([r.klGiao, r.klHT, r.klCL, r.klTD, r.klExtra], [74, 58, 52.5, 53, 16]);
-    assert.deepEqual([r.a, r.b, r.c], [78.4, 70.9, 71.6]);
-    assert.equal(r.taskRate, 73.63);
-    assert.equal(r.taskPoints, 51.54);
+    assert.deepEqual([r.a, r.b, r.c], [78.38, 70.95, 71.62]);
+    assert.equal(r.taskRate, 73.65);
+    assert.equal(r.taskPoints, 51.55);
     assert.deepEqual([r.generalPoints, r.generalDefault], [30, true]);
-    assert.equal(r.totalPoints, 81.54);
+    assert.equal(r.totalPoints, 81.55);
     assert.equal(r.rating, 'htt');
   });
 
@@ -175,9 +175,9 @@ describe('Chấm theo Hướng dẫn của UBND xã: a, b, c; lãnh đạo; hợ
   it('lãnh đạo: gộp khối lượng phụ trách, d theo công chức dưới 50 điểm, đ và e', () => {
     const r = row('tp');
     assert.deepEqual([r.klGiao, r.klHT, r.klCL, r.klTD], [110, 84, 78.5, 79]);
-    assert.deepEqual([r.a, r.b, r.c, r.d, r.dd, r.e], [76.4, 71.4, 71.8, 50, 100, 50]);
+    assert.deepEqual([r.a, r.b, r.c, r.d, r.dd, r.e], [76.36, 71.36, 71.82, 50, 100, 50]);
     assert.deepEqual(r.belowStandard, ['Cường']);
-    assert.equal(r.taskRate, 69.93);
+    assert.equal(r.taskRate, 69.92);
     assert.equal(r.taskPoints, 48.95);
     assert.equal(r.totalPoints, 78.95);
     assert.equal(rows[0].userId, 'tp'); // lãnh đạo xếp đầu bảng

@@ -119,7 +119,7 @@ export default function Guide() {
             </li>
             <li>
               <strong>Nhận mọi thông báo qua Zalo</strong> (giao việc, nhắc hạn, duyệt, trả lại, trao đổi; nên làm, để không bỏ sót việc): bấm <strong>chuông</strong> (<Link to="/thong-bao">Thông báo</Link>), ở khung{' '}
-              <strong>Nhận tin Zalo</strong> bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong. Việc sắp đến hạn được nhắc lúc <strong>7 giờ sáng</strong>
+              <strong>Nhận tin Zalo</strong> bấm <B primary>Lấy mã kết nối</B>, gửi mã 6 số cho bot Zalo của phần mềm. Bot trả lời "Đã kết nối" là xong. Việc sắp đến hạn được nhắc lúc <strong>7 giờ sáng</strong>{' '}
               hôm trước và đúng ngày hạn.
             </li>
             <li>
@@ -278,7 +278,7 @@ export default function Guide() {
           <h3>3.5. Khi phần mềm chưa ghi (đồng bộ lỗi)</h3>
           <p>
             Đã làm trên DNIS mà sau 5–10 phút phần mềm vẫn chưa ghi: trước hết bấm <strong>Đồng bộ ngay</strong> ở tiện ích. Vẫn chưa được thì ghi tay ở trang việc (Phê
-            duyệt, Trả lại, Ghi lần bị trả) hoặc trang văn bản (Giao việc). Phần mềm hỏi lại <strong>"đã làm trên DNIS chưa"</strong> trước khi ghi; ghi tay rồi thì lần
+            duyệt, Trả lại) hoặc trang văn bản (Giao việc). Phần mềm hỏi lại <strong>"đã làm trên DNIS chưa"</strong> trước khi ghi; ghi tay rồi thì lần
             đồng bộ sau không ghi trùng.
           </p>
 
@@ -340,11 +340,11 @@ export default function Guide() {
           <ol className="steps">
             <li>
               Lãnh đạo giao miệng, giao riêng mà chưa nhập vào phần mềm: bấm <B primary>Ghi nhận việc</B> ở Trang chủ hoặc trang Đang làm. Nhập tên việc, hạn xử lý; ở phần nội dung ghi
-              rõ lãnh đạo nào giao, giao ngày nào. Việc có trong <Link to="/danh-muc">Danh mục</Link> thì chọn từ danh mục để có sẵn nhóm, điểm. Bấm <B primary>Gửi đề nghị</B>.
+              rõ lãnh đạo nào giao, giao ngày nào. Việc có trong <Link to="/danh-muc">Danh mục</Link> thì bấm <B>Ghi nhận việc</B> ngay ở mục đó để có sẵn nhóm, điểm. Bấm <B primary>Gửi đề nghị</B>.
             </li>
             <li>
-              Đề nghị nằm ở mục <strong>Chờ duyệt</strong> tới khi lãnh đạo duyệt. Được duyệt thì việc vào <strong>Đang thực hiện</strong>; không được duyệt thì có thông báo
-              kèm lý do.
+              Đề nghị nằm ở mục <strong>Chờ phê duyệt</strong> tới khi lãnh đạo duyệt. Được duyệt thì việc vào <strong>Đang làm</strong>; không được duyệt thì có thông báo
+              kèm lý do và nằm ở mục <strong>Đã huỷ, không duyệt</strong>.
             </li>
             <li>
               Làm xong: mở việc, ở mục <strong>Báo cáo kết quả thực hiện</strong> nhập tóm tắt, đính kèm văn bản, bấm <B primary>Gửi báo cáo kết quả</B>. Lãnh đạo phê
@@ -397,7 +397,7 @@ export default function Guide() {
               Mẫu 02. Thẻ <strong>Tập thể phòng</strong>: phiếu tự đánh giá của phòng.
             </li>
             <li>
-              Đơn vị sự nghiệp (viên chức): đánh giá theo <strong>phiếu năm</strong> theo Quy chế của đơn vị, trên cùng trang Đánh giá, xếp loại.
+              Đơn vị sự nghiệp (viên chức): chấm <strong>phiếu hằng quý</strong>, cuối năm lấy trung bình các quý để xếp loại, theo Quy chế của đơn vị, trên cùng trang Đánh giá, xếp loại.
             </li>
           </ul>
         </section>

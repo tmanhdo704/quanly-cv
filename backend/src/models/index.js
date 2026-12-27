@@ -54,6 +54,7 @@ const commentSchema = new Schema(
   },
   { timestamps: true },
 );
+commentSchema.index({ createdAt: -1 });
 export const Comment = mongoose.model('Comment', commentSchema);
 
 const storedFileSchema = new Schema(
@@ -95,7 +96,7 @@ const documentSchema = new Schema(
     receivedDate: Date, // Ngày đến
     handler: { type: String, trim: true, maxlength: 300, default: '' }, // XLC (người xử lý chính) ghi trên DNIS
     source: { type: String, enum: ['dnis', null], default: undefined },
-    // Mã văn bản đến trên DNIS (dòng <tr id="vb_<mã>">, ô #txt_id ở màn hình Chuyển xử lý): để nút "Điền theo Quản lý" tìm đúng văn bản.
+    // Mã văn bản đến trên DNIS (dòng <tr id="vb_<mã>">, ô #txt_id ở màn hình Chuyển xử lý): để nút "Điền theo Rõ Việc" tìm đúng văn bản.
     dnisId: { type: String, trim: true, maxlength: 30 },
     // Lần tiện ích DNIS đọc lịch sử xử lý gần nhất; ghi chú khi chưa tự tạo được việc (vd chưa rõ ai xử lý chính).
     dnisFrom: { type: String, maxlength: 100 }, // tài khoản DNIS đã gửi văn bản này sang
@@ -119,13 +120,13 @@ const documentSchema = new Schema(
     content: { type: String, maxlength: 100000, default: '' },
     files: [ref('StoredFile')],
     createdBy: { ...ref('User'), required: true },
-    unit: { ...ref('Unit'), index: true },
+    unit: ref('Unit'),
   },
   { timestamps: true },
 );
-documentSchema.index({ createdAt: -1 });
+documentSchema.index({ unit: 1, createdAt: -1 });
 documentSchema.index({ dnisId: 1 }, { partialFilterExpression: { dnisId: { $type: 'string' } } });
-documentSchema.index({ updatedAt: -1 });
+documentSchema.index({ unit: 1, updatedAt: -1 });
 export const Document = mongoose.model('Document', documentSchema);
 
 // Dự thảo văn bản đi trên DNIS (tiện ích ở máy lãnh đạo đọc): các bước trình, trả, chuyển văn thư, ban hành → mốc của công việc đã gắn.
@@ -162,6 +163,7 @@ const dnisDraftSchema = new Schema(
     lastSeenAt: Date,
     readAt: Date,
     issuedAt: Date,
+    lockedAt: Date, // đang có một lượt đồng bộ ghi dự thảo này
     goneAt: Date, // lịch sử cho thấy dự thảo đã bị xoá trên DNIS
   },
   { timestamps: true },
@@ -214,6 +216,7 @@ const notificationSchema = new Schema(
   { timestamps: true },
 );
 notificationSchema.index({ user: 1, read: 1, createdAt: -1 });
+notificationSchema.index({ user: 1, createdAt: -1 });
 notificationSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } });
 export const Notification = mongoose.model('Notification', notificationSchema);
 
@@ -228,6 +231,7 @@ const kpiSnapshotSchema = new Schema(
     formulaVersion: Number,
     rows: { type: Schema.Types.Mixed, required: true },
     details: { type: Schema.Types.Mixed, required: true },
+    quarters: { type: Schema.Types.Mixed }, // chỉ bản chốt năm: các quý đã lấy điểm
     closedBy: ref('User'),
     auto: { type: Boolean, default: false },
   },

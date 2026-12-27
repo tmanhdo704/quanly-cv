@@ -3,10 +3,12 @@ import { api } from '../api/client.js';
 import ZaloConnect from '../components/ZaloConnect.jsx';
 import { Empty, ErrorBox, Loading, useApi } from '../components/ui.jsx';
 import { formatDateTime } from '../labels.js';
+import { useOnDataChange } from '../live.js';
 
 export default function Notifications() {
   const navigate = useNavigate();
   const list = useApi('/notifications');
+  useOnDataChange(list.reload);
   const changed = () => window.dispatchEvent(new Event('notifications:changed'));
 
   const open = async (n) => {

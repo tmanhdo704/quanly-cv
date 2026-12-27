@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { ACTIVE_STATUSES, NOT_VIEW_ONLY, ROLES, STATUS, VIEW_STATE, WORKING_STATUSES } from '../constants.js';
 import { Document, Notification } from '../models/index.js';
-import { documentProgress, withProgress } from '../services/documents.js';
+import { countPendingDocuments, documentProgress, withProgress } from '../services/documents.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { currentPeriodValue, periodRange } from '../services/kpi.js';
@@ -31,6 +31,7 @@ const brief = (t, now, viaDraft) => {
 
 async function mineSection(user, now, monthStart) {
   const tasks = await Task.find({
+    ...unitFilter(unitIdOf(user)),
     assignee: user._id,
     $or: [
       { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP, STATUS.DE_NGHI] } },
@@ -74,7 +75,7 @@ async function leaderSection(user, now, monthStart) {
       .sort({ createdAt: -1 })
       .limit(10)
       .populate('task', 'title'),
-    Task.find({ $and: [visible, { assignee: { $ne: null } }, { status: { $in: [...ACTIVE_STATUSES, STATUS.NOP] } }] })
+    Task.find({ $and: [visible, { assignee: { $ne: null } }, { $or: [{ status: { $in: ACTIVE_STATUSES }, archivedBy: { $ne: user._id } }, { status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }] }] })
       .select('assignee status')
       .lean(),
     Task.find({ $and: [visible, { status: STATUS.HOAN_THANH, approvedAt: { $gte: monthStart }, ...NOT_VIEW_ONLY }] })
@@ -99,7 +100,7 @@ async function leaderSection(user, now, monthStart) {
   for (const t of workloadTasks) {
     const r = rows.get(String(t.assignee));
     if (!r) continue;
-    if (t.status === STATUS.NOP) r.waitingReview++;
+    if ([STATUS.NOP, STATUS.DE_NGHI].includes(t.status)) r.waitingReview++;
     else r.inProgress++;
   }
   for (const t of doneThisMonth) {
@@ -107,6 +108,7 @@ async function leaderSection(user, now, monthStart) {
     if (r) r.doneThisMonth++;
   }
 
+  const documentsWaiting = await countPendingDocuments(unitFilter(unitIdOf(user)));
   // Văn bản đang xử lý (chưa xong hết), hạn gần nhất lên trước.
   const recentDocs = await Document.find(unitFilter(unitIdOf(user))).sort({ createdAt: -1 }).limit(100);
   const progress = await documentProgress(recentDocs.map((d) => d._id), now);
@@ -118,6 +120,7 @@ async function leaderSection(user, now, monthStart) {
 
   return {
     documents,
+    documentsWaiting, // đếm đủ, vì danh sách trên chỉ gồm 10 văn bản gần hạn nhất
     toReview: toReview.map((t) => brief(t, now, viaDraft)),
     drafts: drafts.map((t) => brief(t, now, viaDraft)),
     messages,
@@ -131,10 +134,12 @@ router.get('/', async (req, res) => {
   const monthStart = periodRange('month', month).start;
   const user = req.user;
 
+  const seesTeam = can(user, 'phe_duyet') || can(user, 'xem_toan_phong');
   const [mine, leader, kpi, notifications, unreadCount] = await Promise.all([
     mineSection(user, now, monthStart),
-    can(user, 'phe_duyet') || can(user, 'xem_toan_phong') ? leaderSection(user, now, monthStart) : null,
-    getKpi('quarter', currentPeriodValue('quarter', now), now, unitIdOf(user)),
+    seesTeam ? leaderSection(user, now, monthStart) : null,
+    // Chuyên viên chỉ cần dòng của mình: không đọc việc của cả phòng.
+    getKpi('quarter', currentPeriodValue('quarter', now), now, unitIdOf(user), { only: user.role === ROLES.CHUYEN_VIEN && !seesTeam ? user._id : null }),
     Notification.find({ user: user._id }).sort({ createdAt: -1 }).limit(6).populate('task', 'title'),
     Notification.countDocuments({ user: user._id, read: false }),
   ]);

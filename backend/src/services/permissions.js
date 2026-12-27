@@ -1,4 +1,4 @@
-import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, TERMINAL_STATUSES, WORKING_STATUSES } from '../constants.js';
+import { PERMISSION_GROUPS, PERMISSION_KEYS, PERMISSIONS, ROLES, STATUS, TERMINAL_STATUSES, WORKING_STATUSES } from '../constants.js';
 import { Setting } from '../models/index.js';
 import { User } from '../models/User.js';
 import { sameId } from '../utils.js';
@@ -29,14 +29,25 @@ export function normalizeMatrix(value) {
   return out;
 }
 
+// Mọi yêu cầu đều cần ma trận quyền: nhớ ngắn như danh sách đơn vị (services/units.js). Đổi quyền có hiệu lực chậm nhất 30 giây.
+let cache = null; // { at, matrix }
+const TTL = 30_000;
+
+export function clearPermissionCache() {
+  cache = null;
+}
+
 export async function getPermissionMatrix() {
+  if (cache && Date.now() - cache.at < TTL) return cache.matrix;
   const s = await Setting.findOne({ key: SETTING_KEY }).lean();
-  return normalizeMatrix(s?.value);
+  cache = { at: Date.now(), matrix: normalizeMatrix(s?.value) };
+  return cache.matrix;
 }
 
 export async function setPermissionMatrix(matrix, user) {
   const value = normalizeMatrix(matrix);
   await Setting.findOneAndUpdate({ key: SETTING_KEY }, { value, updatedBy: user._id }, { upsert: true });
+  clearPermissionCache();
   return value;
 }
 
@@ -61,7 +72,9 @@ export function canAssignTo(user, assignee) {
 export function canViewTask(user, task) {
   if (isAdmin(user)) return true;
   if (!inUnit(task, unitIdOf(user))) return false;
-  if (sameId(task.assignee, user._id) || sameId(task.createdBy, user._id)) return true;
+  if (sameId(task.createdBy, user._id)) return true;
+  // Việc còn nháp (chưa giao) thì người dự kiến nhận chưa được xem.
+  if (sameId(task.assignee, user._id) && task.status !== STATUS.TAO) return true;
   return can(user, 'xem_toan_phong');
 }
 
@@ -77,11 +90,14 @@ export const canApproveTask = (user, task) => !isAdmin(user) && canManageTask(us
 /** Việc lãnh đạo tự nhận từ văn bản đến (người giao cũng là người làm): gửi báo cáo là hoàn thành, không qua phê duyệt. */
 export const isOwnWork = (user, task) => !isAdmin(user) && isLeader(user) && !task.selfReported && sameId(task.createdBy, user._id) && sameId(task.assignee, user._id);
 
+/** Huỷ việc: lãnh đạo quản lý việc; hoặc lãnh đạo bỏ việc mình đã tự nhận (chọn nhầm "Tôi tự làm"). */
+export const canCancelTask = (user, task) => canManageTask(user, task) || isOwnWork(user, task);
+
 /** Bộ lọc MongoDB tương ứng với canViewTask. */
 export function taskVisibilityFilter(user) {
   const unit = unitFilter(unitIdOf(user));
   if (isAdmin(user) || can(user, 'xem_toan_phong')) return unit;
-  return { ...unit, $or: [{ assignee: user._id }, { createdBy: user._id }] };
+  return { ...unit, $or: [{ assignee: user._id, status: { $ne: STATUS.TAO } }, { createdBy: user._id }] };
 }
 
 /** Trạng thái còn trao đổi ý kiến: chờ lãnh đạo duyệt đề nghị. Giao việc là tự nhận, đã nhận thì không trao đổi nữa. */
@@ -112,7 +128,7 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
     // Lãnh đạo tự làm: báo cáo xong là hoàn thành (giao diện ghi đúng câu chữ).
     noReview: isOwnWork(user, task),
     canReturn: manage && !['tao', 'de_nghi', 'huy'].includes(task.status), // ghi lần bị trả trên DNIS
-    canCancel: manage && open && !request,
+    canCancel: canCancelTask(user, task) && open && !request,
     canAttachSource: (manage || (isAssignee && task.selfReported)) && open,
     // Sửa phân loại để chấm KPI (mã công việc, số lượng, tỷ trọng, mức độ), kể cả khi việc đã hoàn thành.
     canClassify: manage && task.status !== 'huy',
@@ -125,7 +141,9 @@ export function taskPermissions(user, task, { dnis = false } = {}) {
   };
   if (dnis) {
     // Việc có nguồn DNIS: thao tác làm trên DNIS, Rõ Việc chỉ hiển thị. Còn lại phần chấm điểm KPI và xác nhận hạn tạm (DNIS không có).
-    for (const k of Object.keys(perms)) if (!['canClassify', 'canConfirmDeadline', 'canSubmit', 'canMarkViewed', 'canReview', 'noReview'].includes(k)) perms[k] = false;
+    // Việc giao tay trên Rõ Việc cho văn bản còn trong hộp chờ của DNIS (không có dnisRef): giao nhầm thì huỷ được để giao lại.
+    const keep = task.dnisRef ? [] : ['canCancel'];
+    for (const k of Object.keys(perms)) if (![...keep, 'canClassify', 'canConfirmDeadline', 'canSubmit', 'canMarkViewed', 'canReview', 'noReview'].includes(k)) perms[k] = false;
   }
   return { ...perms, dnis };
 }

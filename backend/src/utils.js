@@ -97,3 +97,20 @@ export function formatDateVN(date) {
 }
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const VOWELS = {
+  a: 'aàáảãạăằắẳẵặâầấẩẫậ',
+  e: 'eèéẻẽẹêềếểễệ',
+  i: 'iìíỉĩị',
+  o: 'oòóỏõọôồốổỗộơờớởỡợ',
+  u: 'uùúủũụưừứửữự',
+  y: 'yỳýỷỹỵ',
+  d: 'dđ',
+};
+/** Điều kiện tìm chữ trong MongoDB: không phân biệt hoa thường; gõ không dấu thì khớp cả chữ có dấu ("tiep doan" → "tiếp đoàn"). */
+export function textMatch(q) {
+  const s = q.normalize('NFC');
+  const plain = /^[\x00-\x7f]*$/.test(s);
+  const pattern = plain ? [...s].map((c) => (VOWELS[c.toLowerCase()] ? `[${VOWELS[c.toLowerCase()]}]` : escapeRegex(c))).join('') : escapeRegex(s);
+  return { $regex: pattern, $options: 'i' };
+}

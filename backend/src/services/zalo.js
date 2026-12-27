@@ -17,7 +17,7 @@ async function callBot(method, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(6000),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.ok) {
@@ -76,7 +76,7 @@ export async function handleUpdate(body) {
   if (update?.event_name !== 'message.text.received' || !msg?.chat?.id) return;
   if (msg.chat.chat_type && msg.chat.chat_type !== 'PRIVATE') return;
   const chatId = String(msg.chat.id);
-  const code = String(msg.text ?? '').match(/\b(\d{6})\b/)?.[1];
+  const code = String(msg.text ?? '').replace(/(\d)[\s.-]+(?=\d)/g, '$1').match(/\b(\d{6})\b/)?.[1];
 
   if (!code) {
     await sendZalo(chatId, 'Chào đồng chí. Để nhận thông báo của phần mềm qua Zalo (giao việc, nhắc hạn, duyệt, trả lại, trao đổi...), mở phần mềm Rõ Việc → Trang cá nhân → Nhận tin Zalo, bấm "Lấy mã kết nối" rồi gửi mã 6 số cho bot này.');

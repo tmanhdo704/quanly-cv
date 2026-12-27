@@ -981,6 +981,7 @@ fieldset.scope legend {
 }
 .deadline {
   white-space: nowrap;
+  max-width: 100%;
 }
 tr.inactive {
   opacity: 0.6;
@@ -1089,6 +1090,12 @@ tr.inactive {
 }
 .file-name {
   font-weight: 500;
+  min-width: 0;
+}
+/* Tên file dài thì xuống dòng; dung lượng, nút Xem, Xoá giữ nguyên một dòng. */
+.files li > :not(.file-name) {
+  flex: none;
+  white-space: nowrap;
 }
 .submission,
 .extension {
@@ -2169,6 +2176,7 @@ th.num {
 }
 .axis-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-3);
 }
 .axis-card h3 {
@@ -2568,7 +2576,7 @@ th.num {
   background: #eff5fe;
 }
 .cal-day.out {
-  opacity: 0.45;
+  opacity: 0.7;
 }
 .cal-day.selected {
   border-color: var(--accent);
@@ -3047,7 +3055,7 @@ html::-webkit-scrollbar,
   outline: none;
 }
 
-/* Nút "Gửi sang Quản lý" (bookmarklet) cài lên thanh dấu trang */
+/* Nút "Gửi sang Rõ Việc" (bookmarklet) cài lên thanh dấu trang */
 .bookmarklet-help {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -4242,5 +4250,71 @@ details.card > summary { cursor: pointer; }
 @keyframes loading-in {
   from {
     opacity: 0;
+  }
+}
+
+/* ───────────── Rà soát điện thoại 12/2026 ───────────── */
+.modal:focus {
+  outline: none;
+}
+/* Cuộn tới phiếu: chừa chỗ cho thanh trên. */
+#kpi-detail,
+#vc-sheet {
+  scroll-margin-top: calc(var(--head-h) + var(--sp-3));
+}
+/* Đang mở hộp thoại thì trang phía sau đứng yên. */
+body.modal-open {
+  overflow: hidden;
+}
+.modal-backdrop {
+  place-items: safe center;
+}
+.xp-table td {
+  overflow-wrap: break-word;
+}
+@media (max-width: 720px) {
+  /* Dưới 16px thì iPhone tự phóng to trang khi chạm vào ô nhập. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+  .task-rows .data-table input,
+  .task-rows .data-table select {
+    min-width: 0;
+  }
+  .chip-row .btn {
+    white-space: normal;
+    height: auto;
+    padding-block: 8px;
+    text-align: left;
+    max-width: 100%;
+  }
+  .unit-switcher {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .deadline {
+    white-space: normal;
+  }
+  .modal-head h2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  /* Vùng bấm đủ lớn cho ngón tay. */
+  .data-table.responsive td.num {
+    text-align: left;
+  }
+  .archive-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .tab,
+  .chip {
+    min-height: 40px;
   }
 }

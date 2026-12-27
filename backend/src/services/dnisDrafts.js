@@ -80,18 +80,16 @@ function mapperOf(people) {
  * vào phần mềm ngay) cộng vài dự thảo vừa ban hành/vừa bị xoá (đọc lần cuối, xoay vòng); open: số dự thảo đang theo dõi.
  */
 export async function upsertDrafts(syncUser, unit, rows, now = new Date()) {
-  for (const r of rows) {
-    const set = { number: r.number || '', summary: r.summary || '', lastSeenAt: now };
-    await DnisDraft.updateOne(
-      { ...unitFilter(unit), dnisId: r.dnisId },
-      { $set: set, $setOnInsert: { unit, dnisId: r.dnisId, firstSeenAt: now, link: 'none', from: syncUser._id } },
-      { upsert: true },
-    );
-    if (r.kind === 'draftIssued') {
-      const day = fromVnDate(r.date);
-      await DnisDraft.updateOne({ ...unitFilter(unit), dnisId: r.dnisId, issuedAt: null }, { issuedAt: day && day < now ? day : now });
-    }
-  }
+  // Ghi cả loạt trong một lượt gọi (theo đúng thứ tự dòng).
+  const ops = rows.flatMap((r) => {
+    const filter = { ...unitFilter(unit), dnisId: r.dnisId };
+    const day = r.kind === 'draftIssued' ? fromVnDate(r.date) : null;
+    return [
+      { updateOne: { filter, update: { $set: { number: r.number || '', summary: r.summary || '', lastSeenAt: now }, $setOnInsert: { unit, dnisId: r.dnisId, firstSeenAt: now, link: 'none', from: syncUser._id } }, upsert: true } },
+      ...(r.kind === 'draftIssued' ? [{ updateOne: { filter: { ...filter, issuedAt: null }, update: { $set: { issuedAt: day && day < now ? day : now } } } }] : []),
+    ];
+  });
+  if (ops.length) await DnisDraft.bulkWrite(ops);
   const since = new Date(now.getTime() - WATCH_DAYS * DAY_MS);
   const base = { ...unitFilter(unit), firstSeenAt: { $gte: since }, link: { $ne: 'ignored' } };
   const open = await DnisDraft.find({ ...base, issuedAt: null, goneAt: null }).select('dnisId').sort({ lastSeenAt: -1, firstSeenAt: -1 }).limit(60).lean();
@@ -126,9 +124,24 @@ async function candidatesFor(draft, author, { withBusy = false } = {}) {
 }
 
 /** Lịch sử của một dự thảo: lưu các bước, gắn với việc (khi chắc), ghi các mốc chưa ghi. */
-export async function applyDraftLog(syncUser, unit, dnisId, logs, { gone = false } = {}, now = new Date()) {
-  const draft = await DnisDraft.findOne({ ...unitFilter(unit), dnisId });
+export async function applyDraftLog(syncUser, unit, dnisId, logs, opts = {}, now = new Date()) {
+  // Hai máy lãnh đạo có thể gửi lịch sử của cùng dự thảo đúng một lúc: chỉ một lượt được ghi, để không đếm một lần trả thành hai.
+  // Lượt kia bỏ qua, vài phút sau tiện ích đọc lại. Khoá tự hết hạn sau 1 phút phòng khi lượt đang ghi bị ngắt.
+  const lock = new Date();
+  const draft = await DnisDraft.findOneAndUpdate(
+    { ...unitFilter(unit), dnisId, $or: [{ lockedAt: null }, { lockedAt: { $lt: new Date(lock.getTime() - 60_000) } }] },
+    { lockedAt: lock },
+    { new: true },
+  );
   if (!draft) return { applied: 0 };
+  try {
+    return await writeDraftLog(draft, syncUser, unit, logs, opts, now);
+  } finally {
+    await DnisDraft.updateOne({ _id: draft._id }, { $unset: { lockedAt: 1 } }, { timestamps: false });
+  }
+}
+
+async function writeDraftLog(draft, syncUser, unit, logs, { gone = false }, now) {
   const { author, steps } = draftSteps(logs);
   const people = await unitPeople(unit);
   const map = mapperOf(people);

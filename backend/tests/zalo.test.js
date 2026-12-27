@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
+import { backgroundDone } from '../src/background.js';
 import { createUser, login, setup } from './helpers.js';
 
 let ctx;
@@ -47,7 +48,13 @@ const hook = (text, chatId = 'chat-an', secret = 'bi-mat-webhook-123') =>
     .post('/api/zalo/webhook')
     .set('X-Bot-Api-Secret-Token', secret)
     .send({ event_name: 'message.text.received', message: { from: { id: chatId, display_name: 'An Zalo' }, chat: { id: chatId, chat_type: 'PRIVATE' }, text } });
-const assign = (who, extra = {}) => tp.post('/api/tasks').send({ title: 'Báo cáo tháng', assignee: u[who].id, deadline: day(5), assignNow: true, ...extra });
+// Tin Zalo gửi sau khi đã trả lời: chờ gửi xong rồi mới đếm tin.
+const settled = async (req) => {
+  const r = await req;
+  await backgroundDone();
+  return r;
+};
+const assign = (who, extra = {}) => settled(tp.post('/api/tasks').send({ title: 'Báo cáo tháng', assignee: u[who].id, deadline: day(5), assignNow: true, ...extra }));
 
 describe('Nhận tin Zalo khi được giao việc', () => {
   it('chưa kết nối: giao việc vẫn bình thường, không gửi Zalo', async () => {
@@ -137,14 +144,14 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     const r = await assign('an', { title: 'Nộp báo cáo quý', deadline: day(1) });
     const { runDailyJob } = await import('../src/jobs/index.js');
     sent = [];
-    await runDailyJob();
+    await settled(runDailyJob());
     const mine = sent.filter((m) => m.text.includes('Nộp báo cáo quý'));
     assert.equal(mine.length, 1);
     assert.equal(mine[0].chat_id, 'chat-an');
     assert.match(mine[0].text, /Nhắc việc: "Nộp báo cáo quý" đến hạn ngày mai/);
     assert.ok(mine[0].text.includes(`/viec/${r.body.task.id}`));
     sent = [];
-    await runDailyJob();
+    await settled(runDailyJob());
     assert.equal(sent.length, 0);
   });
 
@@ -153,20 +160,20 @@ describe('Nhận tin Zalo khi được giao việc', () => {
     await hook(code, 'chat-tp');
     const me = (await an.get('/api/auth/me')).body.user.id;
     sent = [];
-    const ask = (await an.post('/api/tasks').send({ title: 'Kiểm tra di tích', assignee: me, deadline: day(5) })).body.task.id;
+    const ask = (await settled(an.post('/api/tasks').send({ title: 'Kiểm tra di tích', assignee: me, deadline: day(5) }))).body.task.id;
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']);
     sent = [];
-    assert.equal((await tp.post(`/api/tasks/${ask}/comments`).send({ content: 'Nhớ chụp ảnh hiện trạng' })).status, 201);
+    assert.equal((await settled(tp.post(`/api/tasks/${ask}/comments`).send({ content: 'Nhớ chụp ảnh hiện trạng' }))).status, 201);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);
     assert.match(sent[0].text, /Nhớ chụp ảnh hiện trạng/);
     assert.ok(sent[0].text.includes(`/viec/${ask}`));
     const id = (await assign('an', { title: 'Kiểm tra di tích' })).body.task.id;
     sent = [];
-    assert.equal((await an.post(`/api/tasks/${id}/viewed`)).status, 201);
+    assert.equal((await settled(an.post(`/api/tasks/${id}/viewed`))).status, 201);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-tp']); // người thao tác (An) không tự nhận
     assert.match(sent[0].text, /An đã xem công việc "Kiểm tra di tích"/);
     sent = [];
-    assert.equal((await tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Không làm nữa' })).status, 200);
+    assert.equal((await settled(tp.post(`/api/tasks/${id}/cancel`).send({ reason: 'Không làm nữa' }))).status, 200);
     assert.deepEqual(sent.map((m) => m.chat_id), ['chat-an']);
     assert.match(sent[0].text, /đã bị huỷ: Không làm nữa/);
   });

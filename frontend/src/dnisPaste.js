@@ -66,7 +66,7 @@ export function parseDnis({ html, text }) {
   return parseCells(cells);
 }
 
-/** Các dòng (mảng chữ của từng ô, hoặc bản ghi từ DNIS) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Quản lý". */
+/** Các dòng (mảng chữ của từng ô, hoặc bản ghi từ DNIS) → danh sách văn bản, bỏ dòng trùng. Dùng cho cả dán lẫn nút "Gửi sang Rõ Việc". */
 export function parseCells(cells, extras = []) {
   const seen = new Set();
   const out = [];

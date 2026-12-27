@@ -68,7 +68,7 @@ async function request(method, url, body, { onWaking } = {}) {
   // Ghi xong thì xoá dữ liệu ghi nhớ; tải mảnh file không đổi gì, đọc thông báo chỉ đổi danh sách thông báo.
   const forget = () => {
     if (retry || url.startsWith('/uploads')) return;
-    if (url.startsWith('/notifications')) forgetOne('/notifications');
+    if (url.startsWith('/notifications')) forgetOne('/notifications'); // số trên chuông: nơi gọi tự phát notifications:changed
     else forgetAll();
   };
   for (;;) {
@@ -76,7 +76,7 @@ async function request(method, url, body, { onWaking } = {}) {
       const data = await once(method, url, body);
       forget();
       // Thao tác ghi (giao, tiếp nhận, phê duyệt…) xong thì cập nhật ngay số đếm trên thanh bên.
-      if (!retry && !url.startsWith('/auth/') && !url.startsWith('/uploads')) window.dispatchEvent(new Event('counts:refresh'));
+      if (!retry && !url.startsWith('/auth/') && !url.startsWith('/uploads') && !url.startsWith('/notifications')) window.dispatchEvent(new Event('counts:refresh'));
       return data;
     } catch (err) {
       // Lỗi giữa chừng vẫn có thể đã ghi được một phần.

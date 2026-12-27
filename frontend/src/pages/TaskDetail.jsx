@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, attachFiles, MAX_FILE_MB } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
-import { useOnDataChange } from '../live.js';
+import { hasUnread, useOnDataChange } from '../live.js';
 import { Empty, ErrorBox, Field, FileList, Loading, Modal, StatusBadge, useAction, useApi } from '../components/ui.jsx';
 import {
   levelOf,
@@ -25,7 +25,23 @@ import { LevelBadge, OriginBadge } from '../components/LevelBadge.jsx';
 export default function TaskDetail() {
   const { id } = useParams();
   const location = useLocation();
+  const { can } = useAuth();
+  const navigate = useNavigate();
   const detail = useApi(`/tasks/${id}`);
+  // Lời báo từ trang trước chỉ hiện một lần: tải lại trang thì không còn.
+  const [flash] = useState(location.state?.flash);
+  useEffect(() => {
+    if (location.state?.flash) navigate('.', { replace: true, state: null });
+  }, [location.state, navigate]);
+  // Đang xem việc thì các thông báo của việc này coi như đã đọc.
+  const seen = detail.data?.task?.updatedAt;
+  useEffect(() => {
+    if (!seen || !hasUnread()) return;
+    api
+      .post(`/notifications/task/${id}/read`)
+      .then((r) => r.read && window.dispatchEvent(new Event('notifications:changed')))
+      .catch(() => {});
+  }, [id, seen]);
   const comments = useApi(`/tasks/${id}/comments`);
   useOnDataChange(() => {
     detail.reload();
@@ -42,14 +58,11 @@ export default function TaskDetail() {
   const group = [task, ...coordination];
   const main = group.find((t) => t.role !== 'phoi_hop');
   const coordinators = group.filter((t) => t.role === 'phoi_hop' && (t.status !== 'huy' || t.id === task.id));
-  const reload = () => {
-    detail.reload();
-    window.dispatchEvent(new Event('notifications:changed'));
-  };
+  const reload = detail.reload; // số đếm trên menu: client.js tự hỏi lại sau mỗi lần ghi
 
   return (
     <div className="detail">
-      {location.state?.flash && <div className="alert alert-error">{location.state.flash}</div>}
+      {flash && <div className="alert alert-error">{flash}</div>}
 
       {/* Màn hình rộng: nội dung bên trái, "Quá trình xử lý" thành cột bên phải. */}
       <div className="detail-grid">
@@ -127,13 +140,19 @@ export default function TaskDetail() {
         )}
         {task.transferredTo && (
           <div className="alert alert-info">
-            Công việc đã được chuyển giao: <Link to={`/viec/${task.transferredTo}`}>xem việc của người nhận</Link>. Việc này vẫn tính vào khối lượng giao của{' '}
+            Công việc đã được chuyển giao: {can('xem_toan_phong') ? <Link to={`/viec/${task.transferredTo}`}>xem việc của người nhận</Link> : 'người khác làm tiếp'}. Việc này vẫn tính vào khối lượng giao của{' '}
             {task.assignee?.name ?? 'người thực hiện cũ'} (không tính hoàn thành).
           </div>
         )}
         {task.transferredFrom && (
           <div className="alert alert-info">
-            Việc nhận chuyển giao từ người khác (<Link to={`/viec/${task.transferredFrom}`}>xem việc gốc</Link>): tính là nhiệm vụ nhận thêm.
+            Việc nhận chuyển giao từ người khác{' '}
+            {can('xem_toan_phong') && (
+              <>
+                (<Link to={`/viec/${task.transferredFrom}`}>xem việc gốc</Link>)
+              </>
+            )}
+            : tính là nhiệm vụ nhận thêm.
           </div>
         )}
         {task.description && <div className="prose">{task.description}</div>}
@@ -160,7 +179,7 @@ export default function TaskDetail() {
         <Actions task={task} p={p} onChange={reload} />
       </div>
 
-      {p.canSubmit && <SubmitForm task={task} noReview={p.noReview} onDone={reload} />}
+      {p.canSubmit && <SubmitForm key={task.id} task={task} noReview={p.noReview} returned={task.status === 'tra_lai' ? submissions[0]?.review?.comment : null} onDone={reload} />}
 
       <section className="card">
         <h2>Kết quả thực hiện</h2>
@@ -308,7 +327,7 @@ function Actions({ task, p, onChange }) {
             Đã xem (không phải nộp)
           </button>
         )}
-        {p.canAsk && (
+        {p.canAsk && !p.canComment && (
           <button className="btn" disabled={busy} onClick={() => setModal('request')}>
             Gửi ý kiến
           </button>
@@ -395,7 +414,8 @@ function TentativeDeadline({ task, canConfirm, inline, onDone }) {
 
 function EditModal({ task, onClose, onSaved }) {
   const early = ['tao', 'giao'].includes(task.status);
-  const canEditDeadline = early || task.selfReported || task.deadlineTentative;
+  // Hạn đã qua mà không đổi thì giữ nguyên, không bắt nhập hạn mới khi chỉ sửa nội dung khác.
+  const oldDeadline = toDateInput(task.deadline);
   const assignable = useAssignableUsers();
   const [form, setForm] = useState({
     title: task.title,
@@ -416,7 +436,7 @@ function EditModal({ task, onClose, onSaved }) {
     const body = { title: form.title, description: form.description, priority: form.priority, unplanned: form.unplanned, continuous: form.continuous };
     if (score.level !== levelOf(task) || Number(score.points) !== (task.points ?? task.catalog?.points)) Object.assign(body, pointsPayload(score, task.catalog));
     if (Number(form.share) !== (task.share ?? 100)) body.share = Number(form.share);
-    if (canEditDeadline && form.deadline !== toDateInput(task.deadline)) body.deadline = form.deadline;
+    if (form.deadline !== oldDeadline) body.deadline = form.deadline;
     if (early && form.assignee !== (task.assignee?.id ?? '')) body.assignee = form.assignee || null;
     run(async () => {
       await api.patch(`/tasks/${task.id}`, body);
@@ -458,7 +478,7 @@ function EditModal({ task, onClose, onSaved }) {
           {early ? (
             <>
               <Field label="Hạn xử lý">
-                <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
+                <input type="date" min={form.deadline === oldDeadline ? undefined : todayInput()} value={form.deadline} onChange={set('deadline')} required />
               </Field>
               <Field label="Người thực hiện">
                 <select value={form.assignee} onChange={set('assignee')}>
@@ -473,7 +493,7 @@ function EditModal({ task, onClose, onSaved }) {
             </>
           ) : (
             <Field label="Hạn xử lý">
-              <input type="date" min={todayInput()} value={form.deadline} onChange={set('deadline')} required />
+              <input type="date" min={form.deadline === oldDeadline ? undefined : todayInput()} value={form.deadline} onChange={set('deadline')} required />
             </Field>
           )}
         </div>
@@ -979,8 +999,31 @@ function ReturnModal({ task, onClose, onDone }) {
   );
 }
 
-function SubmitForm({ task, noReview, onDone }) {
-  const [content, setContent] = useState('');
+const DRAFT = 'qlcv.bao-cao:';
+/** Báo cáo đang gõ được giữ trong thẻ trình duyệt theo người và việc: sang mục khác, hết phiên rồi quay lại vẫn còn. */
+function useDraft(key) {
+  const [text, setText] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const change = (v) => {
+    setText(v);
+    try {
+      if (v) sessionStorage.setItem(key, v);
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* trình duyệt chặn lưu: chỉ mất phần giữ nháp */
+    }
+  };
+  return [text, change];
+}
+
+function SubmitForm({ task, noReview, returned, onDone }) {
+  const { user } = useAuth();
+  const [content, setContent] = useDraft(`${DRAFT}${user.id}:${task.id}`);
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
   const { busy, error, run } = useAction();
@@ -989,8 +1032,14 @@ function SubmitForm({ task, noReview, onDone }) {
     const fd = new FormData();
     fd.append('content', content);
     run(async () => {
-      await attachFiles(fd, files);
-      await api.post(`/tasks/${task.id}/submissions`, fd);
+      try {
+        await attachFiles(fd, files);
+        await api.post(`/tasks/${task.id}/submissions`, fd);
+      } catch (err) {
+        // Đứt mạng lúc nhận trả lời thì có thể đã nộp xong: tải lại để trang hiện đúng trạng thái.
+        if (err.status === 0 || err.status === 409) onDone();
+        throw err;
+      }
       setContent('');
       setFiles([]);
       setInputKey((k) => k + 1);
@@ -1002,9 +1051,14 @@ function SubmitForm({ task, noReview, onDone }) {
     <form className="card highlight" onSubmit={submit}>
       <h2>{heading}</h2>
       {noReview && <p className="muted small">Việc lãnh đạo tự thực hiện: gửi báo cáo là hoàn thành, không qua phê duyệt.</p>}
+      {returned && (
+        <div className="alert alert-info">
+          <strong>Lãnh đạo yêu cầu chỉnh sửa:</strong> {returned}
+        </div>
+      )}
       <ErrorBox error={error} />
       <Field label="Nội dung báo cáo">
-        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
+        <textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} readOnly={busy} />
       </Field>
       <Field label="Văn bản, tài liệu kết quả" hint={`Mỗi file tối đa ${MAX_FILE_MB}MB`}>
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} />
@@ -1152,7 +1206,9 @@ function Submission({ s, task, scoring, canReview, onDone, index }) {
             </fieldset>
           )}
           <div className="row">
-            <button className="btn btn-primary" disabled={busy || (scoring?.late && objective.on && objective.note.trim().length < 5)} onClick={() => review('dat')}>
+            <button className="btn btn-primary" disabled={busy || (scoring?.late && objective.on && objective.note.trim().length < 5)} onClick={() =>
+                (majorError == null || window.confirm('Đồng chí đang chọn loại trả lại nhưng bấm Phê duyệt. Vẫn phê duyệt kết quả này?')) && review('dat')
+              }>
               <IconCheck size={16} />
               Phê duyệt
             </button>
@@ -1206,7 +1262,7 @@ function Comments({ taskId, state, canComment }) {
           });
         }}
       >
-        <textarea rows={2} value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} />
+        <textarea rows={2} aria-label="Ý kiến" value={content} onChange={(e) => setContent(e.target.value)} required maxLength={5000} />
         <button className="btn" disabled={busy || !content.trim()}>
           Gửi ý kiến
         </button>

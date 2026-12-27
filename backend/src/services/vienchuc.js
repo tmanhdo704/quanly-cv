@@ -195,14 +195,16 @@ export function orgSheet(doc, hints = {}) {
 /**
  * Bảng xếp loại năm của đơn vị viên chức: từng người (điểm, mức theo điểm, đề xuất sau tỷ lệ), tỷ lệ theo nhóm.
  */
-export async function getVcYear(unitId, year, now = new Date()) {
-  const users = await vcUsers(unitId);
-  const tasks = await yearTasks(unitId, year, now);
-  const quarters = await yearQuarters(unitId, year, now, users);
-  const evs = new Map(
-    (await VcEvaluation.find({ year, user: { $in: users.map((u) => u._id) } }).populate('decidedBy', 'name').lean()).map((e) => [String(e.user), e]),
-  );
-  const org = await OrgAssessment.findOne({ year, ...unitFilter(unitId) }).lean();
+export async function getVcYear(unitId, year, now = new Date(), { draft = null } = {}) {
+  const [tasks, org] = await Promise.all([yearTasks(unitId, year, now), OrgAssessment.findOne({ year, ...unitFilter(unitId) }).lean()]);
+  const users = await vcUsers(unitId, tasks, [1, 2, 3, 4].map((q) => `${year}-Q${q}`));
+  const [quarters, found] = await Promise.all([
+    yearQuarters(unitId, year, now, users, tasks),
+    VcEvaluation.find({ year, user: { $in: users.map((u) => u._id) } }).populate('decidedBy', 'name').lean(),
+  ]);
+  const evs = new Map(found.map((e) => [String(e.user), e]));
+  // Phiếu đang chấm, chưa lưu: tính thử để kiểm tra trước khi ghi.
+  if (draft) evs.set(String(draft.user), draft);
   const unitStats = taskStats(tasks);
 
   const rows = users.map((u) => {
@@ -305,17 +307,26 @@ export async function getVcSheet(unitId, year, user, now = new Date()) {
   const tasks = await yearTasks(unitId, year, now);
   const own = taskStats(tasks.filter((t) => String(t.assignee) === String(user._id)));
   const auto = autoRatios(own, user.role === ROLES.LANH_DAO ? taskStats(tasks) : null);
-  const ev = await VcEvaluation.findOne({ user: user._id, year }).populate('decidedBy', 'name').populate('updatedBy', 'name').lean();
   const criteria = criteriaFor(user);
-  const counted = quarterScoresOf(await yearQuarters(unitId, year, now, [user]), String(user._id)).filter((q) => q.counted);
+  const [ev, quarters] = await Promise.all([
+    VcEvaluation.findOne({ user: user._id, year }).populate('decidedBy', 'name').populate('updatedBy', 'name').lean(),
+    yearQuarters(unitId, year, now, [user], tasks),
+  ]);
+  const counted = quarterScoresOf(quarters, String(user._id)).filter((q) => q.counted);
   const sheet = counted.length ? averageSheet(criteria, counted.map((q) => q.sheet)) : scoreSheet(criteria, ev, auto);
   return { criteria, evaluation: ev, sheet, stats: own, quarters: counted.map((q) => q.label) };
 }
 
 // ───────────────────────── Theo quý ─────────────────────────
 
-async function vcUsers(unitId) {
-  return User.find({ active: true, role: { $in: [ROLES.CHUYEN_VIEN, ROLES.LANH_DAO] }, ...unitFilter(unitId) })
+/** Người được đánh giá: tài khoản đang hoạt động và người đã khoá tài khoản nhưng có việc hoặc có phiếu trong kỳ. */
+async function vcUsers(unitId, tasks, periodKeys) {
+  const withSheet = await VcQuarter.distinct('user', { periodKey: { $in: periodKeys }, ...unitFilter(unitId) });
+  const extra = [...new Set([...tasks.map((t) => String(t.assignee)), ...withSheet.map(String)])];
+  return User.find({
+    role: { $in: [ROLES.CHUYEN_VIEN, ROLES.LANH_DAO] },
+    $or: [{ active: true, ...unitFilter(unitId) }, { _id: { $in: extra } }],
+  })
     .select('name role position staffType')
     .lean();
 }
@@ -323,11 +334,11 @@ async function vcUsers(unitId) {
 const groupOrder = { lanh_dao: 0, vien_chuc: 1, hop_dong: 2 };
 const sortRows = (rows) => rows.sort((a, b) => groupOrder[a.group] - groupOrder[b.group] || Number(b.head) - Number(a.head) || a.name.localeCompare(b.name, 'vi'));
 
-/** Tính trực tiếp bảng điểm một quý từ công việc trong quý và phiếu quý (chưa chốt). */
-export async function computeVcQuarter(unitId, qKey, now = new Date(), users = null) {
+/** Tính trực tiếp bảng điểm một quý từ công việc trong quý và phiếu quý (chưa chốt). `yearly`: công việc cả năm đã đọc sẵn (khỏi hỏi lại từng quý). */
+export async function computeVcQuarter(unitId, qKey, now = new Date(), users = null, yearly = null) {
   const period = periodRange('quarter', qKey);
-  users ??= await vcUsers(unitId);
-  const tasks = await periodTasks(unitId, period, now);
+  const tasks = yearly ? yearly.filter((t) => t.deadline >= period.start && t.deadline < period.end) : await periodTasks(unitId, period, now);
+  users ??= await vcUsers(unitId, tasks, [period.key]);
   const unitStats = taskStats(tasks);
   const docs = new Map((await VcQuarter.find({ periodKey: period.key, user: { $in: users.map((u) => u._id) } }).lean()).map((d) => [String(d.user), d]));
   const sheets = {};
@@ -360,7 +371,7 @@ export async function computeVcQuarter(unitId, qKey, now = new Date(), users = n
 }
 
 /** Bảng điểm một quý: kỳ đã chốt lấy bản lưu, chưa chốt thì tính trực tiếp. */
-export async function getVcQuarter(unitId, qKey, now = new Date(), users = null) {
+export async function getVcQuarter(unitId, qKey, now = new Date(), users = null, yearly = null) {
   const period = periodRange('quarter', qKey);
   const snap = await KpiSnapshot.findOne({ periodKey: period.key, ...unitFilter(unitId) }).populate('closedBy', 'name').lean();
   if (snap?.details?.sheets) {
@@ -375,7 +386,7 @@ export async function getVcQuarter(unitId, qKey, now = new Date(), users = null)
       snapshotId: String(snap._id),
     };
   }
-  return { ...(await computeVcQuarter(unitId, qKey, now, users)), closed: false };
+  return { ...(await computeVcQuarter(unitId, qKey, now, users, yearly)), closed: false };
 }
 
 export async function assertVcQuarterOpen(unitId, qKey) {
@@ -411,14 +422,9 @@ export async function closeVcQuarter(unitId, qKey, { user = null, auto = false, 
 }
 
 /** Các quý đã bắt đầu của năm (quý chưa tới thì bỏ). */
-async function yearQuarters(unitId, year, now, users) {
-  const out = [];
-  for (const q of [1, 2, 3, 4]) {
-    const key = `${year}-Q${q}`;
-    if (periodRange('quarter', key).start > now) continue;
-    out.push(await getVcQuarter(unitId, key, now, users));
-  }
-  return out;
+async function yearQuarters(unitId, year, now, users, tasks) {
+  const keys = [1, 2, 3, 4].map((q) => `${year}-Q${q}`).filter((key) => periodRange('quarter', key).start <= now);
+  return Promise.all(keys.map((key) => getVcQuarter(unitId, key, now, users, tasks)));
 }
 
 /** Điểm từng quý của một người; quý được tính vào điểm năm khi đã có phiếu quý và chấm đủ tiêu chí. */

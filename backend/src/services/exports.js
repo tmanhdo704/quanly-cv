@@ -644,7 +644,7 @@ function criteriaRows(tree, by, groups, { orgMax, full = {} } = {}) {
       n.children.forEach((c) => walk(c, depth + 1));
     } else {
       const r = by[n.code] ?? {};
-      rows.push([label(n.code), text(n), orgMax?.(n) ?? n.max, r.self ?? '', r.note || r.evidence || '', r.official ?? (r.auto ? (r.autoScore ?? '') : ''), r.basis ?? '']);
+      rows.push([label(n.code), text(n), orgMax?.(n) ?? n.max, r.self ?? '', r.note || r.evidence || '', r.official ?? (r.auto ? (r.autoScore ?? r.used ?? '') : ''), r.basis ?? '']);
     }
   };
   tree.forEach((n) => walk(n, 0));
@@ -812,10 +812,11 @@ export function vcQuarterBook(data, unit) {
         x.name,
         x.position,
         x.tasks,
-        n2(x.generalPoints),
-        n2(x.resultPoints),
-        n2(x.total),
-        x.rating ? RATING_LABELS[x.rating] : '',
+        // Chưa lập phiếu thì để trống: điểm tự tính một phần dễ bị đọc nhầm là điểm quý.
+        x.hasSheet ? n2(x.generalPoints) : '',
+        x.hasSheet ? n2(x.resultPoints) : '',
+        x.hasSheet && !x.missing ? n2(x.total) : '',
+        x.hasSheet && x.rating ? RATING_LABELS[x.rating] : '',
         !x.hasSheet ? 'Chưa lập phiếu quý' : x.missing ? `Còn ${x.missing} tiêu chí chưa chấm` : '',
       ]);
     }

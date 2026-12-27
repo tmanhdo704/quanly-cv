@@ -25,7 +25,9 @@ export function clearToken(res) {
   res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax', path: '/' });
 }
 
-export async function requireAuth(req, _res, next) {
+const RENEW_AFTER = 24 * 60 * 60; // giây
+
+export async function requireAuth(req, res, next) {
   const header = req.get('authorization');
   const token = req.cookies?.[COOKIE_NAME] || (header?.startsWith('Bearer ') ? header.slice(7) : null);
   if (!token) throw new HttpError(401, 'Bạn chưa đăng nhập.');
@@ -47,6 +49,8 @@ export async function requireAuth(req, _res, next) {
   // Đơn vị đang làm việc: của tài khoản, hoặc (quản trị hệ thống) đơn vị chọn ở thanh đầu trang.
   user.$locals.unit = await resolveUnit(user, req.get('x-unit'));
   req.user = user;
+  // Còn dùng thì phiên tự gia hạn, không hết giữa giờ làm. Trang tự hỏi định kỳ (/sync) không tính là đang dùng.
+  if (req.cookies?.[COOKIE_NAME] && Date.now() / 1000 - payload.iat > RENEW_AFTER && !req.originalUrl.startsWith('/api/sync')) issueToken(res, user);
   next();
 }
 

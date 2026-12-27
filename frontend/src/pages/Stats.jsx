@@ -79,7 +79,7 @@ export default function Stats() {
       <StatsSwitch />
       <div className="page-head">
         <div>
-          <h1>Thống kê của phòng</h1>
+          <h1>Thống kê của {vc ? 'đơn vị' : 'phòng'}</h1>
         </div>
       </div>
 

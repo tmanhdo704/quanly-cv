@@ -1,5 +1,5 @@
 /**
- * Nút "Điền theo Quản lý" (bookmarklet) dùng trên màn hình Chuyển xử lý của DNIS.
+ * Nút "Điền theo Rõ Việc" (bookmarklet) dùng trên màn hình Chuyển xử lý của DNIS.
  *
  * Lãnh đạo mở văn bản đến trên DNIS, bấm "Chuyển xử lý" như thường lệ, rồi bấm nút trên thanh dấu trang.
  * Nút đọc mã/số ký hiệu văn bản đang mở và danh sách cán bộ trong cây chọn người nhận, mở trang "Điền sang DNIS"
@@ -40,7 +40,7 @@ function dnisFill(APP, PATH, M) {
   };
   walk(window);
   if (!found) {
-    alert('Chưa thấy màn hình Chuyển xử lý.\nTrên DNIS: mở văn bản đến, bấm nút "Chuyển xử lý", rồi bấm lại nút "Điền theo Quản lý".');
+    alert('Chưa thấy màn hình Chuyển xử lý.\nTrên DNIS: mở văn bản đến, bấm nút "Chuyển xử lý", rồi bấm lại nút "Điền theo Rõ Việc".');
     return;
   }
   var d = found.d;
@@ -145,7 +145,7 @@ function dnisFill(APP, PATH, M) {
 }
 /* eslint-enable no-var */
 
-/** Địa chỉ javascript: của nút "Điền theo Quản lý". */
+/** Địa chỉ javascript: của nút "Điền theo Rõ Việc". */
 export function fillBookmarkletHref(appOrigin) {
   const code = `(${dnisFill.toString()})(${JSON.stringify(appOrigin)},${JSON.stringify(FILL_PATH)},${JSON.stringify(FILL_MSG)});void 0`;
   return `javascript:${encodeURIComponent(code.replace(/\n\s*/g, '\n'))}`;

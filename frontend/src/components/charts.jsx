@@ -11,7 +11,8 @@ function niceMax(max, ticks = 4) {
   if (!(max > 0)) return ticks;
   const raw = max / ticks;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  // Bước 2,5 chỉ dùng khi ra số nguyên (25, 250…): đếm việc mà chia 2,5 thì trục thành 0, 3, 5, 8, 10.
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && (s !== 2.5 || max < 1));
   return step * ticks;
 }
 
@@ -66,7 +67,7 @@ export function Legend({ items }) {
 /** Bảng số liệu đi kèm biểu đồ. columns: [{ key, label, num?, format? }] */
 export function DataTable({ columns, rows }) {
   return (
-    <table className="data-table compact">
+    <table className="data-table responsive compact">
       <thead>
         <tr>
           {columns.map((c) => (
@@ -79,8 +80,8 @@ export function DataTable({ columns, rows }) {
       <tbody>
         {rows.map((r, i) => (
           <tr key={i}>
-            {columns.map((c) => (
-              <td key={c.key} className={c.num ? 'num' : ''}>
+            {columns.map((c, ci) => (
+              <td key={c.key} className={ci === 0 ? 'col-title' : c.num ? 'num' : ''} data-label={ci === 0 ? undefined : c.label}>
                 {c.format ? c.format(r[c.key], r) : r[c.key]}
               </td>
             ))}

@@ -13,8 +13,8 @@ mongoose.set('toJSON', {
   },
 });
 
-export async function connectDb(uri) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });
+export async function connectDb(uri, options = {}) {
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000, ...options });
   return mongoose.connection;
 }
 

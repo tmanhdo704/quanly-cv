@@ -5,7 +5,8 @@ import { env } from '../config/env.js';
 import { periodRange, previousPeriodValue } from '../services/kpi.js';
 import { closePeriod } from '../services/kpiStore.js';
 import { closeVcQuarter } from '../services/vienchuc.js';
-import { notify } from '../services/notify.js';
+import { followsMain } from '../services/coordination.js';
+import { notifyMany } from '../services/notify.js';
 import { loadUnits, unitFilter } from '../services/units.js';
 import { formatDateVN, VN_OFFSET_MS, vnDateKey } from '../utils.js';
 
@@ -17,25 +18,30 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export async function runDailyJob(now = new Date()) {
   const today = vnDateKey(now);
-  const horizon = new Date(now.getTime() + env.remindDaysBefore * DAY_MS);
+  // Tính theo ngày lịch Việt Nam, tới hết ngày thứ N. Thứ Sáu nhắc luôn việc hạn thứ Bảy, Chủ nhật, thứ Hai (cuối tuần ít người xem).
+  const friday = new Date(now.getTime() + VN_OFFSET_MS).getUTCDay() === 5;
+  const days = Math.max(env.remindDaysBefore, friday ? 3 : 0);
+  const horizon = new Date(vnStartOfDay(now) + (days + 1) * DAY_MS - 1);
 
   const upcoming = await Task.find({
     status: { $in: ACTIVE_STATUSES },
     deadline: { $gte: now, $lte: horizon },
-  }).select('title deadline assignee');
+  })
+    .select('title deadline assignee role coordinationOf')
+    .lean();
 
-  let reminders = 0;
-  for (const task of upcoming) {
+  const items = upcoming.map((task) => {
     const daysLeft = Math.ceil((vnStartOfDay(task.deadline) - vnStartOfDay(now)) / DAY_MS);
     const when = daysLeft <= 0 ? 'hôm nay' : daysLeft === 1 ? 'ngày mai' : `sau ${daysLeft} ngày`;
-    reminders += await notify({
-      users: [task.assignee],
+    return {
+      user: task.assignee,
       type: 'nhac_han',
       task,
-      message: `Nhắc việc: "${task.title}" đến hạn ${when} (${formatDateVN(task.deadline)}).`,
+      message: `${followsMain(task) ? 'Nhắc việc phối hợp' : 'Nhắc việc'}: "${task.title}" đến hạn ${when} (${formatDateVN(task.deadline)}).`,
       dedupeKey: `nhac_han:${task._id}:${today}`,
-    });
-  }
+    };
+  });
+  const reminders = await notifyMany(items);
 
   return { upcoming: upcoming.length, reminders };
 }

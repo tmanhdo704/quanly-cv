@@ -105,17 +105,18 @@ syncRouter.use((req, _res, next) => {
 });
 
 const dnisId = z.string().regex(/^\d{1,20}$/);
+const cut = (max) => z.string().transform((v) => v.slice(0, max)); // ô quá dài thì cắt, không từ chối cả gói
 const rowSchema = z.object({
   dnisId,
   kind: z.enum(['pending', 'done']).default('pending'),
-  summary: z.string().max(3000),
-  number: z.string().max(200).optional(),
-  issuedDate: z.string().max(30).optional(),
-  receivedDate: z.string().max(30).optional(),
-  issuer: z.string().max(600).optional(),
-  arrivalNumber: z.string().max(100).optional(),
-  xlc: z.string().max(600).optional(),
-  deadline: z.string().max(30).optional(), // cột "Hạn xử lý" (dd/mm/yyyy) nếu lãnh đạo có đặt
+  summary: cut(3000),
+  number: cut(200).optional(),
+  issuedDate: cut(30).optional(),
+  receivedDate: cut(30).optional(),
+  issuer: cut(600).optional(),
+  arrivalNumber: cut(100).optional(),
+  xlc: cut(600).optional(),
+  deadline: cut(30).optional(), // cột "Hạn xử lý" (dd/mm/yyyy) nếu lãnh đạo có đặt
   hasFiles: z.boolean().optional(),
 });
 const scanSchema = z.object({ rows: z.array(rowSchema).max(300) });

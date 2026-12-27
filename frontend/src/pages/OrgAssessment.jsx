@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../api/client.js';
 import { ErrorBox, Field, KpiTable, Loading, useAction, useApi } from '../components/ui.jsx';
-import { formatDateTime, num, RATING_LABELS } from '../labels.js';
+import { formatDateTime, num, RATING_LABELS, ratingYear } from '../labels.js';
 import ExportPreview from '../components/ExportPreview.jsx';
+import { okToLeave, useUnsaved } from '../unsaved.js';
 
 /**
  * Tự đánh giá, chấm điểm của tập thể phòng (hồ sơ đề xuất mức xếp loại phòng chuyên môn) theo phiếu
@@ -12,14 +13,14 @@ const thisYear = () => new Date(Date.now() + 7 * 3600000).getUTCFullYear();
 const ratingOf = (t) => (t >= 90 ? 'htxs' : t >= 70 ? 'htt' : t >= 50 ? 'ht' : 'kht');
 
 export default function OrgAssessment() {
-  const [year, setYear] = useState(thisYear());
+  const [year, setYear] = useState(ratingYear());
   const d = useApi(`/kpi/org/${year}`);
   const years = [];
   for (let y = thisYear(); y >= 2025; y--) years.push(y);
   return (
     <>
       <div className="filters period-picker">
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Năm">
+        <select value={year} onChange={(e) => okToLeave() && setYear(Number(e.target.value))} aria-label="Năm">
           {years.map((y) => (
             <option key={y} value={y}>
               Năm {y}
@@ -59,15 +60,7 @@ function OrgForm({ year, data, onSaved }) {
     return t;
   }, [criteria, items]);
 
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const setItem = (code, patch) => {
     setDirty(true);

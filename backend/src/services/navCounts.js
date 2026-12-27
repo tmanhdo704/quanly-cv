@@ -1,4 +1,4 @@
-import { ACTIVE_STATUSES, STATUS, WORKING_STATUSES } from '../constants.js';
+import { ACTIVE_STATUSES, STATUS } from '../constants.js';
 import { Task } from '../models/Task.js';
 import { countPendingDocuments } from './documents.js';
 import { can, isLeader, taskVisibilityFilter } from './permissions.js';
@@ -9,25 +9,33 @@ import { unitFilter, unitIdOf } from './units.js';
  * (frontend/src/taskViews.js), để bấm vào thấy đúng chừng ấy việc.
  */
 export async function navCounts(user) {
-  const visible = taskVisibilityFilter(user);
-  const count = (filter) => Task.countDocuments({ $and: [visible, filter] });
-  const mine = (filter) => count({ assignee: user._id, ...filter });
-
-  const shown = { archivedBy: { $ne: user._id } }; // mục đang làm không tính việc đã lưu trữ
-  const [dangLam, choDuyetCuaToi] = await Promise.all([
-    mine({ status: { $in: [...WORKING_STATUSES, STATUS.TRA_LAI] }, ...shown }),
-    mine({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
+  const waiting = [STATUS.NOP, STATUS.DE_NGHI];
+  const leader = isLeader(user) || can(user, 'xem_toan_phong');
+  const seesAllDocs = can(user, 'nhap_van_ban') || can(user, 'xem_toan_phong');
+  const all = (...cond) => ({ $sum: { $cond: [{ $and: cond }, 1, 0] } });
+  const is = (list) => ({ $in: ['$status', list] });
+  const mine = { $eq: ['$assignee', user._id] };
+  const shown = { $not: [{ $in: [user._id, { $ifNull: ['$archivedBy', []] }] }] }; // mục đang làm không tính việc đã lưu trữ
+  // Mọi số đếm trong một lệnh, chỉ đọc việc chưa kết thúc.
+  const [[n], vanBan, daHuy] = await Promise.all([
+    Task.aggregate([
+      { $match: { $and: [taskVisibilityFilter(user), { status: { $in: [...ACTIVE_STATUSES, ...waiting, STATUS.TAO] } }] } },
+      {
+        $group: {
+          _id: null,
+          dangLam: all(mine, is(ACTIVE_STATUSES), shown),
+          choDuyetCuaToi: all(mine, is(waiting)),
+          cuaToi: all(mine, is([...ACTIVE_STATUSES, ...waiting]), shown),
+          // Việc của chính mình do lãnh đạo khác duyệt: không tính vào phần chờ mình duyệt.
+          choDuyet: all({ $not: [mine] }, is(waiting)),
+          dangXuLy: all(is([...ACTIVE_STATUSES, STATUS.TAO]), shown),
+        },
+      },
+    ]),
+    leader && seesAllDocs ? countPendingDocuments(unitFilter(unitIdOf(user))) : 0,
+    leader ? 0 : Task.countDocuments({ assignee: user._id, status: STATUS.HUY }), // mục "Đã huỷ, không duyệt" chỉ có ở chuyên viên
   ]);
-  const out = { 'dang-lam': dangLam, 'cho-duyet-cua-toi': choDuyetCuaToi };
-
-  if (isLeader(user) || can(user, 'xem_toan_phong')) {
-    const seesAllDocs = can(user, 'nhap_van_ban') || can(user, 'xem_toan_phong');
-    const [choDuyet, dangThucHien, vanBan] = await Promise.all([
-      count({ status: { $in: [STATUS.NOP, STATUS.DE_NGHI] } }),
-      count({ status: { $in: [...ACTIVE_STATUSES, STATUS.TAO] }, ...shown }),
-      seesAllDocs ? countPendingDocuments(unitFilter(unitIdOf(user))) : 0,
-    ]);
-    Object.assign(out, { 'cho-duyet': choDuyet, 'dang-xu-ly': dangThucHien, 'van-ban': vanBan });
-  }
+  const out = { 'dang-lam': n?.dangLam ?? 0, 'cho-duyet-cua-toi': n?.choDuyetCuaToi ?? 0, 'cua-toi': n?.cuaToi ?? 0, 'da-huy': daHuy };
+  if (leader) Object.assign(out, { 'cho-duyet': n?.choDuyet ?? 0, 'dang-xu-ly': n?.dangXuLy ?? 0, 'van-ban': vanBan });
   return out;
 }

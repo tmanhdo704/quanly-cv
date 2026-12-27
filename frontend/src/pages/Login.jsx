@@ -5,7 +5,7 @@ import { IconAccept, IconChart, IconDocument } from '../components/icons.jsx';
 import { ErrorBox, Field, useAction } from '../components/ui.jsx';
 
 export default function Login() {
-  const { user, login } = useAuth();
+  const { user, login, expired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
@@ -55,6 +55,7 @@ export default function Login() {
         <form className="auth-card" onSubmit={submit}>
           <p className="auth-unit">UBND xã Lộc Quang</p>
           <h1>Rõ Việc</h1>
+          {expired && !error && <div className="alert alert-warn">Phiên đăng nhập đã hết hiệu lực (quá hạn, vừa đổi mật khẩu hoặc tài khoản có thay đổi). Đồng chí đăng nhập lại.</div>}
           <ErrorBox error={error} />
           <Field label="Tên đăng nhập">
             <input

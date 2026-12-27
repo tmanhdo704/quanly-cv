@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api, attachFiles } from '../api/client.js';
+import { api, attachFiles, checkFiles } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { PointsFields, pointsPayload, ContinuousField, UnplannedField, useGroupPoints } from '../components/KpiFields.jsx';
 import { ErrorBox, Field, useAction, useApi } from '../components/ui.jsx';
@@ -113,10 +113,13 @@ export default function TaskNew() {
   const coordShare = coordinators.reduce((s, c) => s + (Number(c.share) || 0), 0);
   const mainShare = 100 - coordShare;
 
+  // Mã của biểu mẫu này: đứt mạng rồi bấm gửi lại thì máy chủ không tạo việc thứ hai.
+  const [formId] = useState(() => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
   const submit = (e) => {
     e.preventDefault();
     if (!selfMode && form.assignNow && !form.assignee) return setError(new Error('Chọn người thực hiện để giao ngay, hoặc bỏ chọn "Giao ngay" để lưu dự thảo.'));
     run(async () => {
+      checkFiles(files); // file quá cỡ thì báo trước khi tạo việc
       const kpi = selfMode ? {} : pointsPayload(score, item); // đề nghị ghi nhận: lãnh đạo chấm điểm khi duyệt
       const coords = coordinators.filter((c) => c.user).map((c) => ({ user: c.user, share: Number(c.share) }));
       const body = selfMode
@@ -128,7 +131,7 @@ export default function TaskNew() {
             catalogItem: item?.id ?? null,
             ...(coords.length ? { coordinators: coords, share: mainShare } : {}),
           };
-      const { task } = await api.post('/tasks', body);
+      const { task } = await api.post('/tasks', { ...body, formId });
       if (files.length) {
         const fd = new FormData();
         try {

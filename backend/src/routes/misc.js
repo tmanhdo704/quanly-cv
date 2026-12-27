@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Comment, Document, Notification, StoredFile, Submission } from '../models/index.js';
+import { Comment, Document, Notification, StoredFile } from '../models/index.js';
 import { Task } from '../models/Task.js';
 import { canViewDocument } from '../services/documents.js';
-import { filePreview } from '../services/exports.js';
 import { navCounts } from '../services/navCounts.js';
-import { canViewTask, isAdmin } from '../services/permissions.js';
+import { canViewTask, isAdmin, taskVisibilityFilter } from '../services/permissions.js';
 import { getStorage } from '../services/storage.js';
-import { inUnit, unitIdOf } from '../services/units.js';
+import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { badRequest, notFound, objectId, parse } from '../utils.js';
 
 // ───────────────────────── Tải file ─────────────────────────
@@ -25,8 +24,12 @@ filesRouter.get('/:id', async (req, res) => {
     if (!doc || !(isAdmin(req.user) || inUnit(doc, unitIdOf(req.user))) || !(await canViewDocument(req.user, doc._id))) throw notFound('Không tìm thấy file.');
   } else {
     // Phải lấy cả `unit`: thiếu thì việc bị coi là của đơn vị mặc định, lãnh đạo đơn vị khác không mở được file để duyệt.
-    const task = await Task.findById(file.task).select('assignee createdBy unit');
-    if (!task || !canViewTask(req.user, task)) throw notFound('Không tìm thấy file.');
+    const task = await Task.findById(file.task).select('assignee createdBy unit status');
+    // Việc chuyển giao dùng chung file gốc của việc cũ: người nhận xem được qua việc mới của mình.
+    const allowed =
+      (task && canViewTask(req.user, task)) ||
+      (await Task.find({ sourceFiles: file._id }).select('assignee createdBy unit status').lean()).some((t) => canViewTask(req.user, t));
+    if (!allowed) throw notFound('Không tìm thấy file.');
   }
 
   // Xem Excel ngay trong phần mềm: máy chủ đọc file, trả về từng trang tính.
@@ -35,6 +38,7 @@ filesRouter.get('/:id', async (req, res) => {
     const chunks = [];
     let data;
     try {
+      const { filePreview } = await import('../services/exports.js'); // exceljs nặng, chỉ nạp khi cần
       for await (const c of await (await getStorage()).get(file.key)) chunks.push(c);
       data = await filePreview(Buffer.concat(chunks));
     } catch (err) {
@@ -86,6 +90,12 @@ notificationsRouter.post('/read-all', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Mở một việc thì các thông báo về việc đó coi như đã đọc.
+notificationsRouter.post('/task/:task/read', async (req, res) => {
+  const r = await Notification.updateMany({ user: req.user._id, task: parse(objectId, req.params.task), read: false }, { read: true });
+  res.json({ read: r.modifiedCount });
+});
+
 notificationsRouter.post('/:id/read', async (req, res) => {
   const n = await Notification.findOneAndUpdate(
     { _id: parse(objectId, req.params.id), user: req.user._id },
@@ -104,25 +114,32 @@ notificationsRouter.post('/:id/read', async (req, res) => {
  */
 export const syncRouter = Router();
 
-const latest = (model, field) =>
-  model
-    .findOne()
-    .sort({ [field]: -1 })
-    .select(field)
-    .lean()
-    .then((d) => d?.[field]?.getTime() ?? 0);
+const newest = (match, field) => [{ $match: match }, { $sort: { [field]: -1 } }, { $limit: 1 }, { $project: { _id: 0, at: `$${field}` } }];
+
+/**
+ * Mốc thay đổi và số thông báo chưa đọc, gom trong MỘT lệnh MongoDB (mỗi người hỏi 20 giây một lần, máy chủ miễn phí chỉ chịu
+ * ~100 lệnh/giây). Chỉ xét việc người này xem được và văn bản của đơn vị mình, nên việc của người khác thay đổi thì trang
+ * không phải tải lại. Nộp, duyệt báo cáo luôn lưu cả công việc nên không cần xét riêng bảng báo cáo.
+ */
+async function pulse(user) {
+  const rows = await Task.aggregate([
+    ...newest(taskVisibilityFilter(user), 'updatedAt'),
+    { $unionWith: { coll: Document.collection.name, pipeline: newest(unitFilter(unitIdOf(user)), 'updatedAt') } },
+    { $unionWith: { coll: Comment.collection.name, pipeline: newest({}, 'createdAt') } },
+    { $unionWith: { coll: Notification.collection.name, pipeline: newest({ user: user._id }, 'createdAt') } },
+    { $unionWith: { coll: Notification.collection.name, pipeline: [{ $match: { user: user._id, read: false } }, { $count: 'unread' }] } },
+  ]);
+  return {
+    version: Math.max(0, ...rows.map((r) => r.at?.getTime() ?? 0)),
+    unreadCount: rows.find((r) => r.unread != null)?.unread ?? 0,
+  };
+}
 
 syncRouter.get('/', async (req, res) => {
-  const [tasks, comments, submissions, documents, mine, unreadCount, counts] = await Promise.all([
-    latest(Task, 'updatedAt'),
-    latest(Comment, 'createdAt'),
-    latest(Submission, 'updatedAt'),
-    latest(Document, 'updatedAt'),
-    Notification.findOne({ user: req.user._id }).sort({ createdAt: -1 }).select('createdAt').lean(),
-    Notification.countDocuments({ user: req.user._id, read: false }),
-    navCounts(req.user),
-  ]);
-  const version = Math.max(tasks, comments, submissions, documents, mine?.createdAt?.getTime() ?? 0);
+  const { version, unreadCount } = await pulse(req.user);
   res.set('Cache-Control', 'no-store');
-  res.json({ version, unreadCount, counts });
+  // Giao diện gửi kèm mốc đang có (?v=): chưa đổi thì các số đếm cũng chưa đổi, khỏi đếm lại.
+  const base = { version, unreadCount, user: String(req.user._id) };
+  if (req.query.v === String(version)) return res.json(base);
+  res.json({ ...base, counts: await navCounts(req.user) });
 });

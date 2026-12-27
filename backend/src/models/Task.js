@@ -58,9 +58,9 @@ const taskSchema = new Schema(
     deadlineHistory: [deadlineChangeSchema],
     sourceFiles: [ref('StoredFile')],
     // Văn bản đến mà công việc này được chia ra (nếu có), giống "việc cha" trong OpenProject.
-    document: { ...ref('Document'), index: true },
+    document: ref('Document'),
     // Đơn vị của công việc (theo người giao). Dữ liệu cũ chưa có thì thuộc đơn vị mặc định.
-    unit: { ...ref('Unit'), index: true },
+    unit: ref('Unit'),
     // Bản sao thông tin mục danh mục lúc giao việc; nhập lại file Excel không làm đổi công việc đã giao.
     catalog: {
       type: new Schema(
@@ -94,6 +94,7 @@ const taskSchema = new Schema(
     selfReported: { type: Boolean, default: false },
     // Việc do tiện ích DNIS tự tạo khi lãnh đạo chuyển văn bản trên DNIS: "<mã văn bản đến>|<tên đăng nhập DNIS người nhận>".
     dnisRef: { type: String },
+    formId: { type: String }, // mã của biểu mẫu đã gửi, để gửi lại không tạo trùng
 
     // ── Chấm kết quả thực hiện nhiệm vụ (Hướng dẫn của UBND xã Lộc Quang, mục V) ──
     // Điểm chấm của sản phẩm (theo Phụ lục III, hoặc lãnh đạo chấm theo nhóm N1–N5); hệ số quy đổi = điểm ÷ 5.
@@ -147,14 +148,21 @@ const taskSchema = new Schema(
       default: undefined,
     },
   },
-  { timestamps: true },
+  // Hai người (hoặc hai lần bấm) cùng sửa một việc: người lưu sau nhận báo 409, không ghi đè lẫn nhau.
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 taskSchema.index({ assignee: 1, status: 1 });
+// Danh sách, số đếm theo đơn vị + trạng thái; bảng đánh giá, thống kê theo đơn vị + hạn.
+taskSchema.index({ unit: 1, status: 1, deadline: 1 });
+taskSchema.index({ unit: 1, deadline: 1 });
+taskSchema.index({ document: 1, status: 1 });
 taskSchema.index({ deadline: 1 });
 // Mỗi lần chuyển trên DNIS chỉ thành một việc, kể cả khi nhiều máy cùng gửi.
 taskSchema.index({ dnisRef: 1 }, { unique: true, partialFilterExpression: { dnisRef: { $type: 'string' } } });
-taskSchema.index({ createdBy: 1 });
-taskSchema.index({ updatedAt: -1 });
+// Mốc thay đổi gần nhất cho /api/sync (của đơn vị, của người thực hiện, của người giao).
+taskSchema.index({ unit: 1, updatedAt: -1 });
+taskSchema.index({ assignee: 1, updatedAt: -1 });
+taskSchema.index({ createdBy: 1, updatedAt: -1 });
 
 export const Task = mongoose.model('Task', taskSchema);

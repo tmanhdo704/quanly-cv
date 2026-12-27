@@ -1,19 +1,39 @@
+import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { connectDb } from './config/db.js';
 import { assertEnv, env } from './config/env.js';
-import './models/index.js';
+import { Setting } from './models/index.js';
 
 /**
  * Chạy API như một hàm của Vercel (không có tiến trình chạy liên tục).
- * Kết nối MongoDB được giữ lại giữa các lần gọi trong cùng một phiên bản hàm; lần đầu mới kết nối và tạo index.
+ * Kết nối MongoDB được giữ lại giữa các lần gọi trong cùng một phiên bản hàm; lần đầu mới kết nối.
  */
+
+// Mỗi phiên bản hàm giữ tối đa 10 kết nối (mặc định 100; Atlas miễn phí chỉ cho 500 cho mọi phiên bản), bỏ kết nối rảnh sau 1 phút.
+const POOL = { maxPoolSize: 10, maxIdleTimeMS: 60_000, autoIndex: false, autoCreate: false };
+const INDEX_KEY = 'db.indexes';
+
+/**
+ * Chỉ tạo index khi khai báo index trong mã khác lần tạo gần nhất (sau khi triển khai bản mới): khởi động nguội tốn 1 lệnh
+ * thay vì hỏi lại từng index của từng bảng.
+ */
+export async function ensureIndexes() {
+  const models = Object.values(mongoose.models);
+  const signature = createHash('sha256').update(JSON.stringify(models.map((m) => [m.collection.name, m.schema.indexes()]))).digest('hex');
+  const done = await Setting.findOne({ key: INDEX_KEY }).lean();
+  if (done?.value === signature) return false;
+  for (const m of models) await m.createIndexes();
+  await Setting.updateOne({ key: INDEX_KEY }, { $set: { value: signature } }, { upsert: true });
+  return true;
+}
+
 let ready = null;
 function ensureReady() {
   ready ??= (async () => {
     assertEnv();
-    await connectDb(env.mongoUri);
-    await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+    await connectDb(env.mongoUri, POOL);
+    await ensureIndexes();
   })().catch((err) => {
     ready = null; // lần sau thử kết nối lại
     throw err;

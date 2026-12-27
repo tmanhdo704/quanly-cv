@@ -3,10 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorBox, Field, KpiTable, Loading, useAction, useApi } from '../components/ui.jsx';
-import { formatDate, formatDateTime, num, RATING_LABELS } from '../labels.js';
-import { currentValue, PeriodPicker, RatingBadge } from './Kpi.jsx';
+import { formatDate, formatDateTime, num, RATING_LABELS, ratingYear } from '../labels.js';
+import { currentValue, PeriodPicker, RatingBadge, ToClose } from './Kpi.jsx';
 import ExportPreview from '../components/ExportPreview.jsx';
 import { StatsSwitch } from './Stats.jsx';
+import { okToLeave, useUnsaved } from '../unsaved.js';
 
 /**
  * Đánh giá, xếp loại viên chức (Quy chế của đơn vị sự nghiệp, NĐ 233/2026/NĐ-CP). Cùng khung với trang của đơn vị công chức:
@@ -80,11 +81,13 @@ function VcScores() {
   }, [rows, selected]);
 
   const change = (_t, v) => {
+    if (!okToLeave()) return;
     const next = new URLSearchParams(params);
     next.set('value', v);
     setParams(next, { replace: true });
   };
   const openSheet = (id) => {
+    if (id !== selected && !okToLeave()) return;
     setSelected(id);
     setTimeout(() => document.getElementById('vc-sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   };
@@ -104,6 +107,7 @@ function VcScores() {
 
   return (
     <>
+      <ToClose value={value} onOpen={(v) => change('quarter', v)} version={d.data?.closed} />
       <PeriodPicker type="quarter" value={value} onChange={change} types={['quarter']} />
       <ErrorBox error={d.error || error} />
       {d.loading && !d.data ? (
@@ -217,17 +221,27 @@ function VcScoreTable({ rows, selected, onSelect, me, value }) {
 
 function VcQuarterSheet({ value, userId, onSaved }) {
   const d = useApi(`/kpi/vc-q/${value}/${userId}`);
+  const [saved, setSaved] = useState(false);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorBox error={d.error} />;
-  return <VcSheetForm data={d.data} value={value} key={d.data.updatedAt ?? 'new'} onSaved={() => (d.reload(), onSaved())} />;
+  return <VcSheetForm data={d.data} value={value} key={d.data.updatedAt ?? 'new'} saved={saved} onSaved={() => (setSaved(true), d.reload(), onSaved())} />;
 }
 
-function VcSheetForm({ data, value, onSaved }) {
+function VcSheetForm({ data, value, saved, onSaved }) {
   const { user, criteria, sheet, canSelfAssess, canReview, closed, period } = data;
   const by = useMemo(() => Object.fromEntries(sheet.items.map((x) => [x.code, x])), [sheet]);
   const [items, setItems] = useState(() => Object.fromEntries(sheet.items.map((x) => [x.code, { self: x.auto && x.autoScore != null ? '' : (x.self ?? ''), note: x.note ?? '', official: x.official ?? '' }])));
   const { busy, error, run } = useAction();
-  const setItem = (code, k, v) => setItems((x) => ({ ...x, [code]: { ...x[code], [k]: v } }));
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
+  const setItem = (code, k, v) => {
+    setDirty(true);
+    setItems((x) => ({ ...x, [code]: { ...x[code], [k]: v } }));
+  };
+  const done = () => {
+    setDirty(false);
+    onSaved();
+  };
   const n = (v) => (v === '' || v == null ? null : Number(v));
 
   // Điểm tạm tính ngay khi nhập (máy chủ tính lại khi lưu).
@@ -249,12 +263,12 @@ function VcSheetForm({ data, value, onSaved }) {
         sheet.items.map((x) => [x.code, x.autoScore != null ? { note: items[x.code].note } : { self: n(items[x.code].self), note: items[x.code].note }]),
       );
       await api.put(`/kpi/vc-q/${value}/${user.id}/self`, { items: payload });
-      onSaved();
+      done();
     });
   const saveReview = () =>
     run(async () => {
       await api.put(`/kpi/vc-q/${value}/${user.id}/review`, { items: Object.fromEntries(sheet.items.map((x) => [x.code, { official: n(items[x.code].official) }])) });
-      onSaved();
+      done();
     });
 
   const renderNode = (node, depth) => {
@@ -352,6 +366,11 @@ function VcSheetForm({ data, value, onSaved }) {
           {live.missing ? <span className="muted small">Còn {live.missing} tiêu chí chưa chấm</span> : <RatingBadge rating={ratingOf(live.total)} />}
         </div>
       </div>
+      {saved && !dirty && (
+        <div className="alert alert-info" role="status">
+          Đã lưu phiếu.
+        </div>
+      )}
       {data.updatedAt && <p className="muted small">{`Cập nhật ${formatDateTime(data.updatedAt)}${data.updatedBy ? ` · ${data.updatedBy}` : ''}`}</p>}
       <ErrorBox error={error} />
       <div className="table-wrap">
@@ -400,7 +419,7 @@ function VcSheetForm({ data, value, onSaved }) {
 function VcYearView() {
   const { user, can } = useAuth();
   const isTP = can('chot_kpi');
-  const [year, setYear] = useState(thisYear());
+  const [year, setYear] = useState(ratingYear());
   const d = useApi(`/kpi/vc/${year}`);
   return (
     <>
@@ -481,8 +500,8 @@ function VcYearRow({ r, year, cols, isTP, isMe, onSaved }) {
     run(async () => {
       await api.put(`/kpi/vc/${year}/${r.userId}/review`, {
         finalRating: form.finalRating || null,
-        reason: form.reason.trim() || undefined,
-        proposal: form.proposal.trim() || undefined,
+        reason: form.reason.trim(),
+        proposal: form.proposal.trim(),
         comment: form.comment,
         months: Number(form.months),
         discipline: form.discipline,
@@ -616,7 +635,7 @@ function VcYearRow({ r, year, cols, isTP, isMe, onSaved }) {
 }
 
 function VcOrgTab() {
-  const [year, setYear] = useState(thisYear());
+  const [year, setYear] = useState(ratingYear());
   return (
     <>
       <YearSelect year={year} onChange={setYear} />

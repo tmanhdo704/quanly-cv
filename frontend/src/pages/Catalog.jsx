@@ -399,6 +399,11 @@ export default function Catalog() {
                             Giao việc
                           </Link>
                         )}
+                        {!isLeader && can('tu_ghi_nhan') && (
+                          <Link className="btn btn-small" to={`/viec/moi?self=1&catalog=${it.id}`}>
+                            Ghi nhận việc
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </li>

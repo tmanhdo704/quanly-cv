@@ -83,9 +83,15 @@ const DATE_PATTERNS = [
   /(truoc|cham nhat|han chot|khong qua)\s*(la\s*)?ngay\s*(\d{1,2})\s*thang\s*(\d{1,2})(?:\s*nam\s*(\d{4}))?/g,
 ];
 
+const NEXT_YEAR_DAYS = 120; // hạn không ghi năm, ngày đã qua: chỉ hiểu là năm sau khi còn trong khoảng này
+
 /** Các hạn tìm được trong văn bản (chỉ lấy ngày từ hôm nay trở đi), kèm câu gốc chứa hạn. */
-export function findDeadlines(text, now = new Date()) {
-  if (!text) return [];
+export const findDeadlines = (text, now) => scanDeadlines(text, now).found;
+
+/** `passed`: văn bản có ghi hạn nhưng hạn đã qua. */
+function scanDeadlines(text, now = new Date()) {
+  if (!text) return { found: [], passed: false };
+  let passed = false;
   // PDF ngắt dòng giữa câu: nối dòng đơn lại (chỉ giữ ngắt đoạn) để cắt được trọn câu chứa hạn.
   text = text.replace(/([^\n])\n(?!\n)/g, '$1 ');
   const folded = foldKeep(text);
@@ -96,10 +102,17 @@ export function findDeadlines(text, now = new Date()) {
   for (const re of DATE_PATTERNS) {
     for (const m of folded.matchAll(re)) {
       const nums = m.slice(1).filter((x) => x && /^\d+$/.test(x));
-      const [d, mo, y = String(year)] = nums;
-      const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      const [d, mo, y] = nums;
+      const isoIn = (yy) => `${yy}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      let iso = isoIn(y ?? year);
+      // Cuối năm, văn bản ghi "trước ngày 15/01" là nói tháng 1 năm sau.
+      if (!y && iso < today && new Date(`${isoIn(year + 1)}T00:00:00Z`) - new Date(`${today}T00:00:00Z`) <= NEXT_YEAR_DAYS * DAY_MS) iso = isoIn(year + 1);
       const dt = new Date(`${iso}T00:00:00Z`);
-      if (Number.isNaN(dt.getTime()) || dt.getUTCDate() !== Number(d) || iso < today) continue;
+      if (Number.isNaN(dt.getTime()) || dt.getUTCDate() !== Number(d)) continue;
+      if (iso < today) {
+        passed = true;
+        continue;
+      }
       // Cắt câu chứa hạn: lùi/tiến đến dấu chấm, chấm phẩy hoặc xuống dòng.
       let s = m.index;
       while (s > 0 && m.index - s < 220 && !/[.;\n]/.test(folded[s - 1])) s--;
@@ -110,7 +123,7 @@ export function findDeadlines(text, now = new Date()) {
       if (!found.has(iso)) found.set(iso, { date: iso, sentence, isReport });
     }
   }
-  return [...found.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
+  return { found: [...found.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6), passed };
 }
 
 const TYPE_PREFIX = { KH: 'Triển khai Kế hoạch', CV: 'Xử lý Công văn', QĐ: 'Thực hiện Quyết định', QD: 'Thực hiện Quyết định', TB: 'Thực hiện Thông báo', BC: 'Nghiên cứu Báo cáo', CT: 'Thực hiện Chỉ thị', NQ: 'Thực hiện Nghị quyết', CĐ: 'Thực hiện Công điện', HD: 'Thực hiện Hướng dẫn' };
@@ -161,22 +174,22 @@ export async function suggestTasks(user, doc, unit, now = new Date()) {
   }
   if (!people.length) people = [{ user: null, why: 'Chưa tìm được người phù hợp, đồng chí chọn giúp' }];
 
-  const deadlines = findDeadlines(doc.content, now);
+  const { found: deadlines, passed } = scanDeadlines(doc.content, now);
   const work = deadlines.find((d) => !d.isReport) ?? deadlines[0];
   const fallback = doc.deadline ? toInput(doc.deadline) : toInput(new Date(now.getTime() + DEFAULT_DAYS * DAY_MS));
   let deadlineWhy = work
     ? `Hạn lấy từ văn bản: “${work.sentence}”`
     : doc.deadline
       ? 'Hạn chung của văn bản'
-      : `Văn bản không ghi hạn, tạm để ${DEFAULT_DAYS} ngày`;
+      : `${passed ? 'Hạn ghi trong văn bản đã qua' : 'Văn bản không ghi hạn'}, tạm để ${DEFAULT_DAYS} ngày`;
 
   const catalogOf = (r) =>
     r && { id: String(r.item._id), label: itemLabel(r.item), complexity: r.item.complexity ?? null, points: r.item.points ?? null };
   const catalogWhy = best
     ? `Khớp danh mục: “${itemLabel(best.item)}”${best.item.complexity ? ` (${best.item.complexity}${best.item.points ? `, ${best.item.points} điểm` : ''})` : ''}`
     : ranked.length
-      ? 'Chưa chắc chắn mục danh mục nào, để nhóm N2 (xem các mục gợi ý bên dưới)'
-      : 'Không khớp mục danh mục nào, để nhóm N2';
+      ? 'Chưa chắc chắn mục danh mục nào: đồng chí chọn mức độ, hoặc bấm một mục gợi ý bên dưới'
+      : 'Không khớp mục danh mục nào: đồng chí chọn mức độ';
 
   const fmt = (iso) => iso.split('-').reverse().join('/');
   const others = deadlines.filter((d) => d !== work && !d.isReport);

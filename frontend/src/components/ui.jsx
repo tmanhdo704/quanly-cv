@@ -13,6 +13,8 @@ export function StatusBadge({ status }) {
   );
 }
 
+const RETRY_MS = 10_000; // tải dữ liệu lỗi do mạng, máy chủ: chờ chừng này rồi tự tải lại
+
 export function ErrorBox({ error }) {
   if (!error) return null;
   return (
@@ -41,6 +43,11 @@ const changeRefreshing = (n) => {
   refreshing += n;
   refreshListeners.forEach((fn) => fn());
 };
+let outdated = 0; // số phần đang hiện dữ liệu cũ vì lượt tải mới bị lỗi
+const changeOutdated = (n) => {
+  outdated += n;
+  refreshListeners.forEach((fn) => fn());
+};
 const onRefreshing = (fn) => {
   refreshListeners.add(fn);
   return () => refreshListeners.delete(fn);
@@ -49,6 +56,13 @@ const onRefreshing = (fn) => {
 /** Nhãn nhỏ có vòng quay ở góc dưới bên phải: nội dung đang hiện là bản vừa có, bản mới đang tải. Chờ dưới 0,4 giây thì không hiện (CSS). */
 export function RefreshHint() {
   const count = useSyncExternalStore(onRefreshing, () => refreshing);
+  const old = useSyncExternalStore(onRefreshing, () => outdated);
+  if (old)
+    return (
+      <div className="refresh-hint" role="status">
+        Chưa tải được số liệu mới, đang thử lại…
+      </div>
+    );
   if (!count) return null;
   return (
     <div className="refresh-hint">
@@ -142,41 +156,58 @@ export function useApi(address, { scope = '', version } = {}) {
   const key = `${pathOf(url)}|${scope}`;
   const [state, setState] = useState(() => ({ url, key, data: url ? recall(url) : null, error: null, loading: Boolean(url) }));
   const latest = useRef(0);
+  const retry = useRef(0);
   const current = useRef(url);
   current.current = url;
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (quiet) => {
     // `reload` của mục trước còn được gọi muộn (vừa lưu xong thì đã chuyển mục): bỏ qua.
     if (!url || current.current !== url) return;
     const turn = ++latest.current;
     const gen = cacheGeneration();
-    setState((s) => (s.url === url ? { ...s, key, loading: true } : switchTo(s, url, key)));
+    // Tự tải lại sau lỗi (quiet): giữ nguyên lời báo lỗi, không chớp vòng quay.
+    if (quiet !== true) setState((s) => (s.url === url ? { ...s, key, loading: true } : switchTo(s, url, key)));
     let next;
+    clearTimeout(retry.current);
     try {
       const data = await api.get(url);
       remember(url, data, gen);
       next = { data, error: null };
     } catch (error) {
       next = { data: null, error };
+      // Lỗi thoáng qua của máy chủ, mạng: giữ dữ liệu đang hiện (và phần đang gõ), ít giây sau tự tải lại.
+      if (error.status === 0 || error.status >= 500) {
+        next.keep = true;
+        if (turn === latest.current) retry.current = setTimeout(() => reload(true), RETRY_MS);
+      }
     }
     // Đã chuyển sang mục khác hoặc đã có lượt tải mới hơn: bỏ câu trả lời cũ.
     if (turn !== latest.current) return;
     // Dữ liệu không đổi thì giữ nguyên đối tượng cũ để trang (và biểu mẫu đang nhập) không bị dựng lại.
-    setState((s) => ({ url, key, ...next, data: s.url === url && sameData(s.data, next.data) ? s.data : next.data, loading: false }));
+    setState((s) => {
+      if (next.keep && s.url === url && s.data) return { ...s, key, loading: false, failed: true };
+      return { url, key, error: next.error, data: s.url === url && sameData(s.data, next.data) ? s.data : next.data, loading: false };
+    });
   }, [url, key]);
   useEffect(() => {
     reload();
     return () => {
       latest.current += 1;
+      clearTimeout(retry.current);
     };
   }, [reload, version]);
   // Vừa đổi url, hiệu ứng tải chưa chạy: tính luôn để không nháy dữ liệu của mục trước.
-  const { data, error, loading, switching = false } = state.url === url ? state : switchTo(state, url, key);
+  const { data, error, loading, switching = false, failed = false } = state.url === url ? state : switchTo(state, url, key);
   const refreshingNow = loading && Boolean(data);
   useEffect(() => {
     if (!refreshingNow) return undefined;
     changeRefreshing(1);
     return () => changeRefreshing(-1);
   }, [refreshingNow]);
+  useEffect(() => {
+    if (!failed) return undefined;
+    changeOutdated(1);
+    return () => changeOutdated(-1);
+  }, [failed]);
   return { data, error, loading, switching, reload };
 }
 
@@ -190,6 +221,13 @@ function switchTo(prev, url, key) {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const run = useCallback(async (fn) => {
     setBusy(true);
     setError(null);
@@ -197,6 +235,8 @@ export function useAction() {
       return await fn();
     } catch (err) {
       setError(err);
+      // Đã sang mục khác thì không còn chỗ hiện lỗi: báo bằng hộp thoại, kẻo tưởng là đã gửi xong (hết phiên thì trang đăng nhập tự báo).
+      if (!shown.current && err.status !== 401) window.alert(`Thao tác vừa rồi chưa thực hiện được: ${err.message}`);
       return undefined;
     } finally {
       setBusy(false);
@@ -205,15 +245,41 @@ export function useAction() {
   return { busy, error, setError, run };
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({ title, onClose, children, wide = false }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const before = document.activeElement;
+    if (!box.current.contains(before)) box.current.focus();
+    document.body.classList.add('modal-open');
+    const onKey = (e) => {
+      if (e.key === 'Escape') return close.current();
+      if (e.key !== 'Tab') return undefined;
+      // Phím Tab chỉ đi vòng trong hộp, không lọt ra trang phía sau.
+      const items = [...box.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return undefined;
+      const inside = box.current.contains(document.activeElement);
+      const edge = e.shiftKey ? items[0] : items.at(-1);
+      if (inside && document.activeElement !== edge && !(e.shiftKey && document.activeElement === box.current)) return undefined;
+      e.preventDefault();
+      (e.shiftKey ? items.at(-1) : items[0]).focus();
+      return undefined;
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (!document.querySelector('.modal-backdrop')) document.body.classList.remove('modal-open');
+      before?.focus?.();
+    };
+  }, []);
+  // Hộp có ô nhập: bấm nhầm ra ngoài không đóng, tránh mất chữ đang gõ (vẫn đóng bằng nút ✕, Huỷ, phím Esc).
+  const onBackdrop = (e) => e.target === e.currentTarget && !box.current.querySelector('textarea, select, input') && onClose();
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={wide ? 'modal modal-wide card' : 'modal card'} role="dialog" aria-modal="true" aria-label={title}>
+    <div className="modal-backdrop" onMouseDown={onBackdrop}>
+      <div ref={box} tabIndex={-1} className={wide ? 'modal modal-wide card' : 'modal card'} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Đóng">

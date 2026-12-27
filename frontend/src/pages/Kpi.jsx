@@ -12,6 +12,7 @@ import {
   num,
   RATING_LABELS,
   RATING_SHORT,
+  ratingYear,
   TASK_ROLE_LABELS,
 } from '../labels.js';
 import OrgAssessment from './OrgAssessment.jsx';
@@ -69,6 +70,35 @@ export function PeriodPicker({ type, value, onChange, types = ['quarter', 'month
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** Dải nhắc khi quý vừa kết thúc chưa chốt: còn mấy việc chờ duyệt, ngày tự chốt, nút mở quý đó. */
+export function ToClose({ value, onOpen, version }) {
+  const { can } = useAuth();
+  const q = useApi('/kpi/to-close', { version: Boolean(version) }).data?.quarter;
+  if (!q) return null;
+  const here = value === q.key;
+  return (
+    <div className="alert alert-info row-between">
+      <span>
+        <strong>{q.label} chưa chốt.</strong>
+        {q.autoCloseAt && ` Phần mềm tự chốt ngày ${formatDate(q.autoCloseAt)}, sau đó không sửa phiếu được nữa.`}
+        {q.awaiting > 0 && ` Còn ${q.awaiting} việc đã nộp chưa duyệt: chưa duyệt thì chưa được tính điểm.`}
+      </span>
+      <span className="row">
+        {q.awaiting > 0 && can('phe_duyet') && (
+          <Link className="btn btn-small" to="/viec?tab=cho-duyet">
+            Xem việc chờ duyệt
+          </Link>
+        )}
+        {!here && (
+          <button type="button" className="btn btn-small" onClick={() => onOpen(q.key)}>
+            Mở {q.label}
+          </button>
+        )}
+      </span>
     </div>
   );
 }
@@ -143,6 +173,11 @@ function Scores() {
     next.set('value', v);
     setParams(next, { replace: true });
   };
+  // Phiếu nằm dưới bảng: cuộn tới để thấy ngay là đã mở.
+  const openDetail = (id) => {
+    setSelected(id);
+    setTimeout(() => document.getElementById('kpi-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  };
   const periodEnded = kpi.data && new Date(kpi.data.period.end) <= new Date();
   const legacy = kpi.data && (kpi.data.formulaVersion ?? 5) < 5;
 
@@ -161,6 +196,7 @@ function Scores() {
 
   return (
     <>
+      <ToClose value={value} onOpen={(v) => change('quarter', v)} version={kpi.data?.closed} />
       <PeriodPicker type={type} value={value} onChange={change} />
       <ErrorBox error={kpi.error || error} />
       {kpi.loading && !kpi.data ? (
@@ -186,7 +222,7 @@ function Scores() {
                 return (
                   <div key={g}>
                     {rows.some((r) => r.group !== g) && <h3 className="subhead">{GROUP_LABELS[g]}</h3>}
-                    <ScoreTable rows={list} selected={selected} onSelect={setSelected} me={user.id} type={type} value={value} />
+                    <ScoreTable rows={list} selected={selected} onSelect={openDetail} me={user.id} type={type} value={value} />
                   </div>
                 );
               })
@@ -213,7 +249,9 @@ function Scores() {
           </div>
 
           {selected && !legacy && (
-            <UserDetail userId={selected} type={type} value={value} key={`${selected}-${type}-${value}-${kpi.data.closed}`} onChanged={kpi.reload} formula={formula.data} />
+            <div id="kpi-detail">
+              <UserDetail userId={selected} type={type} value={value} key={`${selected}-${type}-${value}-${kpi.data.closed}`} onChanged={kpi.reload} formula={formula.data} />
+            </div>
           )}
         </>
       ) : null}
@@ -279,9 +317,9 @@ function ScoreTable({ rows, selected, onSelect, me, type, value }) {
                   </span>
                 )}
               </td>
-              <td className="num col-detail">{num(r.a, 1)}</td>
-              <td className="num col-detail">{num(r.b, 1)}</td>
-              <td className="num col-detail">{num(r.c, 1)}</td>
+              <td className="num col-detail">{num(r.a)}</td>
+              <td className="num col-detail">{num(r.b)}</td>
+              <td className="num col-detail">{num(r.c)}</td>
               <td className="num col-detail">{num(r.taskPoints)}</td>
               <td className="num col-detail">
                 {r.returns || 0}
@@ -360,7 +398,7 @@ function UserDetail({ userId, type, value, onChanged, formula }) {
           <div key={k}>
             <span className="muted small">{k}</span>
             <strong>
-              {num(v, unit === '%' ? 1 : 2)}
+              {num(v)}
               {v != null && <small className="muted">{unit}</small>}
             </strong>
           </div>
@@ -914,7 +952,7 @@ function Formula({ state, canEdit, onSaved }) {
 function YearView() {
   const { user, can } = useAuth();
   const isTP = can('chot_kpi');
-  const [year, setYear] = useState(Number(currentValue('year')));
+  const [year, setYear] = useState(ratingYear());
   const d = useApi(`/kpi/year/${year}`);
   const thisYear = Number(currentValue('year'));
   const years = [];

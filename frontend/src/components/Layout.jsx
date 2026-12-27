@@ -6,6 +6,8 @@ import { ROLE_LABELS } from '../labels.js';
 import { useLiveSync } from '../live.js';
 import { UNIT_KEY } from '../api/client.js';
 import { RefreshHint } from './ui.jsx';
+import ErrorBoundary from './ErrorBoundary.jsx';
+import ScrollManager from './ScrollManager.jsx';
 import {
   IconAll,
   IconArchive,
@@ -110,7 +112,7 @@ function ViewItem({ view, counts, isLeader }) {
     >
       <Icon />
       <span>{view.label}</span>
-      <NavCount n={viewCount(view, counts)} tone={view.tone} />
+      {!view.quiet && <NavCount n={viewCount(view, counts)} tone={view.tone} />}
     </Link>
   );
 }
@@ -153,7 +155,7 @@ export default function Layout() {
   const { user, logout, isAdmin, can, isLeader } = useAuth();
   const unitName = useUnitName();
   const topNav = hasTopNav(user, can);
-  const { unreadCount: unread, counts } = useLiveSync();
+  const { unreadCount: unread, counts } = useLiveSync(user.id);
   const views = viewsFor(isLeader).filter((v) => !v.optional || viewCount(v, counts) > 0);
   const [navOpen, setNavOpen] = useState(false);
   // Máy tính: menu trái thu gọn còn cột biểu tượng (nhớ theo trình duyệt).
@@ -310,8 +312,11 @@ export default function Layout() {
           </div>
         </header>
         <main id="noi-dung" className="container" tabIndex={-1}>
-          <Outlet />
+          <ErrorBoundary resetKey={location.key}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
+        <ScrollManager />
         <RefreshHint />
       </div>
 

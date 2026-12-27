@@ -144,6 +144,8 @@ export function classifyTask(task, now = new Date()) {
   if (task.status === STATUS.HOAN_THANH && task.completedAt) {
     return task.deadlineTentative || new Date(task.completedAt).getTime() <= deadline ? OUTCOME.DUNG_HAN : OUTCOME.TRE_HAN;
   }
+  // Đã nộp, đang chờ duyệt thì chưa tính (không phải lỗi của người làm); hạn tạm thì chưa coi là quá hạn.
+  if (task.status === STATUS.NOP || task.deadlineTentative) return OUTCOME.CHUA_DEN_HAN;
   return deadline < now.getTime() ? OUTCOME.QUA_HAN : OUTCOME.CHUA_DEN_HAN;
 }
 
@@ -166,7 +168,9 @@ export const pointsOf = (t, groupPoints = DEFAULT_GROUP_POINTS) => t.points ?? t
 
 /** x ÷ giao, tối đa 1. Không có khối lượng giao mà vẫn có việc nhận thêm hoàn thành thì tính 100%. */
 const ratio = (x, giao) => (giao > 0 ? Math.min(1, x / giao) : x > 0 ? 1 : null);
-const pct = (r) => (r == null ? null : round(r * 100, 1));
+/** Tỷ lệ % để hiển thị. Điểm tính từ tỷ lệ gốc, chỉ làm tròn ở kết quả cuối (6/7 việc phải ra đúng 90 điểm, không phải 89,99). */
+const pct = (r) => (r == null ? null : round(r * 100, 2));
+const mean = (xs) => (xs.some((x) => x == null) ? null : xs.reduce((s, x) => s + x, 0) / xs.length);
 const isDeputy = (u) => /ph[oó]/i.test(u.position ?? '');
 
 /**
@@ -332,12 +336,13 @@ export function computeKpi({ tasks, users = [], assessments = new Map(), groupPo
     const g = general(r);
     const taskPoints = taskRate == null ? null : round((taskRate / 100) * TASK_POINTS_MAX, 2);
     const totalPoints = g.skipped || taskPoints == null ? null : round(g.generalPoints + taskPoints, 2);
+    const shownRate = taskRate == null ? null : round(taskRate, 2);
     Object.assign(r, g, {
-      taskRate,
+      taskRate: shownRate,
       taskPoints,
       // Tên cũ, giữ cho trang chủ và thống kê.
       officialPoints: taskPoints ?? 0,
-      kpi: taskRate,
+      kpi: shownRate,
       totalPoints,
       rating: ratingOf(totalPoints),
       skipped: Boolean(g.skipped),
@@ -353,17 +358,17 @@ export function computeKpi({ tasks, users = [], assessments = new Map(), groupPo
     if (r.group === 'lanh_dao') continue;
     const { klGiao, klHT, klCL, klTD } = r.own;
     Object.assign(r, { klGiao: round(klGiao, 2), klHT: round(klHT, 2), klCL: round(klCL, 2), klTD: round(klTD, 2), klExtra: round(r.own.klExtra, 2) });
-    r.a = pct(ratio(klHT, klGiao));
-    r.b = pct(ratio(klCL, klGiao));
-    r.c = pct(ratio(klTD, klGiao));
-    let rate = r.a == null ? null : round((r.a + r.b + r.c) / 3, 2);
+    const [a, b, c] = [klHT, klCL, klTD].map((x) => ratio(x, klGiao));
+    Object.assign(r, { a: pct(a), b: pct(b), c: pct(c) });
+    let rate = a == null ? null : mean([a, b, c]) * 100;
     if (r.group === 'hop_dong') {
       // Chất lượng – tuân thủ quy định, quy trình – hiệu quả: lãnh đạo chấm; chưa chấm thì gợi ý từ b, c, a.
       const m = r.assessment?.contract ?? {};
       const suggested = { quality: r.b, compliance: r.c, efficiency: r.a };
       const v = Object.fromEntries(Object.keys(suggested).map((k) => [k, m[k] ?? suggested[k]]));
       r.contract = { ...v, manual: Object.keys(suggested).some((k) => m[k] != null), suggested, note: m.note ?? null };
-      rate = Object.values(v).some((x) => x == null) ? null : round((v.quality + v.compliance + v.efficiency) / 3, 2);
+      const raw = { quality: b, compliance: c, efficiency: a };
+      rate = mean(Object.keys(raw).map((k) => m[k] ?? (raw[k] == null ? null : raw[k] * 100)));
     }
     finish(r, rate);
   }
@@ -380,9 +385,8 @@ export function computeKpi({ tasks, users = [], assessments = new Map(), groupPo
     r.ownA = pct(ratio(r.own.klHT, r.own.klGiao));
     r.ownB = pct(ratio(r.own.klCL, r.own.klGiao));
     r.ownC = pct(ratio(r.own.klTD, r.own.klGiao));
-    r.a = pct(ratio(tot.klHT, tot.klGiao));
-    r.b = pct(ratio(tot.klCL, tot.klGiao));
-    r.c = pct(ratio(tot.klTD, tot.klGiao));
+    const [a, b, c] = [tot.klHT, tot.klCL, tot.klTD].map((x) => ratio(x, tot.klGiao));
+    Object.assign(r, { a: pct(a), b: pct(b), c: pct(c) });
     // d: 100% công chức thuộc phạm vi đạt từ "Hoàn thành nhiệm vụ" (50 điểm) trở lên thì 100%, có người dưới 50 thì 50%.
     const scored = managed.filter((s) => s.totalPoints != null);
     const below = scored.filter((s) => s.totalPoints < 50);
@@ -401,7 +405,7 @@ export function computeKpi({ tasks, users = [], assessments = new Map(), groupPo
       totalPoints: s.totalPoints,
     }));
     r.belowStandard = below.map((s) => s.name);
-    const rate = r.a == null ? null : round((r.a + r.b + r.c + r.d + r.dd + r.e) / 6, 2);
+    const rate = a == null ? null : mean([a * 100, b * 100, c * 100, r.d, r.dd, r.e]);
     finish(r, rate);
   }
 
@@ -425,7 +429,7 @@ export const FORMULA_DESCRIPTION = {
   rules: [
     'Tổng điểm (thang 100) = tiêu chí chung (tối đa 30 điểm) + tiêu chí kết quả thực hiện nhiệm vụ (tối đa 70 điểm). Kỳ đánh giá là quý; điểm năm là trung bình cộng các quý.',
     'Tiêu chí chung (Phụ lục I): mỗi tiêu chí chấm từ điểm tối đa, chỉ trừ khi có minh chứng (văn bản nhắc nhở, biên bản, kết luận, phản ánh đã xác minh) theo bảng mức trừ.',
-    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ. Không tính việc chưa giao, đã huỷ hoặc chỉ cần xem (lãnh đạo đã duyệt "Đã xem"); việc chưa đến hạn mà chưa hoàn thành thì chưa tính.',
+    'Công việc thuộc kỳ nếu hạn hiện hành (đã cộng gia hạn được duyệt) rơi vào kỳ. Không tính việc chưa giao, đã huỷ hoặc chỉ cần xem (lãnh đạo đã duyệt "Đã xem"); việc chưa đến hạn mà chưa hoàn thành, việc đã nộp đang chờ duyệt thì chưa tính.',
     'Khối lượng quy đổi = số lượng × hệ số × tỷ lệ tham gia. Hệ số = điểm chấm của sản phẩm ÷ 5 (theo Phụ lục III; việc ngoài danh mục do lãnh đạo chấm điểm theo nhóm N1–N5).',
     'Việc nhận thêm, đột xuất, phát sinh ngoài kế hoạch không cộng vào khối lượng giao nhưng được cộng vào khối lượng hoàn thành. Việc đã chuyển giao cho người khác vẫn tính vào khối lượng giao của người cũ.',
     'a – Số lượng = khối lượng hoàn thành ÷ khối lượng giao (tối đa 100%).',

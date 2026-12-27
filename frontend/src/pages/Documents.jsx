@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, attachFiles, qs } from '../api/client.js';
+import { api, attachFiles, checkFiles, qs } from '../api/client.js';
 import { useAuth } from '../auth.jsx';
 import { emptyRow, rowsError, rowsToPayload, TaskRows } from '../components/TaskRows.jsx';
 import { Empty, ErrorBox, Field, Loading, useAction, useApi } from '../components/ui.jsx';
@@ -181,7 +181,7 @@ export function DocumentNew() {
   const navigate = useNavigate();
   const users = useAssignableUsers({ withSelf: true });
   const [form, setForm] = useState({ number: '', issuedDate: todayInput(), issuer: '', summary: '', direction: '', deadline: '' });
-  const [rows, setRows] = useState([emptyRow(), emptyRow()]);
+  const [rows, setRows] = useState([emptyRow()]);
   const [files, setFiles] = useState([]);
   const { busy, error, setError, run } = useAction();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -192,14 +192,18 @@ export function DocumentNew() {
     if (!tasks.length) return setError(new Error('Thêm ít nhất một dòng công việc để giao việc.'));
     if (rowsError(rows)) return setError(rowsError(rows));
     run(async () => {
+      checkFiles(files); // file quá cỡ thì báo trước khi giao việc
+      let flash;
       const { document } = await api.post('/documents', { ...form, tasks });
       if (files.length) {
         const fd = new FormData();
         await attachFiles(fd, files)
           .then(() => api.post(`/documents/${document.id}/files`, fd))
-          .catch((err) => setError(new Error(`Đã giao việc nhưng tải file lỗi: ${err.message}`)));
+          .catch((err) => {
+            flash = `Đã lưu văn bản và giao việc nhưng tải file lỗi: ${err.message} Đồng chí đính kèm lại file ở dưới.`;
+          });
       }
-      navigate(`/van-ban/${document.id}`);
+      navigate(`/van-ban/${document.id}`, { state: { flash } });
     });
   };
 

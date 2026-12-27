@@ -14,6 +14,7 @@ import {
   FORMULA_VERSION,
   normalizeGroupPoints,
   periodRange,
+  previousPeriodValue,
   quarterKeyOf,
 } from './kpi.js';
 
@@ -55,14 +56,13 @@ export async function assertQuarterOpen(periodKey, unitId) {
   if (await KpiSnapshot.exists({ periodKey, ...unitFilter(await unitOrDefault(unitId)) })) throw conflict(`Quý ${periodKey.slice(6)}/${periodKey.slice(0, 4)} đã chốt, không sửa phiếu đánh giá được nữa. Mở lại kỳ nếu cần sửa.`);
 }
 
-/** Tính trực tiếp từ dữ liệu công việc và phiếu đánh giá của kỳ. */
-export async function computeLiveKpi(period, now = new Date(), unitId = null) {
-  const unit = await unitOrDefault(unitId);
-  const tasks = await Task.find({
+/** Công việc của kỳ kèm người thực hiện, đủ trường để tính điểm. `only`: chỉ một người (không dùng cho lãnh đạo vì điểm lãnh đạo gộp cả phòng). */
+function kpiTasks({ start, end }, unit, only) {
+  return Task.find({
     ...NOT_VIEW_ONLY,
     ...unitFilter(unit),
-    assignee: { $ne: null },
-    deadline: { $gte: period.start, $lt: period.end },
+    assignee: only ?? { $ne: null },
+    deadline: { $gte: start, $lt: end },
     $or: [{ status: { $nin: KPI_EXCLUDED_STATUSES } }, { status: STATUS.HUY, transferredTo: { $ne: null } }],
   })
     .select(
@@ -70,19 +70,30 @@ export async function computeLiveKpi(period, now = new Date(), unitId = null) {
     )
     .populate('assignee', 'name role position staffType scopeMembers')
     .lean();
+}
 
-  const users = await evaluatedUsers(unit);
+/** Dữ liệu dùng chung cho mọi kỳ con (năm → 4 quý): đọc một lần. */
+async function kpiSource(period, unit, only) {
+  const [tasks, users, groupPoints] = await Promise.all([kpiTasks(period, unit, only), evaluatedUsers(unit), getGroupPoints()]);
+  return { tasks, users: only ? users.filter((u) => String(u._id) === String(only)) : users, groupPoints };
+}
+
+/** Tính trực tiếp từ dữ liệu công việc và phiếu đánh giá của kỳ. */
+export async function computeLiveKpi(period, now = new Date(), unitId = null, { only = null, source = null } = {}) {
+  const unit = await unitOrDefault(unitId);
   const qKey = quarterKeyOf(period.type, period.key);
-  const assessments = new Map();
-  if (qKey) {
-    for (const a of await Assessment.find({ periodKey: qKey, user: { $in: users.map((u) => u._id) } }).lean()) assessments.set(String(a.user), a);
-  }
-  const groupPoints = await getGroupPoints();
-  return computeKpi({ tasks, users, assessments, groupPoints, now });
+  const [{ tasks, users, groupPoints }, found] = await Promise.all([
+    source ?? kpiSource(period, unit, only),
+    // Lấy phiếu của mọi người trong quý, gồm cả người đã khoá tài khoản: mức trừ điểm của họ vẫn phải được tính.
+    qKey ? Assessment.find({ periodKey: qKey, ...(only ? { user: only } : {}) }).lean() : [],
+  ]);
+  const assessments = new Map(found.map((a) => [String(a.user), a]));
+  const inPeriod = source ? tasks.filter((t) => t.deadline >= period.start && t.deadline < period.end) : tasks;
+  return computeKpi({ tasks: inPeriod, users, assessments, groupPoints, now });
 }
 
 /** Lấy số liệu của kỳ: đã chốt thì đọc bản chụp, chưa chốt thì tính trực tiếp. Kỳ năm kèm thêm điểm trung bình các quý. */
-export async function getKpi(periodType, value, now = new Date(), unitId = null) {
+export async function getKpi(periodType, value, now = new Date(), unitId = null, { only = null, source = null } = {}) {
   const unit = await unitOrDefault(unitId);
   const period = periodRange(periodType, value);
   let result;
@@ -98,26 +109,27 @@ export async function getKpi(periodType, value, now = new Date(), unitId = null)
       groupPoints: snap.weights,
       rows: snap.rows,
       details: snap.details,
+      quarters: snap.quarters,
     };
   } else {
-    result = { period, closed: false, generatedAt: now, ...(await computeLiveKpi(period, now, unit)) };
+    if (periodType === 'year') source = await kpiSource(period, unit, only);
+    result = { period, closed: false, generatedAt: now, ...(await computeLiveKpi(period, now, unit, { only, source })) };
   }
-  if (periodType === 'year') await attachYear(result, Number(value), now, unit);
+  // Bản chốt năm đã lưu sẵn điểm các quý; bản chốt cũ chưa có thì tính lại.
+  if (periodType === 'year' && !result.quarters) await attachYear(result, Number(value), now, unit, { only, source });
   return result;
 }
 
 /** Kỳ năm: điểm của từng quý (bản chốt nếu có), điểm trung bình năm, mức tương ứng. */
-async function attachYear(result, year, now, unit) {
-  const quarters = [];
-  for (let q = 1; q <= 4; q++) {
-    const qp = periodRange('quarter', `${year}-Q${q}`);
-    if (qp.start > now) {
-      quarters.push({ key: qp.key, label: `Quý ${q}`, future: true, rows: [] });
-      continue;
-    }
-    const k = await getKpi('quarter', qp.key, now, unit);
-    quarters.push({ key: qp.key, label: `Quý ${q}`, closed: k.closed, rows: k.rows });
-  }
+async function attachYear(result, year, now, unit, opts) {
+  const quarters = await Promise.all(
+    [1, 2, 3, 4].map(async (q) => {
+      const qp = periodRange('quarter', `${year}-Q${q}`);
+      if (qp.start > now) return { key: qp.key, label: `Quý ${q}`, future: true, rows: [] };
+      const k = await getKpi('quarter', qp.key, now, unit, opts);
+      return { key: qp.key, label: `Quý ${q}`, closed: k.closed, rows: k.rows };
+    }),
+  );
   result.quarters = quarters.map(({ key, label, closed, future }) => ({ key, label, closed: Boolean(closed), future: Boolean(future) }));
   for (const r of result.rows) {
     const qs = quarters.map((q) => {
@@ -134,7 +146,11 @@ async function attachYear(result, year, now, unit) {
     });
     const scored = qs.filter((x) => x.totalPoints != null && !x.skipped);
     r.quarterScores = qs;
-    r.yearAverage = scored.length ? Math.round((scored.reduce((s, x) => s + x.totalPoints, 0) / scored.length) * 100) / 100 : null;
+    const avg = (k) => (scored.length ? Math.round((scored.reduce((s, x) => s + (x[k] ?? 0), 0) / scored.length) * 100) / 100 : null);
+    r.yearAverage = avg('totalPoints');
+    // Điểm thành phần của năm cũng là trung bình các quý, để cộng lại khớp với tổng.
+    r.generalPoints = avg('generalPoints');
+    r.taskPoints = avg('taskPoints');
     r.yearDiscipline = qs.some((x) => x.discipline);
     r.totalPoints = r.yearAverage;
     r.rating = r.yearDiscipline && r.yearAverage != null ? 'kht' : ratingOf(r.yearAverage);
@@ -147,6 +163,7 @@ export async function closePeriod(periodType, value, { user = null, auto = false
   if (period.end > now) throw badRequest(`${period.label} chưa kết thúc nên chưa thể chốt.`);
   if (await KpiSnapshot.exists({ periodKey: period.key, ...unitFilter(unit) })) throw conflict(`${period.label} đã được chốt.`);
   const live = await computeLiveKpi(period, now, unit);
+  if (periodType === 'year') await attachYear(live, Number(value), now, unit);
   try {
     return await KpiSnapshot.create({
       unit,
@@ -158,6 +175,7 @@ export async function closePeriod(periodType, value, { user = null, auto = false
       formulaVersion: FORMULA_VERSION,
       rows: live.rows,
       details: live.details,
+      quarters: live.quarters,
       closedBy: user?._id,
       auto,
     });
@@ -165,6 +183,22 @@ export async function closePeriod(periodType, value, { user = null, auto = false
     if (err?.code === 11000) throw conflict(`${period.label} đã được chốt.`);
     throw err;
   }
+}
+
+/**
+ * Quý vừa kết thúc mà chưa chốt: để nhắc trên trang Đánh giá. Trả về null khi đã chốt hoặc quý đó không có việc nào.
+ * awaiting: việc có hạn trong quý đã nộp nhưng chưa được duyệt (chốt lúc này thì các việc đó không được tính điểm).
+ */
+export async function quarterToClose(unitId, now = new Date()) {
+  const unit = await unitOrDefault(unitId);
+  const period = periodRange('quarter', previousPeriodValue('quarter', now));
+  if (await KpiSnapshot.exists({ periodKey: period.key, ...unitFilter(unit) })) return null;
+  const base = { ...NOT_VIEW_ONLY, ...unitFilter(unit), assignee: { $ne: null }, deadline: { $gte: period.start, $lt: period.end } };
+  const [tasks, awaiting] = await Promise.all([Task.exists({ ...base, status: { $nin: KPI_EXCLUDED_STATUSES } }), Task.countDocuments({ ...base, status: STATUS.NOP })]);
+  if (!tasks) return null;
+  // Lịch tự chốt: ngày 10 của tháng đầu quý sau. Đã qua ngày đó mà chưa chốt (mở lại kỳ) thì không báo ngày.
+  const autoCloseAt = new Date(period.end.getTime() + 9 * 24 * 60 * 60 * 1000);
+  return { key: period.key, label: period.label, awaiting, autoCloseAt: autoCloseAt > now ? autoCloseAt : null };
 }
 
 /**

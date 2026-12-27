@@ -79,7 +79,6 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     by: req.user._id,
     at: now,
   };
-  await submission.save();
 
   if (data.result === REVIEW_RESULT.DAT) {
     task.quantityDone = quantityDone;
@@ -98,7 +97,9 @@ submissionsRouter.post('/:id/review', async (req, res) => {
     task.returnCount += 1;
     if (data.majorError) task.majorReturns = (task.majorReturns ?? 0) + 1;
   }
+  // Lưu công việc trước: hai lãnh đạo cùng xử lý thì người sau nhận báo 409, báo cáo không bị ghi đè.
   await task.save();
+  await submission.save();
   if (data.result === REVIEW_RESULT.DAT) await completeCoordinators(task, req.user, now);
 
   await notify({
@@ -115,6 +116,14 @@ submissionsRouter.post('/:id/review', async (req, res) => {
       await completeCoordinators(main, req.user, now);
       return res.json({ submission, task: serializeTask(await Task.findById(task._id), now) });
     }
+    if (main?.assignee)
+      await notify({
+        users: [main.assignee],
+        actor: req.user._id,
+        type: 'can_nop',
+        task: main,
+        message: `Lãnh đạo yêu cầu người phối hợp gửi cho đồng chí ở công việc "${main.title}": ${data.requiredOutput}${data.comment ? ` – ${data.comment}` : ''}`.slice(0, 1000),
+      });
   }
   res.json({ submission, task: serializeTask(task, now) });
 });

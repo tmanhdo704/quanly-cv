@@ -26,11 +26,22 @@ export function errorHandler(err, _req, res, _next) {
   if (err instanceof mongoose.Error.ValidationError) {
     return res.status(400).json({ error: 'Dữ liệu không hợp lệ.', details: Object.keys(err.errors) });
   }
+  if (err instanceof mongoose.Error.VersionError) {
+    return res.status(409).json({ error: 'Công việc vừa được người khác (hoặc ở cửa sổ khác) cập nhật. Tải lại trang rồi làm lại.' });
+  }
   if (err?.code === 11000) {
     return res.status(409).json({ error: 'Dữ liệu đã tồn tại.' });
   }
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Dữ liệu gửi lên không đúng định dạng JSON.' });
+  }
+  // Lỗi do yêu cầu gửi lên (quá lớn, sai định dạng, đường dẫn hỏng…): báo đúng là lỗi phía gửi, không phải lỗi máy chủ.
+  const status = err?.status ?? err?.statusCode;
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({ error: status === 413 ? 'Dữ liệu gửi lên quá lớn.' : 'Yêu cầu không hợp lệ.' });
+  }
+  if (/^(Multipart: |Malformed part header|Unexpected end of form)/.test(err?.message ?? '')) {
+    return res.status(400).json({ error: 'Tải file lên bị gián đoạn, vui lòng thử lại.' });
   }
   console.error(err);
   res.status(500).json({ error: 'Lỗi máy chủ, vui lòng thử lại sau.' });

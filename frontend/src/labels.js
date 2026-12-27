@@ -139,3 +139,9 @@ export function timingOf(task) {
   if (!days) return { kind: 'dung_han', days: 0 };
   return { kind: task.objectiveDelay ? 'khach_quan' : 'tre_han', days };
 }
+
+/** Năm mở sẵn khi xếp loại năm: tháng 1 vẫn là lúc xếp loại năm vừa hết. */
+export function ratingYear() {
+  const vn = new Date(Date.now() + 7 * 3600000);
+  return vn.getUTCFullYear() - (vn.getUTCMonth() === 0 ? 1 : 0);
+}

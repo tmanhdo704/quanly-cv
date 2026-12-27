@@ -136,6 +136,9 @@ describe('Cơ quan, đơn vị', () => {
     assert.equal((await admin.patch(`/api/units/${units[1]._id}`).send({ kind: 'cong_chuc' })).status, 409);
     assert.equal((await admin.patch(`/api/units/${units[1]._id}`).send({ active: true })).status, 200);
     // Đổi đơn vị của tài khoản: phải đăng nhập lại.
+    // Còn việc chưa xong ở đơn vị cũ thì chưa đổi được; xong hết mới đổi.
+    assert.equal((await admin.patch(`/api/users/${u.cvA.id}`).send({ unit: c.body.unit.id })).status, 409);
+    await (await import('../src/models/Task.js')).Task.updateMany({ assignee: u.cvA._id }, { status: 'huy' });
     const moved = await admin.patch(`/api/users/${u.cvA.id}`).send({ unit: c.body.unit.id });
     assert.equal(moved.status, 200, JSON.stringify(moved.body));
     assert.equal(moved.body.user.unit, c.body.unit.id);

@@ -1,5 +1,6 @@
 import { STATUS, VIEW_STATE } from '../constants.js';
 import { Task } from '../models/Task.js';
+import { formatDateVN } from '../utils.js';
 import { notify } from './notify.js';
 
 /**
@@ -45,6 +46,22 @@ export async function reopenCoordinators(main, actor, at = new Date()) {
     push(t, STATUS.DANG_LAM, actor, at, 'Việc chủ trì bị trả lại, chờ chủ trì hoàn thành lại');
     for (const k of ['completedAt', 'approvedAt', 'approvedBy', 'quantityDone', 'objectiveDelay', 'followedMain', 'viewState']) t[k] = undefined;
     await t.save();
+    await notify({ users: [t.assignee], actor: actor._id, type: 'tra_lai', task: t, message: `Việc chủ trì phải làm lại nên việc phối hợp "${t.title}" mở lại, chờ chủ trì hoàn thành.` });
+  }
+}
+
+/** Đổi hạn việc chủ trì: việc phối hợp đang mở có cùng hạn cũ thì đổi theo và báo cho người phối hợp. */
+export async function moveCoordinatorDeadlines(main, oldDeadline, actor, at = new Date()) {
+  const open = await Task.find({ coordinationOf: main._id, deadline: oldDeadline, status: { $nin: [STATUS.HOAN_THANH, STATUS.HUY] } });
+  for (const t of open) {
+    if (t.status !== STATUS.TAO) {
+      t.deadlineHistory.push({ from: t.deadline, to: main.deadline, by: actor._id, at, reason: 'Đổi theo hạn của việc chủ trì' });
+      if (!t.originalDeadline) t.originalDeadline = t.deadline;
+    }
+    t.deadline = main.deadline;
+    t.deadlineTentative = undefined;
+    await t.save();
+    if (t.status !== STATUS.TAO) await notify({ users: [t.assignee], actor: actor._id, type: 'doi_han', task: t, message: `Hạn việc phối hợp "${t.title}" đổi thành ${formatDateVN(t.deadline)} theo việc chủ trì.` });
   }
 }
 

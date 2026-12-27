@@ -10,7 +10,7 @@ import { canViewDocument, documentProgress, documentStatus, sortByArrival, withP
 import { suggestTasks } from '../services/suggest.js';
 import { can } from '../services/permissions.js';
 import { getStorage, saveUploadedFiles } from '../services/storage.js';
-import { badRequest, conflict, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId } from '../utils.js';
+import { badRequest, conflict, escapeRegex, forbidden, notFound, objectId, parse, parseDeadline, sameId, textMatch } from '../utils.js';
 import { inUnit, unitFilter, unitIdOf } from '../services/units.js';
 import { commitTask, prepareTask, serializeTask } from './tasks.js';
 
@@ -29,7 +29,8 @@ const requireLeader = (req, _res, next) => {
 const dayStart = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ')
-  .transform((v) => new Date(`${v}T00:00:00+07:00`));
+  .transform((v) => new Date(`${v}T00:00:00+07:00`))
+  .refine((d) => !Number.isNaN(d.getTime()), 'Ngày không hợp lệ');
 const dayEnd = z.string().transform((v, ctx) => {
   const d = parseDeadline(v);
   if (!d) {
@@ -65,6 +66,8 @@ const taskItem = z.object({
   catalogItem: objectId.nullish(), // mục danh mục sản phẩm (lấy nhóm N, điểm theo Phụ lục III)
 });
 
+const startNote = (task, user) => (sameId(task.assignee, user._id) ? 'Lãnh đạo tự thực hiện' : undefined);
+
 /** Dựng và kiểm tra cả loạt công việc trước, chỉ lưu khi tất cả hợp lệ. */
 async function createTasksForDocument(user, doc, items, now) {
   const prepared = [];
@@ -74,7 +77,7 @@ async function createTasksForDocument(user, doc, items, now) {
     // Lãnh đạo được tự nhận việc của văn bản (trực tiếp làm, tham mưu); báo cáo xong là hoàn thành, không qua phê duyệt.
     prepared.push(await prepareTask(user, { ...item, deadline, assignNow: true }, { document: doc, now, allowSelf: true }));
   }
-  for (const t of prepared) await commitTask(t, user, true, now, sameId(t.assignee, user._id) ? 'Lãnh đạo tự thực hiện' : undefined);
+  for (const t of prepared) await commitTask(t, user, true, now, startNote(t, user));
   return prepared;
 }
 
@@ -94,7 +97,7 @@ router.get('/', async (req, res) => {
     filter._id = { $in: await Task.distinct('document', { assignee: req.user._id, document: { $ne: null } }) };
   }
   if (q.q) {
-    const re = { $regex: escapeRegex(q.q), $options: 'i' };
+    const re = textMatch(q.q);
     filter.$or = [{ summary: re }, { number: re }, { issuer: re }, { arrivalNumber: re }];
   }
   // Tính trạng thái trên mọi văn bản (chỉ lấy vài trường) rồi mới cắt 300 dòng, để văn bản cũ chưa giao không bị sót.
@@ -128,10 +131,10 @@ router.post('/', requireLeader, async (req, res) => {
   await doc.validate();
   const probe = [];
   for (const item of items) {
-    probe.push(await prepareTask(req.user, { ...item, deadline: item.deadline ?? doc.deadline, assignNow: true }, { document: doc, now }));
+    probe.push(await prepareTask(req.user, { ...item, deadline: item.deadline ?? doc.deadline, assignNow: true }, { document: doc, now, allowSelf: true }));
   }
   await doc.save();
-  for (const t of probe) await commitTask(t, req.user, true, now);
+  for (const t of probe) await commitTask(t, req.user, true, now, startNote(t, req.user));
   const progress = await documentProgress([doc._id], now);
   res.status(201).json({ document: withProgress(doc, progress, now), tasks: probe.map((t) => serializeTask(t, now)) });
 });
@@ -139,16 +142,34 @@ router.post('/', requireLeader, async (req, res) => {
 // ───────────────────────── Dán từ DNIS ─────────────────────────
 
 // Một dòng của bảng "Văn bản đến" trên DNIS (VNPT iOffice), đã được giao diện tách sẵn thành từng cột.
+// Dữ liệu DNIS có dòng lạ (quá dài, ngày sai) thì cắt bớt hoặc bỏ trống ô đó, không để hỏng cả lượt nhập.
+const cut = (max) => z.string().transform((v) => v.trim().slice(0, max));
+const looseDay = z.preprocess((v) => {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? new Date(`${v}T00:00:00+07:00`) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
+}, z.date().optional());
 const importRow = z.object({
-  summary: z.string().trim().min(1, 'Thiếu trích yếu').max(1000),
-  number: z.string().trim().max(100).optional().default(''),
-  arrivalNumber: z.string().trim().max(50).optional().default(''),
-  issuedDate: emptyToUndef(dayStart),
-  receivedDate: emptyToUndef(dayStart),
-  issuer: z.string().trim().max(300).optional().default(''),
-  handler: z.string().trim().max(300).optional().default(''),
+  summary: cut(1000).refine((v) => v, 'Thiếu trích yếu'),
+  number: cut(100).optional().default(''),
+  arrivalNumber: cut(50).optional().default(''),
+  issuedDate: looseDay,
+  receivedDate: looseDay,
+  issuer: cut(300).optional().default(''),
+  handler: cut(300).optional().default(''),
   dnisId: z.string().regex(/^\d{1,20}$/).optional(),
 });
+
+/**
+ * Hai máy cùng đồng bộ một văn bản đúng một lúc thì cả hai đều thấy "chưa có" và cùng tạo. Tạo xong xem lại: chỉ giữ bản tạo trước.
+ * Trả về bản được giữ.
+ */
+export async function keepFirst(unit, doc) {
+  if (!doc.dnisId) return doc;
+  const first = await Document.findOne({ ...unitFilter(unit), dnisId: doc.dnisId }).sort({ _id: 1 });
+  if (!first || sameId(first._id, doc._id)) return doc;
+  await Document.deleteOne({ _id: doc._id });
+  return first;
+}
 
 export const norm = (v) => (v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -161,14 +182,15 @@ export async function findExisting(unit, row) {
   const filter = { ...unitFilter(unit), issuedDate: row.issuedDate ?? null };
   if (row.number) filter.number = { $regex: `^${escapeRegex(row.number.trim())}$`, $options: 'i' };
   else filter.summary = { $regex: `^${escapeRegex(row.summary.trim())}$`, $options: 'i' };
-  const found = await Document.find(filter).select('_id summary issuer files dnisFiles dnisId forInfo').limit(5);
-  return found.find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
+  const found = await Document.find(filter).select('_id summary issuer files dnisFiles dnisId forInfo').limit(20);
+  // Mã DNIS khác nhau là hai văn bản khác nhau (vd hai giấy mời cùng trích yếu, không số).
+  return found.filter((d) => !row.dnisId || !d.dnisId || d.dnisId === row.dnisId).find((d) => !row.number || !row.issuer || !d.issuer || norm(d.issuer) === norm(row.issuer)) ?? null;
 }
 
 // dryRun: chỉ đánh dấu dòng nào đã có, để người dùng xem trước khi bấm nhập.
 router.post('/import', requireLeader, async (req, res) => {
   const { rows, dryRun } = parse(
-    z.object({ rows: z.array(importRow).min(1, 'Chưa có dòng văn bản nào').max(200), dryRun: z.boolean().optional() }),
+    z.object({ rows: z.array(importRow).min(1, 'Chưa có dòng văn bản nào').max(200, 'Mỗi lần nhập tối đa 200 dòng: đồng chí chia thành nhiều lần dán'), dryRun: z.boolean().optional() }),
     req.body,
   );
   const unit = unitIdOf(req.user);
@@ -178,7 +200,7 @@ router.post('/import', requireLeader, async (req, res) => {
     const key = norm(`${row.number || row.summary}|${row.issuedDate?.toISOString() ?? ''}|${row.number ? row.issuer : ''}`);
     const existing = await findExisting(unit, row);
     if (existing || seen.has(key)) {
-      // Văn bản nhập trước khi phần mềm ghi mã DNIS: ghi bổ sung mã để nút "Điền theo Quản lý" tìm được.
+      // Văn bản nhập trước khi phần mềm ghi mã DNIS: ghi bổ sung mã để nút "Điền theo Rõ Việc" tìm được.
       if (!dryRun && existing && row.dnisId && !existing.dnisId) await Document.updateOne({ _id: existing._id }, { dnisId: row.dnisId });
       // hasFiles: văn bản đã có nhưng chưa gắn file thì vẫn lấy file từ DNIS bổ sung được.
       results.push({ status: 'duplicate', id: existing ? String(existing._id) : null, hasFiles: existing ? existing.files.length + existing.dnisFiles.length > 0 : undefined });
@@ -189,8 +211,9 @@ router.post('/import', requireLeader, async (req, res) => {
       results.push({ status: 'new' });
       continue;
     }
-    const doc = await Document.create({ ...row, source: 'dnis', createdBy: req.user._id, unit });
-    results.push({ status: 'created', id: String(doc._id) });
+    const made = await Document.create({ ...row, source: 'dnis', createdBy: req.user._id, unit });
+    const doc = await keepFirst(unit, made);
+    results.push({ status: sameId(doc._id, made._id) ? 'created' : 'duplicate', id: String(doc._id) });
   }
   res.status(dryRun ? 200 : 201).json({
     results,
@@ -202,7 +225,7 @@ router.post('/import', requireLeader, async (req, res) => {
 // ───────────────────────── Điền màn hình "Chuyển xử lý" trên DNIS ─────────────────────────
 
 /**
- * Nút "Điền theo Quản lý" (chạy trên màn hình Chuyển xử lý của DNIS) gửi sang: mã/số ký hiệu văn bản đang mở và danh sách
+ * Nút "Điền theo Rõ Việc" (chạy trên màn hình Chuyển xử lý của DNIS) gửi sang: mã/số ký hiệu văn bản đang mở và danh sách
  * cán bộ trong cây chọn người nhận { u: tên đăng nhập DNIS, name }. Trả về bản điền: người xử lý chính, phối hợp, nội dung, hạn
  * theo việc đã chia trong phần mềm. Lãnh đạo vẫn tự kiểm tra và bấm Chuyển trên DNIS.
  */
@@ -242,7 +265,7 @@ router.post('/dnis-fill', requireLeader, async (req, res) => {
   const doc = await findForFill(unit, ref);
   if (!doc) {
     throw notFound(
-      `Văn bản ${ref.number || ''} chưa có trong Rõ Việc. Hãy bấm nút "Gửi sang Quản lý" ở danh sách văn bản đến trên DNIS, nhập văn bản và giao việc trước.`.replace(/\s+/g, ' '),
+      `Văn bản ${ref.number || ''} chưa có trong Rõ Việc. Hãy bấm nút "Gửi sang Rõ Việc" ở danh sách văn bản đến trên DNIS, nhập văn bản và giao việc trước.`.replace(/\s+/g, ' '),
     );
   }
   if (ref.dnisId && !doc.dnisId) {
@@ -321,6 +344,8 @@ router.patch('/:id', requireLeader, async (req, res) => {
   const doc = await loadDocument(req);
   const data = parse(z.object(docFields).partial(), req.body);
   for (const [k, v] of Object.entries(data)) if (v !== undefined) doc[k] = v;
+  // Xoá trắng ô ngày: bỏ hẳn ngày đang có.
+  for (const k of ['issuedDate', 'receivedDate', 'deadline']) if (req.body?.[k] === '') doc[k] = undefined;
   await doc.save();
   const progress = await documentProgress([doc._id]);
   res.json({ document: withProgress(doc, progress) });

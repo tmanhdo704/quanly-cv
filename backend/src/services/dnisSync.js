@@ -9,7 +9,7 @@ import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { commitTask, prepareTask } from '../routes/tasks.js';
 import { completeCoordinators } from './coordination.js';
-import { findExisting, norm } from '../routes/documents.js';
+import { findExisting, keepFirst, norm } from '../routes/documents.js';
 import { canAssignTo, getPermissionMatrix, permsFor } from './permissions.js';
 import { suggestTasks, mainTitle } from './suggest.js';
 import { dnisKey, isForwardAction, parseLog } from './dnisLog.js';
@@ -32,7 +32,8 @@ export function syncStart(user) {
 
 const toIsoDay = (s) => {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || '').trim());
-  return m ? new Date(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T00:00:00+07:00`) : undefined;
+  const d = m && new Date(`${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}T00:00:00+07:00`);
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
 };
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -63,6 +64,9 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
   const needFiles = [];
   const probe = [];
   let skipped = 0;
+  // Phần lớn các dòng là văn bản đã có: đọc cả loạt một lần thay vì 2 lệnh mỗi dòng (tiện ích gửi 3 phút một lượt).
+  const ids = rows.map((r) => r.dnisId).filter(Boolean);
+  const known = new Map((await Document.find({ ...unitFilter(unit), dnisId: { $in: ids } }).select('-content').sort({ _id: -1 })).map((d) => [d.dnisId, d]));
   for (const r of rows) {
     const row = {
       dnisId: r.dnisId,
@@ -77,19 +81,20 @@ export async function upsertRows(user, unit, rows, now = new Date(), { confirmed
     const xlc = clean(r.xlc, 300);
     const dl = toIsoDay(r.deadline);
     const deadline = dl ? parseDeadline(new Date(dl.getTime() + 7 * 3600000).toISOString().slice(0, 10)) : undefined;
-    let doc = await findExisting(unit, row);
+    let doc = known.get(row.dnisId) ?? (await findExisting(unit, row));
     if (!doc) {
       if (r.kind !== 'pending' && !confirmed) {
         skipped += 1;
         if (row.receivedDate && row.receivedDate >= new Date(start.getTime() - 4 * DAY_MS) && probe.length < 30) probe.push(row.dnisId);
         continue;
       }
-      doc = await Document.create({ ...row, handler: xlc, deadline, source: 'dnis', dnisFrom: user.dnisSync?.dnisUser, createdBy: user._id, unit });
+      const made = await Document.create({ ...row, handler: xlc, deadline, source: 'dnis', dnisFrom: user.dnisSync?.dnisUser, createdBy: user._id, unit });
+      if (!sameId((await keepFirst(unit, made))._id, made._id)) continue; // máy khác vừa tạo
       created += 1;
       if (r.hasFiles) needFiles.push(row.dnisId);
       continue;
     }
-    const full = await Document.findById(doc._id);
+    const full = known.get(row.dnisId) ?? (await Document.findById(doc._id));
     // "Chỉ để biết": không nhập lại, không cập nhật nội dung.
     if (full.forInfo) continue;
     let changed = false;

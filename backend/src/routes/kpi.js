@@ -4,7 +4,6 @@ import { LEVEL_LABELS, LEVEL_MAX_POINTS, RATING_LABELS, RATINGS, STAFF_TYPE_LABE
 import { requirePerm } from '../middleware/auth.js';
 import { Assessment, KpiSnapshot, OrgAssessment, User, YearRating } from '../models/index.js';
 import { DEDUCTION_RULES, GENERAL_CRITERIA, LEAF_CRITERIA, validateDeduction } from '../services/criteria.js';
-import { departmentBook, orgBook, personQuarterBook, sendBook, vcOrgBook, vcPersonBook, vcQuarterBook, vcSummaryBook, yearPersonBook, yearSummaryBook } from '../services/exports.js';
 import { assertVcQuarterOpen, closeVcQuarter, criteriaFor, getVcQuarter, getVcSheet, getVcYear, orgSheet, vcOrgHints, VC_GROUP_LABELS } from '../services/vienchuc.js';
 import { leaves, VC_ORG_CRITERIA } from '../services/vcCriteria.js';
 import { VcEvaluation, VcQuarter } from '../models/index.js';
@@ -18,6 +17,7 @@ import {
   getYearRatings,
   setExcellentPercent,
   setGroupPoints,
+  quarterToClose,
 } from '../services/kpiStore.js';
 import { orgSummary, ORG_CRITERIA, ORG_LEAF } from '../services/org.js';
 import { can } from '../services/permissions.js';
@@ -25,6 +25,9 @@ import { badRequest, forbidden, notFound, objectId, parse, sameId } from '../uti
 import { inUnit, unitFilter, unitIdOf, unitOfUser } from '../services/units.js';
 
 const U = (req) => unitIdOf(req.user);
+
+// Dựng file Excel (exceljs nặng): chỉ nạp khi có người bấm xuất, để máy chủ khởi động nhanh hơn.
+const books = () => import('../services/exports.js');
 
 const router = Router();
 const canClose = requirePerm('chot_kpi', 'Nhóm quyền của bạn chưa được bật chức năng chấm tiêu chí chung, xếp loại và chốt kỳ đánh giá.');
@@ -68,6 +71,8 @@ router.put('/settings', canClose, async (req, res) => {
     }),
     req.body,
   );
+  // Hai số này chỉ dùng cho cách chấm công chức; viên chức chấm theo phiếu riêng.
+  if (unitOfUser(req.user)?.kind === 'vien_chuc') throw forbidden('Đơn vị viên chức chấm theo phiếu riêng, không dùng phần cài đặt này.');
   for (const [lv, v] of Object.entries(data.groupPoints ?? {})) {
     if (v > LEVEL_MAX_POINTS[lv]) throw badRequest(`Điểm gợi ý nhóm ${lv} không vượt quá ${LEVEL_MAX_POINTS[lv]}.`);
   }
@@ -78,6 +83,14 @@ router.put('/settings', canClose, async (req, res) => {
 });
 
 // ───────────────────────── Chốt kỳ ─────────────────────────
+
+// Quý vừa kết thúc chưa chốt: dải nhắc trên trang Đánh giá.
+router.get('/to-close', async (req, res) => {
+  const quarter = await quarterToClose(U(req));
+  // Chuyên viên chỉ cần biết hạn hoàn tất phiếu của mình.
+  if (quarter && !can(req.user, 'xem_kpi_phong')) delete quarter.awaiting;
+  res.json({ quarter });
+});
 
 router.get('/snapshots', async (req, res) => {
   const items = await KpiSnapshot.find(unitFilter(U(req))).select('periodType periodKey start end auto closedBy createdAt').populate('closedBy', 'name').sort({ start: -1 });
@@ -101,7 +114,8 @@ router.delete('/snapshots/:id', canClose, async (req, res) => {
 
 router.get('/', async (req, res) => {
   const { period, value } = parse(periodSchema, req.query);
-  const kpi = await getKpi(period, value ?? currentPeriodValue(period), new Date(), U(req));
+  const only = !can(req.user, 'xem_kpi_phong') && req.user.role === 'chuyen_vien' ? req.user._id : null; // chỉ xem của mình thì chỉ đọc việc của mình
+  const kpi = await getKpi(period, value ?? currentPeriodValue(period), new Date(), U(req), { only });
   const rows = kpi.rows.filter((r) => canSeeUserKpi(req.user, r.userId));
   const { details, ...rest } = kpi;
   res.json({ ...rest, rows });
@@ -111,6 +125,7 @@ router.get('/export', async (req, res) => {
   if (!can(req.user, 'xem_kpi_phong')) throw forbidden('Bạn không có quyền xem kết quả của cả phòng.');
   const { period, value } = parse(periodSchema, req.query);
   const kpi = await getKpi(period, value ?? currentPeriodValue(period), new Date(), U(req));
+  const { departmentBook, sendBook } = await books();
   await sendBook(res, departmentBook(kpi, unitOfUser(req.user)), `Tong_hop_danh_gia_${kpi.period.key}`);
 });
 
@@ -157,6 +172,7 @@ router.get('/users/:userId/export', async (req, res) => {
   const row = kpi.rows.find((r) => r.userId === userId);
   if (!row) throw notFound('Không có dữ liệu đánh giá của người này trong kỳ.');
   const assessment = await loadAssessment(userId, quarterKeyOf(period, kpi.period.key));
+  const { personQuarterBook, sendBook } = await books();
   const wb = personQuarterBook({ period: kpi.period, row, tasks: kpi.details?.[userId] ?? [], assessment, unit: unitOfUser(req.user) });
   await sendBook(res, wb, `Phieu_danh_gia_${row.name}_${kpi.period.key}`);
 });
@@ -280,6 +296,7 @@ router.get('/year/:year', async (req, res) => {
 router.get('/year/:year/export', async (req, res) => {
   if (!can(req.user, 'xem_kpi_phong')) throw forbidden('Bạn không có quyền xem kết quả của cả phòng.');
   const year = parse(yearParam, req.params.year);
+  const { sendBook, yearSummaryBook } = await books();
   await sendBook(res, yearSummaryBook(await getYearRatings(year, new Date(), U(req)), unitOfUser(req.user)), `Xep_loai_nam_${year}`);
 });
 
@@ -290,6 +307,7 @@ router.get('/year/:year/:userId/export', async (req, res) => {
   const data = await getYearRatings(year, new Date(), U(req));
   const r = data.rows.find((x) => x.userId === userId);
   if (!r) throw notFound('Không có dữ liệu xếp loại của người này.');
+  const { sendBook, yearPersonBook } = await books();
   await sendBook(res, yearPersonBook(data, r, unitOfUser(req.user)), `Mau_02_${r.name}_${year}`);
 });
 
@@ -328,10 +346,11 @@ router.put('/year/:year/:userId', canClose, async (req, res) => {
     { user: userId, year },
     {
       finalRating: data.finalRating,
-      reason: data.reason,
-      proposal: data.proposal,
-      decidedBy: data.finalRating ? req.user._id : undefined,
-      decidedAt: data.finalRating ? new Date() : undefined,
+      // null chứ không undefined: xoá lý do, bỏ mức đã chốt thì phải xoá thật.
+      reason: data.reason || null,
+      proposal: data.proposal || null,
+      decidedBy: data.finalRating ? req.user._id : null,
+      decidedAt: data.finalRating ? new Date() : null,
       quarters: r.quarterScores,
       average: r.average,
     },
@@ -387,6 +406,7 @@ router.get('/org/:year/export', async (req, res) => {
   const year = parse(yearParam, req.params.year);
   const doc = (await OrgAssessment.findOne({ year, ...unitFilter(U(req)) }).lean()) ?? { year, unitName: unitOfUser(req.user)?.name, items: {}, report: '' };
   const { totals } = await orgSummary(year, doc, U(req));
+  const { orgBook, sendBook } = await books();
   await sendBook(res, orgBook({ year, criteria: ORG_CRITERIA, totals, doc, unit: unitOfUser(req.user) }), `Tu_danh_gia_tap_the_${year}`);
 });
 
@@ -414,6 +434,7 @@ router.get('/vc/:year', vcOnly, async (req, res) => {
 router.get('/vc/:year/export', vcOnly, async (req, res) => {
   if (!can(req.user, 'xem_kpi_phong')) throw forbidden('Bạn không có quyền xem kết quả của cả đơn vị.');
   const year = parse(yearParam, req.params.year);
+  const { sendBook, vcSummaryBook } = await books();
   await sendBook(res, vcSummaryBook(await getVcYear(U(req), year), unitOfUser(req.user)), `Tong_hop_xep_loai_vien_chuc_${year}`);
 });
 
@@ -438,6 +459,7 @@ router.get('/vc/:year/:userId/export', vcOnly, async (req, res) => {
   const data = await getVcSheet(U(req), year, user);
   const row = (await getVcYear(U(req), year)).rows.find((r) => r.userId === String(user._id));
   const periodText = data.quarters?.length ? `Năm ${year} (trung bình ${data.quarters.join(', ')})` : undefined;
+  const { vcPersonBook, sendBook } = await books();
   const wb = vcPersonBook({ year, periodText, user, criteria: data.criteria, sheet: data.sheet, evaluation: data.evaluation, row, unit: unitOfUser(req.user), leader: user.role === 'lanh_dao' });
   await sendBook(res, wb, `Phieu_danh_gia_${user.name}_${year}`);
 });
@@ -507,10 +529,10 @@ router.put('/vc/:year/:userId/review', vcOnly, canClose, async (req, res) => {
   doc.markModified('items');
   for (const k of ['comment', 'months', 'discipline', 'reason', 'proposal']) if (data[k] !== undefined) doc[k] = data[k];
   if (data.finalRating !== undefined) {
-    // Kiểm tra trên số liệu mới nhất (đã gồm điểm vừa chấm).
-    await doc.save();
-    const summary = await getVcYear(U(req), year);
+    // Kiểm tra trên số liệu đã gồm điểm vừa chấm; chỉ lưu khi mọi điều kiện đều đạt.
+    const summary = await getVcYear(U(req), year, new Date(), { draft: doc.toObject() });
     const r = summary.rows.find((x) => x.userId === String(user._id));
+    if (!r) throw notFound('Không có dữ liệu xếp loại của người này.');
     if (data.finalRating && r.notRated) throw badRequest('Làm việc chưa đủ 06 tháng trong năm: không xếp loại.');
     if (data.finalRating && data.finalRating !== r.suggested && !data.reason && !doc.reason) {
       throw badRequest(`Mức chọn khác mức đề xuất (${RATING_LABELS[r.suggested] ?? 'chưa có'}): ghi rõ lý do.`);
@@ -540,6 +562,7 @@ router.get('/vc-q/:quarter', vcOnly, async (req, res) => {
 router.get('/vc-q/:quarter/export', vcOnly, async (req, res) => {
   if (!can(req.user, 'xem_kpi_phong')) throw forbidden('Bạn không có quyền xem kết quả của cả đơn vị.');
   const qKey = parse(quarterParam, req.params.quarter);
+  const { sendBook, vcQuarterBook } = await books();
   await sendBook(res, vcQuarterBook(await getVcQuarter(U(req), qKey), unitOfUser(req.user)), `Tong_hop_danh_gia_${qKey}`);
 });
 
@@ -548,6 +571,8 @@ async function vcQuarterDetail(req) {
   const user = await vcUser(req);
   const q = await getVcQuarter(U(req), qKey, new Date(), [user]);
   const row = q.rows.find((r) => r.userId === String(user._id));
+  // Quý đã chốt trước khi người này vào đơn vị thì không có phiếu.
+  if (!row || !q.sheets[String(user._id)]) throw notFound(`${user.name} không có phiếu trong ${q.period.label}: quý này đã chốt khi chưa có người này trong đơn vị.`);
   const doc = await VcQuarter.findOne({ user: user._id, periodKey: qKey }).populate('updatedBy', 'name').lean();
   return { qKey, user, q, row, doc, sheet: q.sheets[String(user._id)], criteria: criteriaFor(user) };
 }
@@ -570,6 +595,7 @@ router.get('/vc-q/:quarter/:userId', vcOnly, async (req, res) => {
 
 router.get('/vc-q/:quarter/:userId/export', vcOnly, async (req, res) => {
   const { qKey, user, q, row, sheet, criteria } = await vcQuarterDetail(req);
+  const { vcPersonBook, sendBook } = await books();
   const wb = vcPersonBook({ year: Number(qKey.slice(0, 4)), periodText: q.period.label, withForm: false, user, criteria, sheet, evaluation: null, row, unit: unitOfUser(req.user), leader: user.role === 'lanh_dao' });
   await sendBook(res, wb, `Phieu_danh_gia_${user.name}_${qKey}`);
 });
@@ -675,6 +701,7 @@ router.get('/vc-org/:year/export', vcOnly, async (req, res) => {
   const doc = (await OrgAssessment.findOne({ year, ...unitFilter(U(req)) }).lean()) ?? { year, items: {} };
   const summary = await getVcYear(U(req), year);
   const sheet = orgSheet(doc, { hasKhtStaff: summary.rows.some((r) => (r.finalRating ?? r.byScore) === 'kht') });
+  const { sendBook, vcOrgBook } = await books();
   await sendBook(res, vcOrgBook({ year, criteria: VC_ORG_CRITERIA, sheet, doc, unit: unitOfUser(req.user), hints: await vcOrgHints(U(req), year) }), `Tu_danh_gia_tap_the_${year}`);
 });
 

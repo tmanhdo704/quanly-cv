@@ -46,7 +46,7 @@ describe('Việc phối hợp đi theo việc chủ trì', () => {
     assert.equal(b.task.status, 'dang_lam');
     assert.deepEqual([b.permissions.canMarkViewed, b.permissions.canAsk, b.permissions.canSubmit, b.permissions.canComment], [true, false, false, false]);
     assert.equal((await binh.post(`/api/tasks/${ph}/comments`).send({ content: 'Ý kiến' })).status, 403);
-    assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao công việc/.test(n.message)));
+    assert.ok((await binh.get('/api/notifications')).body.items.some((n) => /được giao phối hợp công việc/.test(n.message)));
     // Giao là chủ trì đã nhận việc thì cũng hết trao đổi ý kiến
     assert.equal((await an.post(`/api/tasks/${main}/comments`).send({ content: 'Cần thêm số liệu' })).status, 409);
     assert.equal(b.permissions.canSubmit, false);

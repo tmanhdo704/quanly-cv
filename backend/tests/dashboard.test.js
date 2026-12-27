@@ -56,7 +56,7 @@ describe('Trang tổng quan', () => {
     assert.equal(['declined', 'extensions', 'overdue'].some((k) => k in L), false);
     assert.ok(L.messages.some((m) => m.type === 'trao_doi'));
     const an = L.workload.find((r) => r.name === 'An');
-    assert.ok(an.inProgress >= 1 && an.waitingReview === 1);
+    assert.ok(an.inProgress >= 1 && an.waitingReview === 2) /* việc đã nộp và đề nghị ghi nhận */;
     assert.ok(L.workload.some((r) => r.name === 'Bình'));
     assert.ok(d.body.teamKpi.people >= 2);
   });

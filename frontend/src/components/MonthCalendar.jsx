@@ -151,12 +151,17 @@ export default function MonthCalendar({ ym, tasks, selected, onSelect, onMonth, 
         })}
       </div>
       <ul className="cal-legend" aria-label="Chú thích">
-        {Object.entries(TASK_KINDS).map(([k, label]) => (
-          <li key={k}>
-            <span className={`cal-key kind-${k}`} aria-hidden="true" />
-            {label} <span className="muted">{inMonth.filter((t) => kindOf(t) === k).length}</span>
-          </li>
-        ))}
+        {Object.entries(TASK_KINDS).map(([k, label]) => {
+          const n = inMonth.filter((t) => kindOf(t) === k).length;
+          // Dự thảo chỉ có ở lãnh đạo, không có thì khỏi ghi.
+          if (k === 'new' && !n) return null;
+          return (
+            <li key={k}>
+              <span className={`cal-key kind-${k}`} aria-hidden="true" />
+              {label} <span className="muted">{n}</span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
