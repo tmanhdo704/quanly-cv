@@ -25,6 +25,7 @@
     "import:danh-muc-2025": "node --env-file-if-exists=.env scripts/import-danh-muc-2025.js",
     "import:ttdvth": "node --env-file-if-exists=.env scripts/import-ttdvth-bao-cao.js",
     "kho": "node --env-file-if-exists=.env scripts/kho-luu-tru.js",
+    "chuyen-file-r2": "node --env-file-if-exists=.env scripts/chuyen-file-r2.js",
     "vc:quy-tu-phieu-nam": "node --env-file-if-exists=.env scripts/vc-quy-tu-phieu-nam.js",
     "zalo:webhook": "node --env-file-if-exists=.env scripts/zalo-webhook.js",
     "dev:local": "node scripts/dev-local.js"

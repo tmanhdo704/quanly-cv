@@ -83,6 +83,10 @@ export const env = {
     get accountId() {
       return process.env.R2_ACCOUNT_ID;
     },
+    // Chỉ cần đặt R2_ENDPOINT khi bucket thuộc vùng riêng (vd. EU) hoặc khi thử với kho giả.
+    get endpoint() {
+      return process.env.R2_ENDPOINT || `https://${this.accountId}.r2.cloudflarestorage.com`;
+    },
     get accessKeyId() {
       return process.env.R2_ACCESS_KEY_ID;
     },

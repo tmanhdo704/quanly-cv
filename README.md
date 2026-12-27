@@ -223,6 +223,10 @@ Vercel Functions không "ngủ" như máy chủ miễn phí kiểu cũ; lần g�
 
 Mặc định file đính kèm được lưu ngay trong MongoDB Atlas (`STORAGE_DRIVER=gridfs`), không cần đăng ký thêm; gói Atlas miễn phí có 512MB cho cả dữ liệu và file. Khi cần nhiều dung lượng hơn mới chuyển sang R2 (đổi `STORAGE_DRIVER=r2`, thêm `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`). Gói miễn phí có 10GB; đăng ký Cloudflare cần thẻ thanh toán.
 
+1. Cloudflare → R2 → tạo bucket (để riêng tư) → Manage API Tokens → tạo token quyền **Object Read & Write** chỉ cho bucket đó.
+2. Vercel → Settings → Environment Variables: thêm 4 biến `R2_*`, đổi `STORAGE_DRIVER` thành `r2`, rồi Redeploy. File cũ trong MongoDB vẫn mở được bình thường.
+3. Chuyển file cũ để trả lại dung lượng cho MongoDB: đặt `MONGODB_URI` và 4 biến `R2_*` trong `backend/.env`, rồi chạy trong `backend/`: `npm run chuyen-file-r2` (xem trước), thêm `-- --apply` (chép sang), mở thử vài file, cuối cùng `-- --xoa-cu` (chỉ xoá bản cũ của file đã có đủ trên R2).
+
 ### 4. Nhắc việc tự động
 
 Không cần cấu hình thêm: Vercel Cron chạy theo lịch trong `vercel.json`:

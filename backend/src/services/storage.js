@@ -39,10 +39,14 @@ function localDriver() {
 let r2Cache;
 async function r2Driver() {
   if (r2Cache) return r2Cache;
-  const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
+  const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } = await import('@aws-sdk/client-s3');
   const client = new S3Client({
     region: 'auto',
-    endpoint: `https://${env.r2.accountId}.r2.cloudflarestorage.com`,
+    endpoint: env.r2.endpoint,
+    forcePathStyle: true,
+    // Bản SDK mới tự thêm mã kiểm tra theo kiểu của AWS, R2 không nhận hết: chỉ gửi khi bắt buộc.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: { accessKeyId: env.r2.accessKeyId, secretAccessKey: env.r2.secretAccessKey },
   });
   const Bucket = env.r2.bucket;
@@ -51,11 +55,26 @@ async function r2Driver() {
       await client.send(new PutObjectCommand({ Bucket, Key: key, Body: buffer, ContentType: mime }));
     },
     async get(key) {
-      const out = await client.send(new GetObjectCommand({ Bucket, Key: key }));
-      return out.Body;
+      try {
+        return (await client.send(new GetObjectCommand({ Bucket, Key: key }))).Body;
+      } catch (err) {
+        // File nộp từ trước khi chuyển sang R2 còn nằm trong MongoDB (chuyển hẳn: npm run chuyen-file-r2).
+        if (err.name === 'NoSuchKey') return gridfsDriver().get(key);
+        throw err;
+      }
     },
     async remove(key) {
       await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+      await gridfsDriver().remove(key);
+    },
+    /** Cỡ file trên R2; chưa có thì null. */
+    async size(key) {
+      try {
+        return (await client.send(new HeadObjectCommand({ Bucket, Key: key }))).ContentLength;
+      } catch (err) {
+        if (err.$metadata?.httpStatusCode === 404) return null;
+        throw err;
+      }
     },
   };
   return r2Cache;
